@@ -39,6 +39,7 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -252,8 +253,14 @@ private fun DrawerRow(item: DrawerDestination, active: Boolean, onClick: () -> U
     val compact = !settings && LocalConfiguration.current.screenHeightDp < 680
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (compact) 48.dp else 56.dp)
-            .background(if (active) colors.primaryContainer else Color.Transparent)
-            .selectable(selected = active, onClick = onClick)
+            // The route changes before the drawer finishes closing. Keep both states neutral.
+            .background(if (active) colors.onSurface.copy(alpha = .06f) else Color.Transparent)
+            .selectable(
+                selected = active,
+                interactionSource = null,
+                indication = ripple(color = colors.onSurfaceVariant),
+                onClick = onClick,
+            )
             .padding(horizontal = Spacing.lg, vertical = if (compact) 6.dp else Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,7 +276,7 @@ private fun DrawerRow(item: DrawerDestination, active: Boolean, onClick: () -> U
             )
         }
         Text(stringResource(item.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-            color = if (active) colors.onPrimaryContainer else colors.onSurface)
+            color = colors.onSurface)
         if (settings) Icon(painterResource(DowntifyIcons.ChevronRight), null, tint = colors.onSurfaceVariant)
     }
 }

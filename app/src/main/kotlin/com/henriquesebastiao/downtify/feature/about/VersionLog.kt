@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.31", "Quieter side menu",
+        fixed = "Side menu shortcuts stay neutral when you tap them, with no green flash as the menu closes.",
+    ),
+    VersionEntry(
         "0.10.30", "Pull to refresh Friends",
         improved = "Swipe down at the top of Friends to check for new requests, messages and shared songs.",
     ),

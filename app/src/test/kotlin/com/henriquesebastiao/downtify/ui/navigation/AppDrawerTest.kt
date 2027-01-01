@@ -4,6 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.getBoundsInRoot
@@ -172,6 +176,40 @@ class AppDrawerTest {
         compose.onRoot().performTouchInput { swipe(Offset(5f, centerY), Offset(right - 5f, centerY)) }
         compose.onNodeWithText("Downloads").assertIsNotDisplayed()
         compose.runOnIdle { assertEquals(1, added) }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h900dp-mdpi", sdk = [34])
+    fun drawerRowsStayNeutralWhenNavigationSelectsThem() {
+        // Navigation updates the selection while the sheet is still visible.
+        val selected = mutableStateOf<DrawerDestination?>(null)
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                AppDrawer(rememberDrawerState(DrawerValue.Open), selected.value, { selected.value = it }) {
+                    Text("Home")
+                }
+            }
+        }
+        for (label in listOf("Friends", "Rooms", "Listening stats", "Recents", "Downloads", "Trash", "Settings")) {
+            val row = compose.onNodeWithText(label)
+            row.performTouchInput { down(center) }
+            compose.mainClock.advanceTimeBy(180)
+            assertNeutral(label)
+            row.performTouchInput { up() }
+            row.assertIsSelected()
+            assertNeutral(label)
+        }
+    }
+
+    private fun assertNeutral(label: String) {
+        val pixels = compose.onNodeWithText(label).captureToImage().toPixelMap()
+        for (y in 0 until pixels.height) {
+            for (x in 0 until pixels.width) {
+                val pixel = pixels[x, y]
+                assertTrue(label, pixel.green - pixel.red < 0.08f)
+            }
+        }
     }
 
     @Test
