@@ -1,0 +1,191 @@
+package com.henriquesebastiao.downtify.feature.about
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.henriquesebastiao.downtify.BuildConfig
+import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
+import com.henriquesebastiao.downtify.core.designsystem.component.Tag
+import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
+import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
+
+internal data class VersionEntry(
+    val version: String,
+    val headline: String,
+    val added: String? = null,
+    val improved: String? = null,
+    val fixed: String? = null,
+)
+
+// Bundle the notes with the APK so the log works offline and only covers shipped changes.
+internal val versionLog = listOf(
+    VersionEntry(
+        "0.10.2", "Offline release notes",
+        added = "Read what changed in each update right here, even when you’re offline.",
+    ),
+    VersionEntry(
+        "0.10.1", "Library tabs and side menu",
+        added = "Liked songs has its own tab. Swipe in from the left edge to open the side menu.",
+        improved = "Tabs slide smoothly and remember your place. The shuffle, sort and layout buttons are gone.",
+    ),
+    VersionEntry(
+        "0.10.0", "Profiles, friends and rooms",
+        added = "Personalise your profile with a banner, photo, bio and pinned song. Find friends by name and send them music.",
+        fixed = "On the updated Simply Sound Server, all signed-in listeners can use Friends and host rooms without admin access.",
+    ),
+    VersionEntry(
+        "0.9.1", "App name and icon",
+        added = "Choose a launcher name and icon in Appearance. Switch back to Simply Sound at any time.",
+    ),
+    VersionEntry(
+        "0.9.0", "Sign-in and account requests",
+        added = "Request an account on supported servers. Once approved, sign in with your email or username.",
+        improved = "The new setup screens let you enter a server address or scan a pairing code.",
+    ),
+    VersionEntry(
+        "0.8.0", "Audio output and player gestures",
+        added = "Choose a connected device from either player and see which output is active.",
+        improved = "Swiping between tracks slides the artwork and title while the controls stay in place.",
+    ),
+    VersionEntry(
+        "0.7.0", "Puffdeck became Simply Sound",
+        improved = "A new icon, launch screen and notification artwork arrived with the new name. Existing accounts and downloads carried over.",
+    ),
+    VersionEntry(
+        "0.6.1", "Docked navigation",
+        fixed = "The navigation bar stays at the bottom even if you previously enabled the floating bar.",
+    ),
+    VersionEntry(
+        "0.6.0", "Personalised Home and Now Playing",
+        added = "Jump back in highlights albums and songs you play most. Reopening the app restores your queue paused.",
+        improved = "Compact player controls combine shuffle and repeat. Lyrics, sharing and the queue moved into one menu.",
+    ),
+    VersionEntry(
+        "0.5.3", "Home filters",
+        added = "Switch between All, Music, Podcasts and Audiobooks. Discover stays in the All feed.",
+        improved = "Liked songs moved into Library, freeing up space above the navigation bar.",
+    ),
+    VersionEntry(
+        "0.5.2", "Sleep timer",
+        improved = "Scroll the hours, minutes and seconds wheels to set an exact time. Reopen the timer to adjust or cancel it.",
+    ),
+    VersionEntry(
+        "0.5.1", "Mini-player swipes",
+        added = "Swipe left or right to change tracks, or swipe up to open Now Playing.",
+        improved = "A wider mini-player puts audio output and playback controls next to the song title.",
+    ),
+    VersionEntry(
+        "0.5.0", "First signed release",
+        added = "Puffdeck introduced automatic GitHub updates, the Groove theme, listening stats and recent plays.",
+    ),
+)
+
+@Composable
+internal fun VersionLogSheet(onDismiss: () -> Unit) {
+    PuffSheet(onDismiss) {
+        Column(Modifier.fillMaxHeight(0.85f).navigationBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.about_version_log),
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(painterResource(DowntifyIcons.Close), stringResource(R.string.action_close))
+                }
+            }
+            LazyColumn(
+                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                items(versionLog, key = { it.version }) { entry -> VersionCard(entry) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VersionCard(entry: VersionEntry) {
+    val installed = entry.version == BuildConfig.VERSION_NAME
+    var expanded by rememberSaveable { mutableStateOf(installed) }
+    val rotation by animateFloatAsState(if (expanded) 90f else 0f, label = "Release details")
+    val description = stringResource(if (expanded) R.string.version_log_expanded else R.string.version_log_collapsed)
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = if (installed) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (installed) scheme.onPrimaryContainer else scheme.onSurface,
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().semantics { stateDescription = description }
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(entry.version, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(entry.headline, style = MaterialTheme.typography.bodyMedium)
+                }
+                if (installed) Tag(stringResource(R.string.version_log_installed), tone = TagTone.OnColor, small = true)
+                Icon(painterResource(DowntifyIcons.ChevronRight), null, Modifier.rotate(rotation))
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
+                ) {
+                    entry.added?.let { Change(stringResource(R.string.version_log_new), it) }
+                    entry.improved?.let { Change(stringResource(R.string.version_log_improved), it) }
+                    entry.fixed?.let { Change(stringResource(R.string.version_log_fixed), it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Change(label: String, note: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(note, style = MaterialTheme.typography.bodyMedium)
+    }
+}

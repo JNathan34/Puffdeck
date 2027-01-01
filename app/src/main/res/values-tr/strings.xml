@@ -417,9 +417,15 @@
     <string name="about_title">Hakkında</string>
     <string name="about_report_bug">Hata bildir</string>
     <string name="about_report_bug_body">GitHub\'da bir sorun aç</string>
-    <string name="about_version">Sürüm</string>
+    <string name="about_version_log">Sürüm geçmişi</string>
+    <string name="about_version_log_summary">Yeni özellikler, iyileştirmeler ve düzeltmeler</string>
+    <string name="version_log_installed">Yüklü</string>
+    <string name="version_log_new">Yeni</string>
+    <string name="version_log_improved">İyileştirmeler</string>
+    <string name="version_log_fixed">Düzeltmeler</string>
+    <string name="version_log_expanded">Genişletildi</string>
+    <string name="version_log_collapsed">Daraltıldı</string>
     <string name="about_version_value">%1$s (%2$d)</string>
-    <string name="about_version_copied">Sürüm kopyalandı</string>
     <string name="about_source">Kaynak kodu</string>
     <string name="about_source_body">Projeyi GitHub\'da gör</string>
     <string name="about_license">Lisans</string>

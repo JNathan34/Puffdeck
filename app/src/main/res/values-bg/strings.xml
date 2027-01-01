@@ -417,9 +417,15 @@
     <string name="about_title">Относно</string>
     <string name="about_report_bug">Докладвай грешка</string>
     <string name="about_report_bug_body">Отвори проблем в GitHub</string>
-    <string name="about_version">Версия</string>
+    <string name="about_version_log">История на версиите</string>
+    <string name="about_version_log_summary">Нови функции, подобрения и поправки</string>
+    <string name="version_log_installed">Инсталирана</string>
+    <string name="version_log_new">Ново</string>
+    <string name="version_log_improved">Подобрения</string>
+    <string name="version_log_fixed">Поправки</string>
+    <string name="version_log_expanded">Разгънато</string>
+    <string name="version_log_collapsed">Свито</string>
     <string name="about_version_value">%1$s (%2$d)</string>
-    <string name="about_version_copied">Версията е копирана</string>
     <string name="about_source">Изходен код</string>
     <string name="about_source_body">Виж проекта в GitHub</string>
     <string name="about_license">Лиценз</string>

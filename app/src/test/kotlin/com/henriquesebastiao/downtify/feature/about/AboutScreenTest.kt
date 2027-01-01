@@ -3,7 +3,11 @@ package com.henriquesebastiao.downtify.feature.about
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import com.henriquesebastiao.downtify.BuildConfig
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -32,12 +36,22 @@ class AboutScreenTest {
     }
 
     @Test
-    fun showsTheVersionInTheHeaderAndOnItsRow() {
+    fun keepsVersionInHeaderAndReplacesCopyRowWithLog() {
         show()
-        compose.onNodeWithText("Version").assertExists()
+        compose.onNodeWithText("1.4.0 (14)").assertExists()
+        compose.onNodeWithText("Version").assertDoesNotExist()
+        compose.onNodeWithText("Version log").assertExists()
         compose.onNodeWithText("Based on Downtify", substring = true).assertDoesNotExist()
-        // Header and row both carry it.
-        assertEquals(2, compose.onAllNodesWithText("1.4.0 (14)").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun logStartsWithThisBuildAndContainsNoEmptyOrDuplicateVersions() {
+        assertEquals(BuildConfig.VERSION_NAME, versionLog.first().version)
+        assertEquals(versionLog.size, versionLog.distinctBy { it.version }.size)
+        for (entry in versionLog) {
+            check(entry.headline.isNotBlank())
+            check(listOfNotNull(entry.added, entry.improved, entry.fixed).any { it.isNotBlank() })
+        }
     }
 
     @Test
@@ -49,11 +63,27 @@ class AboutScreenTest {
     }
 
     @Test
-    fun tappingTheVersionCopiesIt() {
-        var copied = false
-        show(AboutActions(onCopyVersion = { copied = true }))
-        compose.onNodeWithText("Version").performClick()
-        assertEquals(true, copied)
+    fun opensInstalledReleaseExpandsOlderFixesAndReturnsToAbout() {
+        show()
+        compose.onNodeWithText("Version log").performScrollTo().performClick()
+        compose.onNodeWithText(BuildConfig.VERSION_NAME).assertIsDisplayed()
+        compose.onNodeWithText("Installed").assertIsDisplayed()
+        val installed = versionLog.first()
+        val note = listOfNotNull(installed.added, installed.improved, installed.fixed).first()
+        compose.onNodeWithText(note).assertIsDisplayed()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(versionLog.indexOfFirst { it.version == "0.10.0" })
+        val fixes = compose.onNodeWithText("On the updated Simply Sound Server", substring = true)
+        fixes.assertDoesNotExist()
+        compose.onNodeWithText("0.10.0").performClick()
+        fixes.assertIsDisplayed()
+        compose.onNodeWithText("0.10.0").performClick()
+        fixes.assertDoesNotExist()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(versionLog.lastIndex)
+        compose.onNodeWithText("0.5.0").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Puffdeck introduced", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithText("Installed").assertDoesNotExist()
+        compose.onNodeWithText("Version log").assertIsDisplayed()
     }
 
     @Test

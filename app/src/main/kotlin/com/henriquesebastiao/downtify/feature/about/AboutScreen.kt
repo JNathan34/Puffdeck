@@ -1,10 +1,7 @@
 package com.henriquesebastiao.downtify.feature.about
 
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -59,13 +56,11 @@ private const val GITHUB_SPONSORS_URL = "https://github.com/sponsors/henriqueseb
 fun AboutRoute(onBack: () -> Unit, onOpenLicense: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val versionLabel = stringResource(R.string.about_version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
-    val copiedMessage = stringResource(R.string.about_version_copied)
     AboutScreen(
         versionLabel = versionLabel,
         actions = AboutActions(
             onBack = onBack,
             onReportBug = { openLink(context, ISSUES_URL) },
-            onCopyVersion = { copyToClipboard(context, versionLabel, copiedMessage) },
             onOpenSource = { openLink(context, SOURCE_URL) },
             onOpenLicense = onOpenLicense,
             onOpenBuyMeACoffee = { openLink(context, BUY_ME_A_COFFEE_URL) },
@@ -78,14 +73,13 @@ fun AboutRoute(onBack: () -> Unit, onOpenLicense: () -> Unit, modifier: Modifier
 data class AboutActions(
     val onBack: () -> Unit = {},
     val onReportBug: () -> Unit = {},
-    val onCopyVersion: () -> Unit = {},
     val onOpenSource: () -> Unit = {},
     val onOpenLicense: () -> Unit = {},
     val onOpenBuyMeACoffee: () -> Unit = {},
     val onOpenGithubSponsors: () -> Unit = {},
 )
 
-private enum class AboutSheet { Terms, Donate }
+private enum class AboutSheet { VersionLog, Terms, Donate }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -121,11 +115,10 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                         action = RowAction.Click(actions.onReportBug, DowntifyIcons.OpenInNew),
                     ),
                     GroupedRow(
-                        title = stringResource(R.string.about_version),
-                        summary = versionLabel,
-                        summaryValues = listOf(versionLabel),
-                        icon = DowntifyIcons.Info,
-                        action = RowAction.Click(actions.onCopyVersion, DowntifyIcons.Copy),
+                        title = stringResource(R.string.about_version_log),
+                        summary = stringResource(R.string.about_version_log_summary),
+                        icon = DowntifyIcons.History,
+                        action = RowAction.Click({ sheet = AboutSheet.VersionLog }, DowntifyIcons.ChevronRight),
                     ),
                     GroupedRow(
                         title = stringResource(R.string.about_source),
@@ -164,6 +157,7 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
     }
 
     when (sheet) {
+        AboutSheet.VersionLog -> VersionLogSheet(onDismiss = { sheet = null })
         AboutSheet.Terms -> TermsSheet(onDismiss = { sheet = null })
 
         AboutSheet.Donate -> DonateSheet(
@@ -283,15 +277,6 @@ private fun DonateSheet(onBuyMeACoffee: () -> Unit, onGithubSponsors: () -> Unit
 private fun openLink(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }
-}
-
-private fun copyToClipboard(context: Context, text: String, confirmation: String) {
-    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("version", text))
-    // Android 13+ shows its own confirmation.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, confirmation, Toast.LENGTH_SHORT).show()
-    }
 }
 
 @PhonePreviews

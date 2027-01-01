@@ -417,9 +417,15 @@
     <string name="about_title">Σχετικά</string>
     <string name="about_report_bug">Αναφορά σφάλματος</string>
     <string name="about_report_bug_body">Άνοιξε ένα issue στο GitHub</string>
-    <string name="about_version">Έκδοση</string>
+    <string name="about_version_log">Ιστορικό εκδόσεων</string>
+    <string name="about_version_log_summary">Νέες λειτουργίες, βελτιώσεις και διορθώσεις</string>
+    <string name="version_log_installed">Εγκατεστημένη</string>
+    <string name="version_log_new">Νέα</string>
+    <string name="version_log_improved">Βελτιώσεις</string>
+    <string name="version_log_fixed">Διορθώσεις</string>
+    <string name="version_log_expanded">Ανάπτυξη</string>
+    <string name="version_log_collapsed">Σύμπτυξη</string>
     <string name="about_version_value">%1$s (%2$d)</string>
-    <string name="about_version_copied">Η έκδοση αντιγράφηκε</string>
     <string name="about_source">Πηγαίος κώδικας</string>
     <string name="about_source_body">Δες το έργο στο GitHub</string>
     <string name="about_license">Άδεια</string>

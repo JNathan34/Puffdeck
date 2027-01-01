@@ -417,9 +417,15 @@
     <string name="about_title">Névjegy</string>
     <string name="about_report_bug">Hiba jelentése</string>
     <string name="about_report_bug_body">Hibajegy nyitása a GitHubon</string>
-    <string name="about_version">Verzió</string>
+    <string name="about_version_log">Verziónapló</string>
+    <string name="about_version_log_summary">Új funkciók, fejlesztések és javítások</string>
+    <string name="version_log_installed">Telepítve</string>
+    <string name="version_log_new">Új</string>
+    <string name="version_log_improved">Fejlesztések</string>
+    <string name="version_log_fixed">Javítások</string>
+    <string name="version_log_expanded">Kibontva</string>
+    <string name="version_log_collapsed">Összecsukva</string>
     <string name="about_version_value">%1$s (%2$d)</string>
-    <string name="about_version_copied">Verzió másolva</string>
     <string name="about_source">Forráskód</string>
     <string name="about_source_body">A projekt megtekintése a GitHubon</string>
     <string name="about_license">Licenc</string>

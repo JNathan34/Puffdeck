@@ -60,11 +60,13 @@ Enter your server address on first launch or scan a pairing QR code. The app rem
 
 [Get the latest signed Simply Sound APK](https://github.com/JNathan34/Simply-Sound/releases/latest). If you have Puffdeck, install this APK over it once. Keep the existing installation to retain your data. The original package ID and signing certificate are unchanged. New users can pair with their Downtify server after installing.
 
+Open **Settings → About Simply Sound → Version log** for short release notes. Your installed version opens first. Tap any older version to see its changes and fixes. The log is available offline.
+
 Simply Sound checks this repository’s stable releases roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically when no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Simply Sound** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.1 uses `v0.10.1` and `Simply-Sound-20.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.2 uses `v0.10.2` and `Simply-Sound-21.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 
