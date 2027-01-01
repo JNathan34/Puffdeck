@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.16", "Your music profile",
+        added = "Pin up to three songs, reorder them and play them together. Tap your listening totals for more detail. Sharing totals with friends is optional.",
+        improved = "Pencils on your banner and profile picture open a crop preview. Drag and zoom to get the framing right.",
+    ),
+    VersionEntry(
         "0.10.15", "Theme studio",
         added = "Preview, save and share looks in Settings under Appearance. Pick colours, animated backgrounds or a private photo.",
         improved = "Adjust type size, rounded corners and whether the player follows your album art.",

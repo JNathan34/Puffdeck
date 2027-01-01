@@ -190,7 +190,7 @@ private fun DrawerProfile(synced: SocialProfile?, onProfile: (() -> Unit)?, comp
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (synced != null) {
-                    Avatar(name, synced.avatar, synced.accent, 48.dp)
+                    Avatar(name, synced.avatar, 48.dp)
                 } else {
                     Box(Modifier.size(48.dp).background(colors.secondaryContainer, CircleShape),
                         contentAlignment = Alignment.Center) {

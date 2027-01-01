@@ -28,7 +28,7 @@ internal fun FriendsHeader(
             Surface(onClick = { open(0) }, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(me.displayName, me.avatar, me.accent, 52.dp)
+                    Avatar(me.displayName, me.avatar, 52.dp)
                     Identity(me.displayName, "View my profile")
                     Icon(painterResource(DowntifyIcons.ChevronRight), null)
                 }
@@ -57,7 +57,7 @@ internal fun LazyListScope.friendList(
     items(invites, key = { it.id }) { person ->
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Avatar(person.name, person.avatar, person.accent, 40.dp)
+            Avatar(person.name, person.avatar, 40.dp)
             Identity(person.name, if (person.state == "pending") "Sent" else "@" + person.handle)
             if (person.state == "request") {
                 FilledTonalButton(onClick = { respond("accept", person.id) }, enabled = !busy) { Text("Accept") }
@@ -84,7 +84,7 @@ internal fun LazyListScope.friendList(
         Surface(onClick = { open(person.id) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(person.name, person.avatar, person.accent, 46.dp)
+                Avatar(person.name, person.avatar, 46.dp)
                 Identity(person.name, if (person.handle.isEmpty()) "Friend" else "@" + person.handle)
                 FilledTonalIconButton(onClick = { send(person.id) }, enabled = !busy) {
                     Icon(painterResource(DowntifyIcons.Song), "Send a song to " + person.name, Modifier.size(20.dp))

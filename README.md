@@ -77,8 +77,8 @@ Resize either widget horizontally. Some controls hide at narrow widths to keep t
 ## Listen together
 
 <p align="center">
-  <img src="docs/images/profile.png" width="28%" alt="Listener profile with a pinned song">
-  <img src="docs/images/editor.png" width="28%" alt="Photo, banner, accent and bio editor">
+  <img src="docs/images/profile.png" width="28%" alt="Listener profile with three pinned songs and listening totals">
+  <img src="docs/images/editor.png" width="28%" alt="Profile and banner pencils, name, bio and pins">
   <img src="docs/images/friends.png" width="28%" alt="Search friends and send songs">
 </p>
 
@@ -86,7 +86,8 @@ Resize either widget horizontally. Some controls hide at narrow widths to keep t
 
 **Profiles, Friends and Rooms** are built into [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server). Update the server as well as the app. Keep authentication on and route `/api/puffdeck` to the main server. No separate companion or admin role is needed. Solo playback still works on upstream servers.
 
-- Tap your name in the drawer, then **Edit profile**. Choose a photo and banner, display name, accent colour, bio and a song to pin from your library. Photos are centre-cropped. Your login stays the same.
+- Tap your name in the drawer, then **Edit profile**. Use the pencils on your photo and banner to crop and zoom, change your name and bio, and pin up to three songs. Move songs up to change the order, then tap **Save**. Visitors can play pins available in their library.
+- Tap your profile totals for distinct songs, artists, plays and estimated listening time. The estimate adds track lengths for recorded plays. **Share listening stats** is off by default and only shares totals with accepted friends. Three pins and stats require Simply Sound Server b9e35d67 or later.
 - In **Friends**, swap codes with someone on your server and accept their request. Search by name or handle. Tap a friend to see their profile or tap the music note to send a song. Pending requests show your name, handle and thumbnail. Only accepted friends can view your full profile. Removing a friend clears the shared songs between you.
 - Choose **Rooms** and **Start a room**, even before you choose a song. Alternatively, choose **Start a Jam** in Now Playing. Anyone on your server with the room code can join and request songs. The host controls playback. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
 
@@ -100,7 +101,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.15 uses `v0.10.15` and `Simply-Sound-34.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.16 uses `v0.10.16` and `Simply-Sound-35.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

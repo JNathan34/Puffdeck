@@ -198,13 +198,15 @@ class SocialViewModel @Inject constructor(
     }
 
     fun saveProfile(draft: SocialProfile, saved: () -> Unit) = submit("Changes were not saved. Try again.") {
-        val clean = draft.copy(name = draft.name.trim(), bio = draft.bio.trim())
+        val clean = draft.copy(name = draft.name.trim(), bio = draft.bio.trim(), totals = null)
         mine = checkNotNull(api.command(SocialCommand("update_profile", profile = clean)).profile)
         saved()
     }
 
-    fun play(track: Track) {
-        player.play(listOf(track), 0, PlaybackContext(PlaybackContextType.Songs, "", ""))
+    fun play(track: Track) = playPins(listOf(track), 0)
+
+    fun playPins(tracks: List<Track>, index: Int) {
+        player.play(tracks, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
     }
 
     private fun pulse(action: String, code: String, ack: Int): SocialCommand {

@@ -27,7 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 class SocialProfileTest {
     @get:Rule val compose = createComposeRule()
     private val me = SocialProfile(name = "Mira Lane", handle = "miralane", friends = 4,
-        bio = "Late nights, loud guitars and a little soul.", anthem = PreviewData.tracks.first().id)
+        bio = "Late nights, loud guitars and a little soul.", anthem = PreviewData.tracks.first().id, pins = listOf("t1"),
+        totals = ProfileTotals(tracks = 456, plays = 2021, seconds = 454200, artists = 77))
 
     @Test
     fun photoAndBannerUseBoundedCentreCrops() {
@@ -54,7 +55,29 @@ class SocialProfileTest {
     }
 
     @Test
-    fun changeAccentAndName() {
+    fun cropPreviewMatchesExportAndPinsRemainCompatible() {
+        val bitmap = android.graphics.Bitmap.createBitmap(900, 300, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.RED)
+        canvas.drawRect(600f, 0f, 900f, 300f, android.graphics.Paint().apply { color = android.graphics.Color.BLUE })
+        val photo = PhotoSource(bitmap, 256, 256)
+        var exported: Crop? = null
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) { ProfileCrop(photo, false, {}) { exported = it } }
+        }
+        val preview = compose.onNodeWithContentDescription("Photo preview")
+        preview.performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Use photo").performClick()
+        val crop = checkNotNull(exported)
+        val data = photo.jpeg(crop)
+        val result = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.size)
+        org.junit.Assert.assertTrue(android.graphics.Color.blue(result.getPixel(128, 128)) > 220)
+        assertEquals(listOf("t1"), me.copy(pins = null).pinnedSongs)
+        assertEquals(listOf("a", "b", "c"), me.withSongs(listOf("a", "b", "a", "c", "d")).pins)
+    }
+
+    @Test
+    fun editProfileWithPencilsAndNoColourPicker() {
         var result: SocialProfile? = null
         compose.setContent {
             DowntifyTheme(groove = true) {
@@ -63,10 +86,71 @@ class SocialProfileTest {
             }
         }
         compose.onNodeWithText("Edit profile").performClick()
-        compose.onNodeWithContentDescription("Lilac").performClick()
+        compose.onNodeWithContentDescription("Lilac").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit banner").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit profile picture").assertIsDisplayed()
         compose.onNodeWithText("Display name").performTextReplacement("Mira")
         compose.onNodeWithText("Save").performClick()
-        assertEquals(me.copy(name = "Mira", accent = 2), result)
+        assertEquals(me.copy(name = "Mira"), result)
+    }
+
+    @Test
+    fun pinThreeReorderAndRemove() {
+        var saved: SocialProfile? = null
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                ProfileContent(me, true, PreviewData.tracks, false, "", {}, {},
+                    { data, done -> saved = data; done() }, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Edit profile").performClick()
+        for (name in listOf("Afterglow", "Undertow")) {
+            compose.onNodeWithText("Pin a song").performScrollTo().performClick()
+            compose.onNodeWithText("Low Tide").assertDoesNotExist()
+            compose.onNodeWithText(name).performScrollTo().performClick()
+        }
+        compose.onNodeWithText("Pin a song").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Move Afterglow up").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Unpin Undertow").performScrollTo().performClick()
+        compose.onNodeWithText("Share listening stats").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf("t6", "t1"), saved?.pins)
+        assertEquals("t6", saved?.anthem)
+        assertEquals(true, saved?.shareStats)
+    }
+
+    @Test
+    fun profileShowsTotalsAndPlaysAvailablePinsInOrder() {
+        val profile = me.withSongs(listOf("t1", "t6", "t8"))
+        var queue = listOf<String>()
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {}, {},
+                    playPins = { songs, index -> queue = songs.drop(index).map { it.id } })
+            }
+        }
+        compose.onNodeWithText("456").assertIsDisplayed()
+        compose.onNodeWithText("126h").assertIsDisplayed()
+        compose.onNodeWithText("Play all").performClick()
+        assertEquals(profile.pins, queue)
+        compose.onNodeWithText("Afterglow").performClick()
+        assertEquals(listOf("t6", "t8"), queue)
+        compose.onNodeWithText("Listening").performClick()
+        compose.onNodeWithText("77 artists", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi", sdk = [34])
+    fun missingSongCanBeRemoved() {
+        val profile = me.withSongs(listOf("missing", "t1"))
+        compose.setContent {
+            DowntifyTheme(darkTheme = false) {
+                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Edit profile").performClick()
+        compose.onNodeWithContentDescription("Unpin Song unavailable").performScrollTo().performClick()
+        compose.onNodeWithText("Song unavailable").assertDoesNotExist()
     }
 
     @Test
@@ -77,16 +161,18 @@ class SocialProfileTest {
             }
         }
         compose.onNodeWithText("Edit profile").assertDoesNotExist()
+        compose.onNodeWithText("456").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Edit banner").assertDoesNotExist()
         compose.onNodeWithText("Send a song").performClick()
         compose.onNodeWithText("Song or artist").assertIsDisplayed()
     }
 
     @Test
     fun findFriendThenOpenOrShare() {
-        val people = listOf(Person(1, "Kai Jones", "friend", "kjones", accent = 2),
-            Person(2, "Lena Park", "friend", "lenap", accent = 3),
-            Person(3, "Sam Reid", "friend", "reid", accent = 1),
-            Person(4, "Theo", "friend", "theo", accent = 5))
+        val people = listOf(Person(1, "Kai Jones", "friend", "kjones"),
+            Person(2, "Lena Park", "friend", "lenap"),
+            Person(3, "Sam Reid", "friend", "reid"),
+            Person(4, "Theo", "friend", "theo"))
         var opened = 0
         var sent = 0
         compose.setContent {

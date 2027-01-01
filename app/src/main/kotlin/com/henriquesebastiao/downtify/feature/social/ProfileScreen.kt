@@ -5,13 +5,24 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.GetContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Path
+import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
+import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
+import java.text.NumberFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,11 +37,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,13 +55,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val accents = listOf(
-    "Mint" to Color(0xFF58E5A9), "Sky" to Color(0xFF72C9FF), "Lilac" to Color(0xFFBA9CFF),
-    "Rose" to Color(0xFFFF90BC), "Coral" to Color(0xFFFF9876), "Honey" to Color(0xFFFFD568),
-)
-
-private fun accent(index: Int) = accents.getOrElse(index) { accents.first() }.second
-
 @Composable
 private fun Photo(encoded: String, label: String) {
     val bytes = remember(encoded) { runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull() }
@@ -62,53 +62,182 @@ private fun Photo(encoded: String, label: String) {
 }
 
 @Composable
-internal fun Avatar(name: String, encoded: String, index: Int, diameter: Dp) {
-    Box(Modifier.size(diameter).clip(CircleShape).background(accent(index)), contentAlignment = Alignment.Center) {
+internal fun Avatar(name: String, encoded: String, diameter: Dp) {
+    Box(Modifier.size(diameter).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
         if (encoded.isNotBlank()) Photo(encoded, "Profile photo")
         else Text(name.trim().split(" ").take(2).joinToString("") { it.take(1) }.uppercase(),
-            color = Color(0xFF10231D), fontWeight = FontWeight.Bold, maxLines = 1,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.Bold, maxLines = 1,
             style = if (diameter > 60.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
 internal fun ProfileBanner(profile: SocialProfile?, modifier: Modifier) {
-    val tint = accent(profile?.accent ?: 0)
-    Box(modifier
-        .background(Brush.linearGradient(listOf(tint, Color(0xFF112125))))) {
+    val tint = MaterialTheme.colorScheme.primary
+    val shade = MaterialTheme.colorScheme.tertiary
+    Box(modifier.background(Color(0xFF091618))) {
         if (profile != null && profile.banner.isNotBlank()) Photo(profile.banner, "Profile banner")
         else Canvas(Modifier.fillMaxSize()) {
-            // A pair of records for listeners who haven't picked a banner.
-            for (offset in listOf(Offset(size.width * .10f, size.height * .12f),
-                Offset(size.width * .94f, size.height * .98f))) {
-                drawCircle(Color.Black.copy(alpha = .32f), size.height * .91f, offset)
-                repeat(15) {
-                    drawCircle(tint.copy(alpha = .36f), size.height * (.32f + it * .04f), offset, style = Stroke(1.dp.toPx()))
+            val w = size.width
+            val h = size.height
+            drawRect(Brush.linearGradient(listOf(tint.copy(.58f), shade.copy(.24f), Color.Transparent)))
+            // Grooves and a ribbon of sound make a recognisable cover even without a photo.
+            val centre = Offset(w * .76f, h * .56f)
+            val radius = h * .84f
+            drawCircle(Color(0xFF0A1116), radius, centre)
+            repeat(27) { i ->
+                drawCircle(shade.copy(if (i % 5 == 0) .24f else .09f), radius * (.34f + i * .024f),
+                    centre, style = Stroke(.8.dp.toPx()))
+            }
+            drawCircle(tint, radius * .3f, centre)
+            drawCircle(Color(0xFF091618), radius * .042f, centre)
+            repeat(16) { i ->
+                val y = h * (.22f + i * .03f)
+                val line = Path().apply {
+                    moveTo(0f, y)
+                    cubicTo(w * .28f, y - h * .58f, w * .28f, h * (1.48f - i * .04f), w * .73f, h * 1.05f)
                 }
-                drawCircle(tint, size.height * .25f, offset)
-                drawCircle(Color(0xFF16221E), size.height * .045f, offset)
+                drawPath(line, tint.copy(.64f - i * .026f), style = Stroke(1.2.dp.toPx()))
             }
         }
     }
 }
 
 @Composable
-internal fun ProfileHero(profile: SocialProfile) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(182.dp), contentAlignment = Alignment.TopCenter) {
-            ProfileBanner(profile, Modifier.fillMaxWidth().height(136.dp).clip(RoundedCornerShape(24.dp)))
-            Box(Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.surface, CircleShape).padding(5.dp)) {
-                Avatar(profile.displayName, profile.avatar, profile.accent, 86.dp)
+private fun PhotoEdit(
+    label: String, hasImage: Boolean, enabled: Boolean, modifier: Modifier,
+    pick: () -> Unit, remove: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box(modifier) {
+        IconButton(onClick = { if (hasImage) open = true else pick() }, enabled = enabled) {
+            Box(Modifier.size(32.dp).background(colors.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_profile_pencil), "Edit " + label, Modifier.size(17.dp), tint = colors.onSurface)
             }
         }
-        Text(profile.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("@" + profile.handle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (profile.bio.isNotBlank()) Text(profile.bio, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        Surface(shape = CircleShape, color = accent(profile.accent).copy(alpha = .18f), modifier = Modifier.padding(top = 6.dp)) {
-            Text(if (profile.friends == 1) "1 friend" else profile.friends.toString() + " friends",
-                Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(22.dp)) {
+            DropdownMenuItem(text = { Text("Change " + label) }, onClick = { open = false; pick() })
+            DropdownMenuItem(text = { Text("Remove " + label, color = colors.error) }, onClick = { open = false; remove() })
+        }
+    }
+}
+
+@Composable
+private fun ProfileHero(
+    profile: SocialProfile, editing: Boolean, own: Boolean, enabled: Boolean,
+    editImage: (banner: Boolean, remove: Boolean) -> Unit, action: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 58.dp).aspectRatio(2.5f).clip(RoundedCornerShape(24.dp))) {
+                ProfileBanner(profile, Modifier.fillMaxSize())
+                if (editing) PhotoEdit("banner", profile.banner.isNotBlank(), enabled,
+                    Modifier.align(Alignment.TopEnd).padding(4.dp), { editImage(true, false) }, { editImage(true, true) })
+            }
+            Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp)) {
+                Box(Modifier.background(colors.background, CircleShape).padding(4.dp)) {
+                    Avatar(profile.displayName, profile.avatar, 88.dp)
+                }
+                if (editing) PhotoEdit("profile picture", profile.avatar.isNotBlank(), enabled,
+                    Modifier.align(Alignment.TopEnd).offset(6.dp, (-5).dp), { editImage(false, false) }, { editImage(false, true) })
+            }
+            if (!editing) {
+                FilledTonalButton(onClick = action, enabled = enabled,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(start = 116.dp).heightIn(min = 44.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+                    Icon(painterResource(if (own) R.drawable.ic_profile_pencil else DowntifyIcons.Song), null, Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (own) "Edit profile" else "Send a song")
+                }
+            } else {
+                Text("@" + profile.handle, Modifier.align(Alignment.BottomStart).padding(start = 120.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        if (!editing) {
+            Text(profile.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("@" + profile.handle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            if (profile.bio.isNotBlank()) Text(profile.bio, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+private fun count(n: Long) = NumberFormat.getIntegerInstance().format(n)
+
+private fun duration(seconds: Long): String = when {
+    seconds >= 36000 -> count(seconds / 3600) + "h"
+    seconds >= 3600 -> (seconds / 3600).toString() + "h " + (seconds / 60 % 60) + "m"
+    seconds in 1..59 -> "<1m"
+    else -> (seconds / 60).toString() + "m"
+}
+
+@Composable
+private fun ProfileStats(profile: SocialProfile, own: Boolean) {
+    val totals = profile.totals?.takeIf { own || profile.shareStats }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val friends = if (profile.friends == 1) "1 friend" else count(profile.friends.toLong()) + " friends"
+    if (totals == null) {
+        Text(friends, Modifier.fillMaxWidth(), color = colors.onSurfaceVariant, style = MaterialTheme.typography.titleSmall)
+        return
+    }
+    Surface(shape = RoundedCornerShape(22.dp), color = colors.surfaceContainer,
+        onClick = { expanded = !expanded }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                @Composable
+                fun RowScope.stat(value: String, caption: String) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(13.sp, 22.sp, 1.sp))
+                        Text(caption, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    }
+                }
+                stat(count(totals.tracks), if (totals.tracks == 1L) "Song" else "Songs")
+                VerticalDivider(Modifier.height(30.dp))
+                stat(duration(totals.seconds), "Listening")
+                VerticalDivider(Modifier.height(30.dp))
+                stat(count(profile.friends.toLong()), if (profile.friends == 1) "Friend" else "Friends")
+            }
+            AnimatedVisibility(expanded) {
+                Column(Modifier.padding(horizontal = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    Text(count(totals.plays) + " plays  /  " + count(totals.artists) + " artists",
+                        style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                    Text("All-time totals. Songs count once each. Listening time is estimated from the length of every recorded play.",
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinRow(index: Int, track: Track?, editing: Boolean, play: () -> Unit, moveUp: () -> Unit, unpin: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val title = track?.displayTitle ?: "Song unavailable"
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+        .clickable(enabled = track != null, onClickLabel = "Play " + title, onClick = play)
+        .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Artwork(LocalCoverUrls.current.track(track?.id), null, Modifier.size(48.dp))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track?.displayArtist ?: "Missing from this library", style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
+        }
+        if (editing) {
+            if (index > 0) IconButton(onClick = moveUp) {
+                Icon(painterResource(DowntifyIcons.ArrowUpward), "Move " + title + " up", Modifier.size(20.dp))
+            }
+            IconButton(onClick = unpin) {
+                Icon(painterResource(DowntifyIcons.Close), "Unpin " + title, Modifier.size(20.dp))
+            }
+        } else if (track != null) {
+            Icon(painterResource(DowntifyIcons.Play), null, Modifier.padding(end = 10.dp).size(20.dp), tint = colors.onSurfaceVariant)
         }
     }
 }
@@ -125,7 +254,7 @@ internal fun ProfileScreen(peer: Int, model: SocialViewModel, back: () -> Unit) 
     ProfileContent(
         profile = profile, own = own, tracks = library?.tracks.orEmpty(), busy = model.busy,
         message = model.message, back = back, retry = { model.loadProfile(peer) },
-        save = model::saveProfile, play = model::play,
+        save = model::saveProfile, play = model::play, playPins = model::playPins,
         send = { model.social("send", peer = peer, track = it.id) },
         remove = { model.removeFriend(peer, back) },
     )
@@ -138,13 +267,16 @@ internal fun ProfileContent(
     message: String, back: () -> Unit, retry: () -> Unit,
     save: (SocialProfile, () -> Unit) -> Unit, play: (Track) -> Unit,
     send: (Track) -> Unit, remove: () -> Unit,
+    playPins: (List<Track>, Int) -> Unit = { songs, index -> play(songs[index]) },
 ) {
     var draft by remember { mutableStateOf<SocialProfile?>(null) }
     var picking by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var photoError by remember { mutableStateOf("") }
+    var source by remember { mutableStateOf<PhotoSource?>(null) }
     var banner by remember { mutableStateOf(false) }
     val editing = draft != null
     val current = draft ?: profile
@@ -155,8 +287,7 @@ internal fun ProfileContent(
             loading = true
             photoError = ""
             try {
-                val data = withContext(Dispatchers.IO) { profilePhoto(resolver, uri, banner) }
-                draft = if (banner) draft?.copy(banner = data) else draft?.copy(avatar = data)
+                source = withContext(Dispatchers.IO) { readPhoto(resolver, uri, banner) }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
@@ -166,14 +297,48 @@ internal fun ProfileContent(
             }
         }
     }
+    source?.let { photo ->
+        ProfileCrop(photo, loading, cancel = { source = null }) { crop ->
+            loading = true
+            scope.launch {
+                try {
+                    val data = withContext(Dispatchers.Default) { Base64.encodeToString(photo.jpeg(crop), Base64.NO_WRAP) }
+                    draft = if (banner) draft?.copy(banner = data) else draft?.copy(avatar = data)
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    photoError = "Could not prepare this photo. Try a different picture."
+                } finally {
+                    loading = false
+                    source = null
+                }
+            }
+        }
+        return
+    }
     fun close() {
         when {
             picking -> picking = false
-            editing -> if (!loading && !busy) { draft = null; photoError = "" }
+            editing -> if (!loading && !busy) {
+                if (draft != profile) discard = true else { draft = null; photoError = "" }
+            }
             else -> back()
         }
     }
     BackHandler(editing || picking) { close() }
+    val selected = current?.pinnedSongs.orEmpty()
+    val ordered = remember(tracks, selected) {
+        selected.map { id -> tracks.find { it.id == id } }
+    }
+    val available = ordered.filterNotNull()
+    val matches = remember(tracks, picking, editing, query, selected) {
+        if (!picking) emptyList() else tracks.filter {
+            (!editing || it.id !in selected) &&
+                (it.displayTitle.contains(query, true) || it.displayArtist.contains(query, true))
+        }
+    }
+    val profileList = rememberLazyListState()
+    val editorList = rememberLazyListState()
     val title = when {
         picking -> if (editing) "Pin a song" else "Send a song"
         editing -> "Edit profile"
@@ -187,126 +352,138 @@ internal fun ProfileContent(
         }
     }) { insets ->
         key(editing, picking) {
-            val list = rememberLazyListState()
+            val list = if (picking) rememberLazyListState() else if (editing) editorList else profileList
             LaunchedEffect(message, photoError) {
                 if (message.isNotEmpty() || photoError.isNotEmpty()) list.scrollToItem(0)
             }
-            LazyColumn(Modifier.fillMaxSize().padding(insets).imePadding(), state = list,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp).plusBottomBars(),
-                verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (busy || loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                if (message.isNotEmpty()) item { Text(message, color = MaterialTheme.colorScheme.primary) }
-                if (photoError.isNotEmpty()) item { Text(photoError, color = MaterialTheme.colorScheme.error) }
-                if (current == null) {
-                    if (!busy) item { FilledTonalButton(onClick = retry) { Text("Try again") } }
-                    return@LazyColumn
-                }
-                if (picking) {
-                    item {
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                            shape = CircleShape, placeholder = { Text("Song or artist") })
+            Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize().imePadding(), state = list,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp).plusBottomBars(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (busy || loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    if (message.isNotEmpty()) item { Text(message, color = MaterialTheme.colorScheme.primary) }
+                    if (photoError.isNotEmpty()) item { Text(photoError, color = MaterialTheme.colorScheme.error) }
+                    if (current == null) {
+                        if (!busy) item { FilledTonalButton(onClick = retry) { Text("Try again") } }
+                        return@LazyColumn
                     }
-                    val songs = tracks.asSequence().filter {
-                        it.displayTitle.contains(query, true) || it.displayArtist.contains(query, true)
-                    }.take(60).toList()
-                    if (songs.isEmpty()) item { Text("No matching library songs") }
-                    items(songs) { song ->
-                        MusicRow(song.displayTitle, song.displayArtist, song.id) {
-                            if (editing) draft = current.copy(anthem = song.id) else send(song)
-                            picking = false
+                    if (picking) {
+                        item {
+                            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                                shape = CircleShape, placeholder = { Text("Song or artist") })
+                        }
+                        if (matches.isEmpty()) item { Text("No matching library songs") }
+                        items(matches) { song ->
+                            MusicRow(song.displayTitle, song.displayArtist, song.id) {
+                                if (editing) draft = current.withSongs(selected + song.id) else send(song)
+                                picking = false
+                            }
+                        }
+                        return@LazyColumn
+                    }
+                    item {
+                        ProfileHero(current, editing, own, !loading && !busy, editImage = { isBanner, clear ->
+                            if (clear) draft = if (isBanner) current.copy(banner = "") else current.copy(avatar = "")
+                            else {
+                                banner = isBanner
+                                choose.launch("image/*")
+                            }
+                        }) {
+                            if (own) {
+                                draft = current
+                                scope.launch { editorList.scrollToItem(0) }
+                            } else { query = ""; picking = true }
                         }
                     }
-                    return@LazyColumn
-                }
-                item { ProfileHero(current) }
-                if (editing) {
-                    item {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (isBanner in listOf(false, true)) {
-                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    FilledTonalButton(onClick = { banner = isBanner; choose.launch("image/*") },
-                                        enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                                        Text(if (isBanner) "Banner" else "Photo")
+                    if (editing) {
+                        item {
+                            OutlinedTextField(current.name, { if (it.length <= 40) draft = current.copy(name = it) },
+                                Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large,
+                                label = { Text("Display name") }, placeholder = { Text(current.handle) })
+                        }
+                        item {
+                            OutlinedTextField(current.bio, { if (it.length <= 160) draft = current.copy(bio = it) },
+                                Modifier.fillMaxWidth(), minLines = 2, maxLines = 5, shape = MaterialTheme.shapes.large,
+                                label = { Text("Bio") }, supportingText = { Text(current.bio.length.toString() + " / 160") })
+                        }
+                    } else item { ProfileStats(current, own) }
+                    if (editing || selected.isNotEmpty() || own) item {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Pinned songs", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold)
+                                if (editing) Text(selected.size.toString() + if (current.pins == null) " / 1" else " / 3",
+                                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else if (available.size > 1) TextButton(onClick = { playPins(available, 0) }) {
+                                    Icon(painterResource(DowntifyIcons.Play), null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Play all")
+                                }
+                            }
+                            ordered.forEachIndexed { index, song ->
+                                PinRow(index, song, editing,
+                                    play = { if (song != null) playPins(available, available.indexOf(song)) },
+                                    moveUp = {
+                                        val next = selected.toMutableList()
+                                        next.add(index - 1, next.removeAt(index))
+                                        draft = current.withSongs(next)
+                                    },
+                                    unpin = { draft = current.withSongs(selected.filterIndexed { i, _ -> i != index }) },
+                                )
+                            }
+                            if (editing && selected.size < (if (current.pins == null) 1 else 3)) {
+                                TextButton(enabled = !busy && !loading, onClick = { query = ""; picking = true }) {
+                                    Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Pin a song")
+                                }
+                            } else if (!editing && selected.isEmpty()) {
+                                Text("Add your favourite songs in Edit profile.", style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (editing) item {
+                        if (current.pins == null) {
+                            Text("This server supports one pin. Update Simply Sound Server for three pins and listening stats.",
+                                style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Row(Modifier.fillMaxWidth().toggleable(current.shareStats, role = Role.Switch) {
+                                    draft = current.copy(shareStats = it)
+                                }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Share listening stats", style = MaterialTheme.typography.titleMedium)
+                                        Text("Let friends see your song, artist and play counts and estimated listening time.",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if ((if (isBanner) current.banner else current.avatar).isNotBlank()) {
-                                        TextButton(enabled = !loading, onClick = {
-                                            draft = if (isBanner) current.copy(banner = "") else current.copy(avatar = "")
-                                        }) { Text("Remove") }
-                                    }
+                                    Switch(checked = current.shareStats, onCheckedChange = null)
                                 }
                             }
                         }
                     }
-                    item { AccentPicker(current.accent) { draft = current.copy(accent = it) } }
-                    item {
-                        OutlinedTextField(current.name, { if (it.length <= 40) draft = current.copy(name = it) },
-                            Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.large,
-                            label = { Text("Display name") }, placeholder = { Text(current.handle) })
+                    if (editing) item {
+                        Text("Only friends can see your full profile. Requests show your name, username and photo.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else if (!own) item {
+                        TextButton(onClick = { confirm = true }, enabled = !busy) { Text("Remove friend") }
                     }
-                    item {
-                        OutlinedTextField(current.bio, { if (it.length <= 160) draft = current.copy(bio = it) },
-                            Modifier.fillMaxWidth(), minLines = 2, maxLines = 5, shape = MaterialTheme.shapes.large,
-                            label = { Text("Bio") }, supportingText = { Text(current.bio.length.toString() + " / 160") })
-                    }
-                } else {
-                    item {
-                        Button(onClick = { if (own) draft = current else { query = ""; picking = true } },
-                            enabled = !busy, modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = accent(current.accent), contentColor = Color(0xFF10231D))) {
-                            Text(if (own) "Edit profile" else "Send a song")
-                        }
-                    }
-                }
-                if (current.anthem.isNotBlank()) item {
-                    val track = tracks.find { it.id == current.anthem }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Pinned song", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        if (track != null) MusicRow(track.displayTitle, track.displayArtist, track.id) { play(track) }
-                        else Text("This song is unavailable in your library.")
-                    }
-                }
-                if (editing) {
-                    item {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalButton(onClick = { query = ""; picking = true }) {
-                                Text(if (current.anthem.isBlank()) "Pin a song" else "Change song")
-                            }
-                            if (current.anthem.isNotBlank()) TextButton(onClick = { draft = current.copy(anthem = "") }) { Text("Unpin") }
-                        }
-                    }
-                    item { Text("Friends can see your profile. Requests show your name, username and photo.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                } else if (!own) {
-                    item { TextButton(onClick = { confirm = true }, enabled = !busy) { Text("Remove friend") } }
-                } else if (current.anthem.isBlank()) {
-                    item { Text("Pin a song in Edit profile to share it with friends.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }
     }
+    if (discard) AlertDialog(
+        onDismissRequest = { discard = false },
+        title = { Text("Discard profile changes?") },
+        dismissButton = { TextButton(onClick = { discard = false }) { Text("Keep editing") } },
+        confirmButton = { TextButton(onClick = { draft = null; discard = false; photoError = "" }) { Text("Discard") } },
+    )
     if (confirm && !own) PuffSheet({ confirm = false }) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Remove " + profile?.displayName + "?", style = MaterialTheme.typography.titleLarge)
             Text("This also removes songs you shared with each other from both inboxes.")
             Button(onClick = { confirm = false; remove() }, Modifier.fillMaxWidth()) { Text("Remove friend") }
             TextButton(onClick = { confirm = false }, Modifier.fillMaxWidth()) { Text("Cancel") }
-        }
-    }
-}
-
-@Composable
-private fun AccentPicker(selected: Int, select: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        accents.forEachIndexed { index, (label, tint) ->
-            Box(Modifier.weight(1f).height(48.dp).clip(CircleShape)
-                .semantics { contentDescription = label }
-                .selectable(selected == index, role = Role.RadioButton) { select(index) },
-                contentAlignment = Alignment.Center) {
-                Box(Modifier.size(34.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-                    if (selected == index) Icon(painterResource(DowntifyIcons.Check), null, tint = Color.Black)
-                }
-            }
         }
     }
 }
