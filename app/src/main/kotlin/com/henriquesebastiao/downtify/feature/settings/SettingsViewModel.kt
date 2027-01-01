@@ -82,6 +82,7 @@ class SettingsViewModel @Inject constructor(
     fun setNotificationControls(value: NotificationControls) = launch { settings.setNotificationControls(value) }
     fun setWifiQuality(value: StreamQuality) = launch { settings.setWifiQuality(value) }
     fun setMobileQuality(value: StreamQuality) = launch { settings.setMobileQuality(value) }
+    fun setSwipeToQueue(value: Boolean) = launch { settings.setSwipeToQueue(value) }
     fun setNormalizeVolume(value: Boolean) = launch { settings.setNormalizeVolume(value) }
     fun setNormalizationLevel(value: NormalizationLevel) = launch { settings.setNormalizationLevel(value) }
     fun setTheme(value: ThemeMode) = launch { settings.setTheme(value) }

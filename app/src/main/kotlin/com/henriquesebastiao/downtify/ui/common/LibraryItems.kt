@@ -131,7 +131,7 @@ fun CoverCard(
  * button with its menu. A playing row uses primaryContainer. Full rows animate into a pill
  * with a circular cover. Compact rows keep their rounded corners and use a 42 dp cover,
  * tighter padding and no duration line.
- * Swipes right to queue when [actions] can. [shape] comes from the list's [ListStyle].
+ * Swipes right to queue when enabled in Playback and supported by [actions]. [shape] comes from the list's [ListStyle].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -224,7 +224,8 @@ fun TrackItem(
         )
     }
     val addToQueue = actions.onAddToQueue
-    if (addToQueue != null) {
+    // Leave the horizontal gesture to the page or drawer unless the listener opts in.
+    if (addToQueue != null && LocalSwipeToQueueEnabled.current) {
         SwipeToQueue(onAddToQueue = { addToQueue(track) }, shape = rowShape, modifier = modifier) { item(Modifier) }
     } else {
         item(modifier)
@@ -288,7 +289,7 @@ private const val PLAYING_SUBTITLE_ALPHA = 0.8f
 data class TrackActions(
     val onAddToPlaylist: ((Track) -> Unit)? = null,
     val onToggleLike: ((Track) -> Unit)? = null,
-    /** Also turns on swipe-right-to-queue on the row. */
+    /** Always available in the menu. Also handles swipes when enabled. */
     val onAddToQueue: ((Track) -> Unit)? = null,
     val onGoToAlbum: ((Track) -> Unit)? = null,
     val onGoToArtist: ((Track) -> Unit)? = null,

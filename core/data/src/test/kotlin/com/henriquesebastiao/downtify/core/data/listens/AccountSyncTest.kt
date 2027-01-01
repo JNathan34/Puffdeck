@@ -137,17 +137,25 @@ class AccountSyncTest {
         val settings = SettingsRepository(device, account)
         try {
             settings.setTheme(ThemeMode.Dark)
+            assertFalse(settings.settings.first().swipeToQueue)
+            settings.setSwipeToQueue(true)
+            assertTrue(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))
             settings.setOfflineDirectory("content://local-folder")
             assertFalse(account.read(owner, "preferences").single().contains("local-folder"))
             account.edit(owner, "playback") { """{"index":2}""" }
             paired.value = other
             assertEquals(ThemeMode.System, settings.settings.first().theme)
+            assertFalse(settings.settings.first().swipeToQueue)
             assertEquals("content://local-folder", settings.settings.first().offlineDirectoryUri)
             assertTrue(account.read(other, "playback").isEmpty())
             settings.setTheme(ThemeMode.Light)
             account.edit(owner, "playback") { "{}" }
             paired.value = owner.copy(token = "reconnected", deviceId = "another")
             assertEquals(ThemeMode.Dark, settings.settings.first().theme)
+            assertTrue(SettingsRepository(device, account).settings.first().swipeToQueue)
+            settings.setSwipeToQueue(false)
+            assertFalse(settings.settings.first().swipeToQueue)
+            assertFalse(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))
             assertEquals("""{"index":2}""", account.read(owner, "playback").single())
         } finally {
             scope.cancel()

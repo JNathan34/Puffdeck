@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.19", "Swipe between pages",
+        improved = "Swiping across songs no longer adds them to your queue by default. Use Add to queue in the song menu, or turn on Swipe to add to queue in Settings → Playback.",
+    ),
+    VersionEntry(
         "0.11.18", "Menus match your theme",
         fixed = "Audio output, the sleep timer and other player menus keep your app colours, even when the album art changes.",
     ),

@@ -21,6 +21,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -34,6 +35,7 @@ import com.henriquesebastiao.downtify.feature.settings.isDark
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.feature.settings.LauncherShortcut
 import com.henriquesebastiao.downtify.ui.DowntifyApp
+import com.henriquesebastiao.downtify.ui.common.LocalSwipeToQueueEnabled
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -103,7 +105,9 @@ class MainActivity : ComponentActivity() {
                 onDispose { if (amoled) window.setBackgroundDrawable(original) }
             }
             SoundTheme(appearance, darkTheme) {
-                DowntifyApp(viewModel = viewModel)
+                CompositionLocalProvider(LocalSwipeToQueueEnabled provides appearance.swipeToQueue) {
+                    DowntifyApp(viewModel = viewModel)
+                }
                 BrowserLoginHost(viewModel)
                 if (!BuildConfig.DEBUG) {
                     val scan by viewModel.browserScan.collectAsStateWithLifecycle()

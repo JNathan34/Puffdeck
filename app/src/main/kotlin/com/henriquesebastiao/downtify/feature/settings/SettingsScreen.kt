@@ -116,6 +116,7 @@ fun SettingsRoute(
             onMobileQuality = viewModel::setMobileQuality,
             onLooks = viewModel::setLooks,
             onNotificationControls = viewModel::setNotificationControls,
+            onSwipeToQueue = viewModel::setSwipeToQueue,
             onNormalizeVolume = viewModel::setNormalizeVolume,
             onNormalizationLevel = viewModel::setNormalizationLevel,
             onTheme = viewModel::setTheme,
@@ -159,6 +160,7 @@ data class SettingsActions(
     val onMobileQuality: (StreamQuality) -> Unit = {},
     val onLooks: (LookBook) -> Unit = {},
     val onNotificationControls: (NotificationControls) -> Unit = {},
+    val onSwipeToQueue: (Boolean) -> Unit = {},
     val onNormalizeVolume: (Boolean) -> Unit = {},
     val onNormalizationLevel: (NormalizationLevel) -> Unit = {},
     val onTheme: (ThemeMode) -> Unit = {},
@@ -511,6 +513,12 @@ private fun playbackRows(
         summary = notificationSummary(state.settings.notificationControls),
         icon = DowntifyIcons.Play,
         action = RowAction.Click({ open(SettingsDialog.NotificationControls) }, DowntifyIcons.ChevronRight),
+    ),
+    GroupedRow(
+        title = stringResource(R.string.settings_swipe_to_queue),
+        summary = stringResource(R.string.settings_swipe_to_queue_hint),
+        icon = DowntifyIcons.AddToQueue,
+        action = RowAction.Toggle(state.settings.swipeToQueue, actions.onSwipeToQueue),
     ),
     GroupedRow(
         title = stringResource(R.string.settings_normalize_volume),

@@ -325,6 +325,8 @@
     <string name="settings_change_server">Change server</string>
     <string name="settings_open_web">Open server in browser</string>
     <string name="settings_playback">Playback</string>
+    <string name="settings_swipe_to_queue">Swipe to add to queue</string>
+    <string name="settings_swipe_to_queue_hint">Swipe right on a song to add it to your queue.</string>
     <string name="settings_normalize_volume">Normalize volume</string>
     <string name="settings_normalize_volume_hint">Plays songs at a similar loudness, using the server’s measurements, from the next song. Songs without a measurement keep their original volume.</string>
     <string name="settings_quality_wifi">Streaming quality on Wi-Fi</string>

@@ -58,6 +58,7 @@ data class UserSettings(
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
     val looks: LookBook = LookBook(),
     val notificationControls: NotificationControls = NotificationControls(),
+    val swipeToQueue: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 10_000_000_000L

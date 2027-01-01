@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
@@ -123,6 +126,30 @@ class SettingsScreenTest {
         compose.onNode(hasText("Server") and hasText("Home")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("About Simply Sound").performScrollTo().assertIsDisplayed()
         capture("settings-app")
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun swipeToQueueIsAnOptionalPlaybackSetting() {
+        val settings = mutableStateOf(UserSettings(theme = ThemeMode.Dark))
+        compose.setContent {
+            SoundTheme(settings.value) {
+                SettingsScreen(SettingsUiState(settings = settings.value), SettingsActions(
+                    onSwipeToQueue = { settings.value = settings.value.copy(swipeToQueue = it) },
+                ))
+            }
+        }
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
+        val toggle = compose.onNodeWithText("Swipe to add to queue").performScrollTo().assertIsOff()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "playback.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        toggle.performClick().assertIsOn()
+        toggle.performClick().assertIsOff()
     }
 
     @Test
