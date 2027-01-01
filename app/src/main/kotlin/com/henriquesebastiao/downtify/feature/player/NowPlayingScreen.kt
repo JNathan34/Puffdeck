@@ -45,6 +45,8 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
+import com.henriquesebastiao.downtify.feature.settings.LocalLook
+import com.henriquesebastiao.downtify.feature.settings.SoundBackdrop
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.MarqueeText
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
@@ -132,6 +134,8 @@ fun NowPlayingScreen(
             contentColor = scheme.onPrimaryContainer,
             modifier = modifier.fillMaxSize(),
         ) {
+            val look = LocalLook.current
+            if (!look.coverColors) SoundBackdrop(look, Modifier.fillMaxSize())
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var timerOpen by rememberSaveable { mutableStateOf(false) }
                 var devices by rememberSaveable { mutableStateOf(false) }

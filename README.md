@@ -48,6 +48,15 @@ Open a playlist and tap **⋮ → Edit playlist** to change the title, choose a 
 
 Title, photo and access changes require a recent [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server) and owner or administrator permissions. A display title leaves the original playlist file and offline references in place.
 
+## Theme studio
+
+Open **Settings > Appearance > Theme studio**. Pick a preset or start with your current look. The sample player previews your edits. **Save look** names a favourite and **Apply** keeps all changes on this device. **Reset** restores the base appearance without deleting named looks.
+
+- **Colours** adjusts the accent, detail, canvas and cards. Use the picker or six-digit hex colours. Tones adapt to keep text readable. A custom canvas sets light or dark mode. Choose Auto on the canvas to return to the normal light and dark controls.
+- **Background** (Scene on smaller screens) offers solid colour, a gradient, aurora, waves, stars and a personal photo. Adjust the intensity or set motion to zero for a still background. Battery saver and disabled system animations suspend motion.
+- **Style** adjusts text size and corner rounding. Turn off Album colours to carry the theme into Now Playing.
+- **Share look** sends a portable colour and style code using the Android share menu. Paste it into **Import code** to preview it. Personal photos stay on the device and become a solid background when shared.
+
 ## Notification controls
 
 Open **Settings > Playback > Notification controls**. Tap either end of the preview to choose Shuffle, Like song, Repeat song or None, then tap Save. The defaults are Shuffle on the left and Like song on the right. Android controls how many buttons appear and may reposition a single extra. Like is available for songs only.
@@ -91,7 +100,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.14 uses `v0.10.14` and `Simply-Sound-33.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.15 uses `v0.10.15` and `Simply-Sound-34.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

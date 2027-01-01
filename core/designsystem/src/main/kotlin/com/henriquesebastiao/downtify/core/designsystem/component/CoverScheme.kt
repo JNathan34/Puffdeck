@@ -33,6 +33,8 @@ import com.materialkolor.scheme.SchemeTonalSpot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+val LocalCoverColors = androidx.compose.runtime.compositionLocalOf { true }
+
 /**
  * Applies the scheme of [coverUrl]'s cover to [content]: Now Playing, the mini player, an album's
  * header and the lyrics. Without a cover (or until it's read) [content] keeps the app's scheme. The
@@ -41,6 +43,10 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CoverTheme(coverUrl: String?, content: @Composable () -> Unit) {
+    if (!LocalCoverColors.current) {
+        content()
+        return
+    }
     val app = MaterialTheme.colorScheme
     val dark = app.surface.luminance() < DARK_LUMINANCE
     val seed = rememberCoverSeed(coverUrl)

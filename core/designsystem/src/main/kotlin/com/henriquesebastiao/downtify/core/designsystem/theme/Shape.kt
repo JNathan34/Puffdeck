@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.core.designsystem.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
@@ -19,15 +21,19 @@ import androidx.compose.ui.unit.dp
  * · largeIncreased 20 · extraLarge 28 · extraLargeIncreased 32 · extraExtraLarge 48.
  * Buttons and the search bar are fully rounded.
  */
-val DowntifyShapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(28.dp),
-    largeIncreased = RoundedCornerShape(20.dp),
-    extraLargeIncreased = RoundedCornerShape(32.dp),
-    extraExtraLarge = RoundedCornerShape(48.dp),
+val DowntifyShapes = scaledShapes(1f)
+
+val LocalCornerScale = compositionLocalOf { 1f }
+
+fun scaledShapes(scale: Float) = Shapes(
+    extraSmall = RoundedCornerShape(4.dp * scale),
+    small = RoundedCornerShape(8.dp * scale),
+    medium = RoundedCornerShape(12.dp * scale),
+    large = RoundedCornerShape(16.dp * scale),
+    extraLarge = RoundedCornerShape(28.dp * scale),
+    largeIncreased = RoundedCornerShape(20.dp * scale),
+    extraLargeIncreased = RoundedCornerShape(32.dp * scale),
+    extraExtraLarge = RoundedCornerShape(48.dp * scale),
 )
 
 /** Shapes the M3 scale doesn't name, by what they're for. */
@@ -36,18 +42,18 @@ object DowntifyShape {
     val Fab = RoundedCornerShape(20.dp)
 
     /** A section card (a settings group's card, a shortcut). */
-    val Section = RoundedCornerShape(24.dp)
+    val Section @Composable get() = RoundedCornerShape(24.dp * LocalCornerScale.current)
 
     /** The screen's one hero card, and the content panel under a tinted header. */
     val Hero = RoundedCornerShape(32.dp)
 
     /** Cover art in a list row: a squircle, 22 % of its side. */
-    val ArtworkThumb = RoundedCornerShape(percent = 22)
+    val ArtworkThumb @Composable get() = RoundedCornerShape(percent = (22 * LocalCornerScale.current).toInt())
 
     /** Big cover art: Now Playing, an album's header. */
-    val Artwork = RoundedCornerShape(28.dp)
+    val Artwork @Composable get() = RoundedCornerShape(28.dp * LocalCornerScale.current)
 
-    val MiniPlayerCorner = 16.dp
+    val MiniPlayerCorner @Composable get() = 16.dp * LocalCornerScale.current
 
     /** What's playing in a list of songs: the row rounds into a pill, as in PixelPlayer. */
     val PlayingRow = RoundedCornerShape(percent = 50)

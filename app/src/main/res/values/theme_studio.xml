@@ -1,0 +1,5 @@
+<resources>
+    <string name="theme_studio">Theme studio</string>
+    <string name="theme_studio_summary">Colours, backgrounds, motion and saved looks</string>
+    <string name="theme_studio_override">Your canvas sets light or dark mode. Reset in Theme studio to use the base theme.</string>
+</resources>

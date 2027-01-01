@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.15", "Theme studio",
+        added = "Preview, save and share looks in Settings under Appearance. Pick colours, animated backgrounds or a private photo.",
+        improved = "Adjust type size, rounded corners and whether the player follows your album art.",
+    ),
+    VersionEntry(
         "0.10.14", "Notification controls",
         added = "Choose Shuffle, Like song, Repeat song or None for each outer button in Settings under Playback.",
         fixed = "Previous, Play or Pause and Next keep their places. Tap Next on the final song to return to the start of the queue.",

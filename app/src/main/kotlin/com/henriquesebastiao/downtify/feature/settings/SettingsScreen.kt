@@ -34,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +61,7 @@ import com.henriquesebastiao.downtify.BuildConfig
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
+import com.henriquesebastiao.downtify.core.data.settings.LookBook
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
@@ -110,6 +110,7 @@ fun SettingsRoute(
             onBack = onBack,
             onWifiQuality = viewModel::setWifiQuality,
             onMobileQuality = viewModel::setMobileQuality,
+            onLooks = viewModel::setLooks,
             onNotificationControls = viewModel::setNotificationControls,
             onNormalizeVolume = viewModel::setNormalizeVolume,
             onNormalizationLevel = viewModel::setNormalizationLevel,
@@ -149,6 +150,7 @@ data class SettingsActions(
     val onBack: () -> Unit = {},
     val onWifiQuality: (StreamQuality) -> Unit = {},
     val onMobileQuality: (StreamQuality) -> Unit = {},
+    val onLooks: (LookBook) -> Unit = {},
     val onNotificationControls: (NotificationControls) -> Unit = {},
     val onNormalizeVolume: (Boolean) -> Unit = {},
     val onNormalizationLevel: (NormalizationLevel) -> Unit = {},
@@ -173,6 +175,7 @@ data class SettingsActions(
 )
 
 private enum class SettingsDialog {
+    Studio,
     NotificationControls,
     Launcher,
     WifiQuality,
@@ -194,8 +197,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     val back = { if (section != null) section = null else actions.onBack() }
     BackHandler(enabled = section != null, onBack = back)
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    if (dialog == SettingsDialog.Studio) {
+        ThemeStudio(state.settings, actions.onLooks) { dialog = null }
+        return
+    }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
+    SoundScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             PageHeader(
@@ -277,6 +284,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     }
 
     when (dialog) {
+        SettingsDialog.Studio -> Unit
         SettingsDialog.NotificationControls -> NotificationControlsSheet(
             current = state.settings.notificationControls,
             onSave = actions.onNotificationControls,
@@ -651,14 +659,26 @@ private fun appearanceRows(
     launcher: LauncherStyle,
     open: (SettingsDialog) -> Unit,
 ): List<GroupedRow> = buildList {
+    val look = state.settings.looks.active
+    val fixedCanvas = look.canvas != null
     add(
         GroupedRow(
-            title = stringResource(R.string.settings_groove),
-            summary = stringResource(R.string.settings_groove_body),
-            icon = DowntifyIcons.Song,
-            action = RowAction.Toggle(state.settings.groove, actions.onGroove),
+            title = stringResource(R.string.theme_studio),
+            summary = stringResource(if (fixedCanvas) R.string.theme_studio_override else R.string.theme_studio_summary),
+            icon = DowntifyIcons.Palette,
+            action = RowAction.Click({ open(SettingsDialog.Studio) }, DowntifyIcons.ChevronRight),
         ),
     )
+    if (!fixedCanvas) {
+        add(
+            GroupedRow(
+                title = stringResource(R.string.settings_groove),
+                summary = stringResource(R.string.settings_groove_body),
+                icon = DowntifyIcons.Song,
+                action = RowAction.Toggle(state.settings.groove, actions.onGroove),
+            ),
+        )
+    }
     add(
         GroupedRow(
             title = stringResource(R.string.launcher_title),
@@ -667,7 +687,7 @@ private fun appearanceRows(
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
         ),
     )
-    if (!state.settings.groove) {
+    if (!fixedCanvas && !state.settings.groove) {
         add(
             GroupedRow(
                 title = stringResource(R.string.settings_theme),
@@ -685,7 +705,7 @@ private fun appearanceRows(
             ),
         )
     }
-    if (!state.settings.groove && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    if (!fixedCanvas && look.accent == null && !state.settings.groove && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         add(
             GroupedRow(
                 title = stringResource(R.string.settings_dynamic_color),
@@ -695,14 +715,16 @@ private fun appearanceRows(
             ),
         )
     }
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_amoled),
-            summary = stringResource(R.string.settings_amoled_body),
-            icon = DowntifyIcons.Contrast,
-            action = RowAction.Toggle(state.settings.amoled, actions.onAmoled),
-        ),
-    )
+    if (!fixedCanvas) {
+        add(
+            GroupedRow(
+                title = stringResource(R.string.settings_amoled),
+                summary = stringResource(R.string.settings_amoled_body),
+                icon = DowntifyIcons.Contrast,
+                action = RowAction.Toggle(state.settings.amoled, actions.onAmoled),
+            ),
+        )
+    }
     add(
         GroupedRow(
             title = stringResource(R.string.settings_font),

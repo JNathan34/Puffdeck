@@ -19,9 +19,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
-import com.henriquesebastiao.downtify.core.model.AppFont
+import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.feature.settings.SoundTheme
+import com.henriquesebastiao.downtify.feature.settings.isDark
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.feature.settings.LauncherShortcut
 import com.henriquesebastiao.downtify.ui.DowntifyApp
@@ -74,12 +74,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val groove = settings?.groove == true
-            val darkTheme = groove || when (settings?.theme) {
-                ThemeMode.Dark -> true
-                ThemeMode.Light -> false
-                else -> isSystemInDarkTheme()
-            }
+            val appearance = settings ?: UserSettings()
+            val darkTheme = appearance.isDark(isSystemInDarkTheme())
             DisposableEffect(darkTheme) {
                 val bars = if (darkTheme) {
                     SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -96,13 +92,7 @@ class MainActivity : ComponentActivity() {
                 if (amoled) window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK))
                 onDispose { if (amoled) window.setBackgroundDrawable(original) }
             }
-            DowntifyTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings?.dynamicColor == true,
-                amoled = settings?.amoled == true,
-                font = settings?.font ?: AppFont.Default,
-                groove = groove,
-            ) {
+            SoundTheme(appearance, darkTheme) {
                 DowntifyApp(viewModel = viewModel)
                 if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()
             }

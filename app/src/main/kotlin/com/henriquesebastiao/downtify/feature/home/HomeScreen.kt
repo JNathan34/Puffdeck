@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.home
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,6 +19,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -44,7 +48,6 @@ import com.henriquesebastiao.downtify.ui.common.CoverItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -144,7 +147,7 @@ fun HomeScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
     val covers = LocalCoverUrls.current
-    Scaffold(
+    SoundScaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -163,7 +166,7 @@ fun HomeScreen(
     ) { padding ->
         if (filter == HomeFilter.Podcasts && state.showPodcasts) {
             PodcastsRoute(onBack = null, onShow = onShow, modifier = Modifier.padding(padding))
-            return@Scaffold
+            return@SoundScaffold
         }
         key(filter) {
             PullToRefreshBox(
@@ -510,7 +513,7 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
             state = scroll,
             // Keep the gutters inside the scroll target so an edge drag cannot open the drawer.
             contentPadding = PaddingValues(horizontal = Spacing.screen),
-            modifier = Modifier.fillMaxWidth().drawWithCache {
+            modifier = Modifier.fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
                 val inset = Spacing.screen.toPx()
                 val width = inset + minOf(Spacing.xxl.toPx(), size.width / 4)
                 val edge = Size(width, size.height)
@@ -523,10 +526,10 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
                     val fadeLeft = if (rtl) scroll.canScrollForward else scroll.canScrollBackward
                     val fadeRight = if (rtl) scroll.canScrollBackward else scroll.canScrollForward
                     if (fadeLeft) {
-                        drawRect(left, size = edge)
+                        drawRect(left, size = edge, blendMode = BlendMode.DstOut)
                     }
                     if (fadeRight) {
-                        drawRect(right, topLeft = Offset(size.width - width, 0f), size = edge)
+                        drawRect(right, topLeft = Offset(size.width - width, 0f), size = edge, blendMode = BlendMode.DstOut)
                     }
                 }
             },

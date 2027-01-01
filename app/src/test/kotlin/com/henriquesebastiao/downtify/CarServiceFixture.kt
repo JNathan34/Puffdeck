@@ -38,6 +38,10 @@ internal class CarServiceFixture {
         // Replace Hilt injection, not any service method. No production dependency graph or network is started.
         ReflectionHelpers.setField(service, "injected", true)
         service.sleepTimer = com.henriquesebastiao.downtify.core.player.SleepTimer()
+        service.settings = mockk {
+            every { settings } returns MutableStateFlow(com.henriquesebastiao.downtify.core.data.settings.UserSettings())
+        }
+        service.widgetPlayback = mockk(relaxed = true)
         service.audioDataSource = source
         service.artworkDataSource = source
         service.library = mockk(relaxed = true) {

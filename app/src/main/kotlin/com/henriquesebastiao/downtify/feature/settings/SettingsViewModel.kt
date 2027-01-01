@@ -6,6 +6,7 @@ import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.data.settings.LookBook
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
@@ -77,6 +78,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { server.refresh() }
     }
 
+    fun setLooks(value: LookBook) = launch { settings.setLooks(value) }
     fun setNotificationControls(value: NotificationControls) = launch { settings.setNotificationControls(value) }
     fun setWifiQuality(value: StreamQuality) = launch { settings.setWifiQuality(value) }
     fun setMobileQuality(value: StreamQuality) = launch { settings.setMobileQuality(value) }

@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.library
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -40,7 +41,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
@@ -144,7 +144,7 @@ fun LibraryScreen(
     onCreatePlaylist: () -> Unit = {},
 ) {
     val scrollStates = rememberSaveableStateHolder()
-    Scaffold(
+    SoundScaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {

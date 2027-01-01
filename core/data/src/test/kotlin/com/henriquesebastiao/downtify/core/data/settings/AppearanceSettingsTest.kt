@@ -40,6 +40,21 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun savedLooksRoundTripAndShareOnlyStyleValues() = runTest {
+        val look = Look(accent = 0x55AABB, canvas = 0x102030, backdrop = Backdrop.Photo,
+            photo = "4832d414-93fe-449d-ac71-13ad2f00d921.jpg", rounding = 60, coverColors = false)
+        val custom = LookBook(look, mapOf("My wallpaper" to look))
+        SettingsRepository(store).setLooks(custom)
+        assertEquals(custom, SettingsRepository(store).settings.first().looks)
+        assertTrue(!look.shareCode().contains(".jpg"))
+        assertEquals(look.copy(photo = null, backdrop = Backdrop.Solid), Look.parseCode(look.shareCode()))
+        assertEquals(null, Look.parseCode("SS1:broken"))
+        assertEquals(null, Look.parseCode("""SS1:{"backdrop":"Photo"}"""))
+        assertEquals(120, Look.parseCode("""SS1:{"textSize":999}""")?.textSize)
+        assertEquals(LookBook(), LookBook.read("bad"))
+    }
+
+    @Test
     fun oldFloatingPreferenceNoLongerChangesAppearance() = runTest {
         val repository = SettingsRepository(store)
         val original = repository.settings.first()

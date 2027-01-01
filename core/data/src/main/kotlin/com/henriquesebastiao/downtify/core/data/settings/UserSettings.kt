@@ -57,6 +57,7 @@ data class UserSettings(
     /** Persisted SAF tree for offline media, or null for Android/media/<package>. */
     val offlineDirectoryUri: String? = null,
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
+    val looks: LookBook = LookBook(),
     val notificationControls: NotificationControls = NotificationControls(),
 ) {
     companion object {

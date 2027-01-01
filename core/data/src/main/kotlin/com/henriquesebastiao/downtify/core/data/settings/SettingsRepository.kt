@@ -24,6 +24,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val defaults = UserSettings()
         val sort = enumOr(prefs[LIBRARY_SORT], defaults.librarySort)
         UserSettings(
+            looks = LookBook.read(prefs[LOOKS]),
             notificationControls = NotificationControls(
                 enumOr(prefs[NOTIFICATION_LEFT], defaults.notificationControls.left),
                 enumOr(prefs[NOTIFICATION_RIGHT], defaults.notificationControls.right),
@@ -50,6 +51,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 prefs[READ_AHEAD_MOBILE] ?: defaults.readAhead.mobile,
             ).normalized(),
         )
+    }
+
+    suspend fun setLooks(value: LookBook) {
+        store.edit { it[LOOKS] = value.encode() }
     }
 
     suspend fun setNotificationControls(value: NotificationControls) {
@@ -149,6 +154,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         enumValues<E>().firstOrNull { it.name == value } ?: default
 
     private companion object {
+        val LOOKS = stringPreferencesKey("theme_studio_v1")
         val NOTIFICATION_LEFT = stringPreferencesKey("notification_left")
         val NOTIFICATION_RIGHT = stringPreferencesKey("notification_right")
         val THEME = stringPreferencesKey("theme")

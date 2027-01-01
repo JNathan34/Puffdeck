@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.social
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -179,7 +180,7 @@ internal fun ProfileContent(
         own -> "My profile"
         else -> "Profile"
     }
-    Scaffold(contentWindowInsets = WindowInsets(0), topBar = {
+    SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
         PageHeader(title, onBack = ::close, backLabel = "Back") {
             if (editing && !picking) Button(enabled = !loading && !busy,
                 onClick = { draft?.let { save(it) { draft = null; photoError = "" } } }) { Text("Save") }

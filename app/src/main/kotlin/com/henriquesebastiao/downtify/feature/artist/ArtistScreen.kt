@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.artist
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,6 @@ import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.toShape
@@ -107,7 +107,7 @@ fun ArtistScreen(
     trackActions: TrackActions = TrackActions(),
 ) {
     val covers = LocalCoverUrls.current
-    Scaffold(
+    SoundScaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {

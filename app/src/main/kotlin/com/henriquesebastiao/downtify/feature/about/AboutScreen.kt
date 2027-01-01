@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.about
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -86,7 +86,7 @@ private enum class AboutSheet { VersionLog, Terms, Donate }
 fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier = Modifier) {
     var sheet by rememberSaveable { mutableStateOf<AboutSheet?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
+    SoundScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             PageHeader(

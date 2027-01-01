@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -123,7 +123,7 @@ fun DownloadsScreen(
     onBack: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
+    SoundScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -135,7 +135,7 @@ fun DownloadsScreen(
             )
         },
     ) { padding ->
-        if (state.loading) return@Scaffold
+        if (state.loading) return@SoundScaffold
         LazyColumn(
             contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
             verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
