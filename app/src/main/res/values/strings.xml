@@ -377,6 +377,8 @@
     <string name="player_open">Open Now playing</string>
     <string name="player_lyrics">Lyrics</string>
     <string name="player_full_lyrics">Open full lyrics</string>
+    <string name="lyrics_expand">Full screen lyrics</string>
+    <string name="lyrics_collapse">Exit full screen lyrics</string>
     <string name="player_explore">Explore %1$s</string>
     <string name="player_about_artist">About the artist</string>
     <string name="player_back_to_cover">Back to the cover</string>

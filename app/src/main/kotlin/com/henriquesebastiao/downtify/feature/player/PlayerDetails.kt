@@ -128,13 +128,20 @@ internal fun LyricsPreview(lyrics: LyricsState, offsetMs: Long, state: PlayerSta
                         verticalArrangement = Arrangement.SpaceEvenly,
                     ) {
                         for (index in start until start + lineCount) {
+                            if (index == active) {
+                                FlowLine(
+                                    lines[index], lines.getOrNull(index + 1)?.timeMs ?: state.durationMs,
+                                    state, style.copy(fontWeight = FontWeight.Bold), scheme.onPrimary, maxLines = 2,
+                                )
+                                continue
+                            }
                             Text(
                                 lines[index].text.ifBlank { "♪" },
                                 style = style,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = if (index == focus) 2 else 1,
                                 overflow = TextOverflow.Ellipsis,
-                                color = scheme.onPrimary.copy(alpha = if (index == active) 1f else 0.64f),
+                                color = scheme.onPrimary.copy(alpha = 0.6f),
                             )
                         }
                     }

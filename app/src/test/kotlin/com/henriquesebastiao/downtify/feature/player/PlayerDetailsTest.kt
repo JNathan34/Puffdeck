@@ -207,6 +207,47 @@ class PlayerDetailsTest {
         compose.onNodeWithText("No lyrics for this song.").assertIsDisplayed()
     }
 
+    @Test fun fullScreenFlowFollowsSeekAndLeavesStaticLyricsReadable() {
+        val sample = LyricsState.Loaded(track.id, Lyrics(LrcParser.parse(
+            """
+            [00:00]The evening train
+            [00:02]A trail of blue
+            [00:04]Across the window
+            [00:06]Past the last stop
+            [00:08]<00:08>We <00:08.5>follow <00:09.5>the <00:10>light<00:11>
+            [00:11]Into the valley
+            [00:13]Clouds drift by
+            [00:15]Another mile
+            [00:17]A quieter sky
+            """.trimIndent(),
+        ), ""))
+        val current = mutableStateOf(state)
+        var seek = -1L
+        var toggled = false
+        compose.setContent {
+            DowntifyTheme {
+                LyricsScreen(sample, current.value, NowPlayingActions(
+                    onSeek = { seek = it }, onTogglePlay = { toggled = true },
+                ), onBack = {})
+            }
+        }
+        compose.onNodeWithContentDescription("Full screen lyrics").performClick()
+        compose.onNodeWithText("Synced").assertDoesNotExist()
+        compose.onNodeWithText("We follow the light").assertIsDisplayed()
+        screenshot("flow")
+        current.value = state.copy(positionMs = 10500)
+        screenshot("flow-later")
+        compose.onNodeWithText("Into the valley").performClick()
+        assertEquals(11000L, seek)
+        compose.onNodeWithContentDescription("Play").performClick()
+        assertTrue(toggled)
+        compose.onNodeWithContentDescription("Exit full screen lyrics").performClick()
+        compose.onNodeWithText("Static").performClick()
+        compose.onNodeWithContentDescription("Full screen lyrics").performClick()
+        compose.onNodeWithText("The evening train").assertIsDisplayed()
+        compose.onNodeWithText("We follow the light").assertHasNoClickAction()
+    }
+
     private fun screenshot(name: String) {
         val dir = System.getenv("SOUND_PREVIEWS") ?: return
         compose.mainClock.advanceTimeBy(500)

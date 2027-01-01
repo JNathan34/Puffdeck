@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -134,11 +135,30 @@ fun LyricsScreen(
 ) {
     var static by rememberSaveable { mutableStateOf(false) }
     var adjusting by rememberSaveable { mutableStateOf(false) }
+    var immersive by rememberSaveable { mutableStateOf(false) }
     // How much of the bottom the floating controls cover: the words can scroll out from under them.
     var controlsHeight by remember { mutableIntStateOf(0) }
     val covered = with(LocalDensity.current) { controlsHeight.toDp() }
 
     CoverTheme(playingCoverUrl(state)) {
+        val loaded = (lyrics as? LyricsState.Loaded)?.lyrics
+        val synced = loaded?.isSynced == true && !static
+        if (immersive) {
+            FullLyrics(state, controls, modifier, onExit = { immersive = false }) {
+                when {
+                    loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoadingIndicator(color = Color.White)
+                    }
+                    loaded.isEmpty -> Text(stringResource(R.string.player_lyrics_none), Modifier.padding(28.dp))
+                    synced -> {
+                        val lines = remember(loaded.synced, offsetMs) { LyricsTiming.shift(loaded.synced, offsetMs) }
+                        SyncedLyrics(lines, state, controls.onSeek, 0.dp, immersive = true)
+                    }
+                    else -> StaticLyrics(loaded.text, 0.dp, immersive = true)
+                }
+            }
+            return@CoverTheme
+        }
         val scheme = MaterialTheme.colorScheme
         Surface(
             color = scheme.primaryContainer,
@@ -149,10 +169,11 @@ fun LyricsScreen(
                 Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                val loaded = (lyrics as? LyricsState.Loaded)?.lyrics
-                val synced = loaded?.isSynced == true && !static
                 Column(Modifier.widthIn(max = MAX_WIDTH).fillMaxSize()) {
-                    TopBar(onBack, adjusting = adjusting, onAdjust = { adjusting = !adjusting }.takeIf { synced })
+                    TopBar(
+                        onBack, adjusting, onAdjust = { adjusting = !adjusting }.takeIf { synced },
+                        expand = { immersive = true }.takeIf { loaded?.isEmpty == false },
+                    )
                     if (loaded?.isSynced == true) ModeTabs(static, onSelect = { static = it })
                     AnimatedVisibility(
                         visible = synced && adjusting,
@@ -184,7 +205,7 @@ fun LyricsScreen(
                                 val lines = remember(loaded.synced, offsetMs) {
                                     LyricsTiming.shift(loaded.synced, offsetMs)
                                 }
-                                SyncedLyrics(lines, rememberActiveLine(lines, state), controls.onSeek, covered)
+                                SyncedLyrics(lines, state, controls.onSeek, covered)
                             }
 
                             else -> StaticLyrics(loaded.text, covered)
@@ -209,21 +230,21 @@ fun LyricsScreen(
  * showing), the timing button at the end, filled with primary while [adjusting].
  */
 @Composable
-private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit)?) {
+private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit)?, expand: (() -> Unit)?) {
     val scheme = MaterialTheme.colorScheme
-    Box(
+    Row(
         Modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .padding(horizontal = Spacing.xl, vertical = Spacing.sm)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
             .height(TOP_BAR_HEIGHT),
-        contentAlignment = Alignment.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         CircleButton(
             DowntifyIcons.Back,
             stringResource(R.string.action_back),
             onBack,
-            modifier = Modifier.align(Alignment.CenterStart),
             containerColor = scheme.surfaceContainerLow,
             contentColor = scheme.onSurface,
         )
@@ -232,16 +253,22 @@ private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit
             style = MaterialTheme.typography.headlineSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = TOP_BAR_HEIGHT).semantics { heading() },
+            modifier = Modifier.weight(1f).padding(start = Spacing.sm).semantics { heading() },
         )
         if (onAdjust != null) {
             CircleButton(
                 DowntifyIcons.LyricsTiming,
                 stringResource(R.string.player_lyrics_timing),
                 onAdjust,
-                modifier = Modifier.align(Alignment.CenterEnd).semantics { selected = adjusting },
+                modifier = Modifier.semantics { selected = adjusting },
                 containerColor = if (adjusting) scheme.primary else scheme.surfaceContainerLow,
                 contentColor = if (adjusting) scheme.onPrimary else scheme.onSurface,
+            )
+        }
+        if (expand != null) {
+            CircleButton(
+                R.drawable.ic_lyrics_expand, stringResource(R.string.lyrics_expand), expand,
+                containerColor = scheme.primary, contentColor = scheme.onPrimary,
             )
         }
     }
@@ -373,7 +400,7 @@ private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
 internal fun rememberActiveLine(lines: List<LyricLine>, state: PlayerState): Int {
     val positionMs = state.positionMs
     val speed = state.speed
-    val running = state.isPlaying && speed > 0f
+    val running = state.isPlaying && !state.isBuffering && speed > 0f
     val active = remember(lines) { mutableIntStateOf(LrcParser.activeIndex(lines, positionMs)) }
     // Each tick (or seek, pause, speed change) starts over from the position it brings.
     LaunchedEffect(lines, positionMs, running, speed) {
@@ -397,13 +424,16 @@ internal fun rememberActiveLine(lines: List<LyricLine>, state: PlayerState): Int
  * Room below, half the list, lets the last line reach the middle too, clear of the controls.
  */
 @Composable
-private fun SyncedLyrics(lines: List<LyricLine>, active: Int, onSeek: (Long) -> Unit, covered: Dp) {
+private fun SyncedLyrics(
+    lines: List<LyricLine>, state: PlayerState, onSeek: (Long) -> Unit, covered: Dp, immersive: Boolean = false,
+) {
+    val active = rememberActiveLine(lines, state)
     val listState = rememberLazyListState()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val scheme = MaterialTheme.colorScheme
     // The first time, the list opens on the line; after that it glides from line to line.
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(active) {
+    LaunchedEffect(lines, active) {
         if (active < 0) return@LaunchedEffect
         listState.centerOn(active, spec.takeIf { placed })
         placed = true
@@ -411,23 +441,34 @@ private fun SyncedLyrics(lines: List<LyricLine>, active: Int, onSeek: (Long) -> 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = Spacing.sm, bottom = max(covered, maxHeight / 2)),
+            contentPadding = PaddingValues(
+                top = if (immersive) maxHeight * 0.38f else Spacing.sm,
+                bottom = max(covered, maxHeight / 2),
+            ),
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lines) { index, line ->
-                val isActive = index == active
-                // Same size for every line: only weight, color and opacity change, so nothing reflows.
-                Text(
-                    line.text.ifBlank { "♪" },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isActive) scheme.primary else scheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSeek(line.timeMs.coerceAtLeast(0)) }
-                        .padding(horizontal = LINE_INSET, vertical = LINE_GAP)
-                        .alpha(if (isActive) 1f else INACTIVE_ALPHA),
-                )
+                val style = if (immersive) {
+                    val size = (maxWidth.value / 12).coerceIn(26f, 44f)
+                    MaterialTheme.typography.headlineLarge.copy(
+                        fontSize = size.sp, lineHeight = (size * 1.19f).sp, fontWeight = FontWeight.ExtraBold,
+                    )
+                } else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                val row = Modifier.fillMaxWidth()
+                    .clickable { onSeek(line.timeMs.coerceAtLeast(0)) }
+                    .padding(horizontal = LINE_INSET, vertical = if (immersive) 12.dp else LINE_GAP)
+                if (index == active) {
+                    FlowLine(
+                        line, lines.getOrNull(index + 1)?.timeMs ?: state.durationMs, state, style,
+                        if (immersive) Color.White else scheme.onPrimaryContainer, row,
+                    )
+                } else {
+                    Text(
+                        line.text.ifBlank { "♪" }, style = style,
+                        color = if (immersive) Color.White else scheme.onPrimaryContainer,
+                        modifier = row.alpha(if (immersive && kotlin.math.abs(index - active) == 1) 0.59f else INACTIVE_ALPHA),
+                    )
+                }
             }
         }
     }
@@ -446,9 +487,12 @@ private suspend fun LazyListState.centerOn(index: Int, spec: AnimationSpec<Float
 
 /** The words without their times, line by line as the synced ones, all in full color. */
 @Composable
-private fun StaticLyrics(text: String, covered: Dp, modifier: Modifier = Modifier.fillMaxSize()) {
+private fun StaticLyrics(
+    text: String, covered: Dp, modifier: Modifier = Modifier.fillMaxSize(), immersive: Boolean = false,
+) {
+    val inset = if (immersive) (LocalConfiguration.current.screenHeightDp * 0.14f).dp else Spacing.sm
     LazyColumn(
-        contentPadding = PaddingValues(top = Spacing.sm, bottom = covered + Spacing.lg),
+        contentPadding = PaddingValues(top = inset, bottom = covered + Spacing.lg + inset),
         modifier = modifier,
     ) {
         itemsIndexed(text.lines()) { _, line ->

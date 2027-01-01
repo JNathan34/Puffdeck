@@ -9,14 +9,19 @@ data class Lyrics(val synced: List<LyricLine>, val plain: String) {
     val isSynced: Boolean get() = synced.isNotEmpty()
 
     /** The words without their times: the plain text, or the synced lines when there is none. */
-    val text: String get() = plain.ifBlank { synced.joinToString("\n") { it.text } }.trim()
+    val text: String get() = plain.replace(wordStamp, "").ifBlank { synced.joinToString("\n") { it.text } }.trim()
 
     companion object {
         val Empty = Lyrics(emptyList(), "")
     }
 }
 
-data class LyricLine(val timeMs: Long, val text: String)
+private val wordStamp = Regex("""<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>""")
+
+/** Relative timestamps keep repeated verses and timing corrections in sync. */
+data class WordMark(val index: Int, val offsetMs: Long)
+
+data class LyricLine(val timeMs: Long, val text: String, val marks: List<WordMark> = emptyList())
 
 /**
  * Moving synced lyrics against the audio, for an LRC timed to another cut of the song (a live
@@ -54,11 +59,10 @@ object LrcParser {
     private val offsetTag = Regex("""^\[offset:\s*([+-]?\d+)\s*]""", RegexOption.IGNORE_CASE)
 
     fun parse(lrc: String): List<LyricLine> {
-        var offset = 0L
+        val offset = lrc.lineSequence().sumOf { offsetTag.find(it.trim())?.groupValues?.get(1)?.toLongOrNull() ?: 0L }
         val lines = mutableListOf<LyricLine>()
         for (raw in lrc.lineSequence()) {
             val line = raw.trim()
-            offsetTag.find(line)?.let { offset = it.groupValues[1].toLong() }
             val stamps = mutableListOf<Long>()
             var rest = line
             while (true) {
@@ -67,9 +71,25 @@ object LrcParser {
                 rest = rest.substring(match.range.last + 1)
             }
             if (stamps.isEmpty()) continue
-            val text = rest.trim()
+            val marks = mutableListOf<WordMark>()
+            val clean = StringBuilder()
+            var cursor = 0
+            for (match in wordStamp.findAll(rest)) {
+                clean.append(rest, cursor, match.range.first)
+                marks += WordMark(clean.length, toMillis(match) - stamps.first())
+                cursor = match.range.last + 1
+            }
+            clean.append(rest, cursor, rest.length)
+            val leading = clean.length - clean.trimStart().length
+            val text = clean.trim().toString()
             // The LRC offset shifts lyrics later when positive: subtract it from the stamp.
-            stamps.forEach { lines += LyricLine((it - offset).coerceAtLeast(0), text) }
+            for (stampMs in stamps) {
+                val time = stampMs - offset
+                val adjusted = marks.map {
+                    WordMark((it.index - leading).coerceIn(0, text.length), (it.offsetMs + minOf(0L, time)).coerceAtLeast(0))
+                }
+                lines += LyricLine(time.coerceAtLeast(0), text, adjusted)
+            }
         }
         return lines.sortedBy { it.timeMs }
     }

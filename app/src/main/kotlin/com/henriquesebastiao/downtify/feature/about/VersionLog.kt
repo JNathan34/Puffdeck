@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.4", "Follow the words",
+        added = "A soft glow follows each word in synced lyrics. Tap the expand icon in Lyrics to fill the screen with the words and cover art. Timing is estimated when only line times are available.",
+    ),
+    VersionEntry(
         "0.11.3", "Bring your own tracks",
         added = "Open a Spotify album or playlist and add original audio from your device, including tracks Spotify leaves out of shared links.",
     ),
