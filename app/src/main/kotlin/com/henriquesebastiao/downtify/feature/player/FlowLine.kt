@@ -38,10 +38,12 @@ internal fun FlowLine(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     val chunks = remember(line, nextMs) { LyricFlow.chunks(line, nextMs) }
-    val now = remember(line) { mutableLongStateOf(state.positionMs - line.timeMs) }
+    // The active-line timer can reach a boundary between player ticks. In that
+    // case this row is already starting, even if the last tick predates it.
+    val base = (state.positionMs - line.timeMs).coerceAtLeast(0L)
+    val now = remember(line) { mutableLongStateOf(base) }
     val running = state.isPlaying && !state.isBuffering && state.speed > 0f
     LaunchedEffect(line, state.positionMs, running, state.speed, chunks) {
-        val base = state.positionMs - line.timeMs
         now.longValue = base
         val end = chunks.lastOrNull()?.untilMs ?: return@LaunchedEffect
         if (!running || base >= end) return@LaunchedEffect

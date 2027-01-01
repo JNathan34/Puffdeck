@@ -115,7 +115,7 @@ import kotlinx.coroutines.flow.first
 
 /**
  * The lyrics over the whole window, in the cover's colors: back and the title, Synced / Static
- * tabs when the server has an LRC, then the words — synced, the line being sung in bold primary
+ * tabs when the server has an LRC, then the words — synced, the line with a moving word glow
  * and kept in the middle, the others faded, a tap on one jumps to it; static, the plain text. A
  * big play/pause and the seek bar in a pill float over the bottom, the words scrolling under them.
  *
@@ -226,8 +226,7 @@ fun LyricsScreen(
 }
 
 /**
- * Back in a dark circle at the start, "Lyrics" in the middle and, with [onAdjust] (synced lyrics
- * showing), the timing button at the end, filled with primary while [adjusting].
+ * Back, title, optional timing adjustment and the full-screen toggle.
  */
 @Composable
 private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit)?, expand: (() -> Unit)?) {
