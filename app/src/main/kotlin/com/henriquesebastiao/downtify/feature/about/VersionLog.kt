@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.19", "Playback and empty tabs",
+        fixed = "Pausing keeps the audio output icon on the last connected device. Headphones no longer appear by default.",
+        improved = "Empty Podcasts and Audiobooks tabs now share a centred layout with grey icons.",
+    ),
+    VersionEntry(
         "0.10.18", "Side menu",
         improved = "Side menu icons now use a softer grey in light and dark themes. The current page keeps its highlighted row.",
     ),

@@ -23,6 +23,8 @@ data class OutputState(
     val pending: Boolean = false,
     val failed: Boolean = false,
     val failedDevice: Int? = null,
+    // Display only. A paused or rebuilding AudioTrack cannot confirm a transfer.
+    val lastRouted: Int? = null,
 )
 
 /** Owned by PlaybackService. A preference is not proof of where Android routed playback. */
@@ -140,9 +142,10 @@ object AudioOutputs {
         }
         if (!playing || actual == preferred) pending = false
         if (!pending) main.removeCallbacks(check)
+        val lastRouted = (actual ?: mutable.value.lastRouted)?.takeIf { id -> devices.any { it.id == id } }
         mutable.value = OutputState(
             devices.map { OutputDevice(it.id, it.productName.toString(), it.type) },
-            preferred, actual, playing, pending, failed, failedDevice,
+            preferred, actual, playing, pending, failed, failedDevice, lastRouted,
         )
     }
 

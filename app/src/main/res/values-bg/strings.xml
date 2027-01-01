@@ -209,7 +209,7 @@
     <string name="home_shortcut_podcasts_body">Предаванията, които следи сървърът ти, с мястото ти във всяко</string>
     <string name="podcasts_title">Подкасти</string>
     <string name="podcasts_empty_title">Още няма подкасти</string>
-    <string name="podcasts_empty_body">Подкастите се добавят на уеб страницата на Downtify, в Подкасти. Те се появяват тук и се пускат от сървъра ти.</string>
+    <string name="podcasts_empty_body">Подкастите се добавят на уеб страницата на Simply Sound, в Подкасти. Те се появяват тук и се пускат от сървъра ти.</string>
     <string name="podcasts_pull_to_retry">Дръпни надолу, за да опиташ отново.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d епизод</item>

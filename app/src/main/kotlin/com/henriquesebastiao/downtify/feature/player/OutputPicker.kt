@@ -76,11 +76,15 @@ internal fun OutputDevice.kind(): OutputKind {
     }
 }
 
+internal fun OutputState.displayKind(): OutputKind {
+    val id = routed ?: preferred ?: lastRouted
+    return devices.firstOrNull { it.id == id }?.kind() ?: OutputKind.Phone
+}
+
 @Composable
 internal fun currentOutputIcon(): Int {
     val state by AudioOutputs.state.collectAsStateWithLifecycle()
-    return state.devices.firstOrNull { it.id == (state.routed ?: state.preferred) }?.kind()?.icon
-        ?: R.drawable.ic_player_headphones
+    return state.displayKind().icon
 }
 
 @Composable

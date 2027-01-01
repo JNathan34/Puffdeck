@@ -209,7 +209,7 @@
     <string name="home_shortcut_podcasts_body">A szervered által követett műsorok, mindegyikben a megállási pontoddal</string>
     <string name="podcasts_title">Podcastok</string>
     <string name="podcasts_empty_title">Még nincs podcast</string>
-    <string name="podcasts_empty_body">A podcastokat a Downtify weboldalán, a Podcastok résznél lehet hozzáadni. Itt jelennek meg, és a szerveredről játszódnak le.</string>
+    <string name="podcasts_empty_body">A podcastokat a Simply Sound weboldalán, a Podcastok résznél lehet hozzáadni. Itt jelennek meg, és a szerveredről játszódnak le.</string>
     <string name="podcasts_pull_to_retry">Húzd lefelé az újrapróbáláshoz.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d epizód</item>

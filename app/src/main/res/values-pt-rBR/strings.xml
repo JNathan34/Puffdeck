@@ -213,7 +213,7 @@
     <string name="home_shortcut_podcasts_body">Os programas que seu servidor acompanha, com o ponto onde você parou em cada um</string>
     <string name="podcasts_title">Podcasts</string>
     <string name="podcasts_empty_title">Nenhum podcast ainda</string>
-    <string name="podcasts_empty_body">Os podcasts são adicionados na página web do Downtify, em Podcasts. Eles aparecem aqui e tocam a partir do seu servidor.</string>
+    <string name="podcasts_empty_body">Os podcasts são adicionados na página web do Simply Sound, em Podcasts. Eles aparecem aqui e tocam a partir do seu servidor.</string>
     <string name="podcasts_pull_to_retry">Puxe para baixo para tentar de novo.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d episódio</item>

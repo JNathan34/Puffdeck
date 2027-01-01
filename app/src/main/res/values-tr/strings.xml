@@ -209,7 +209,7 @@
     <string name="home_shortcut_podcasts_body">Sunucunun takip ettiği programlar, her birinde kaldığın yerle birlikte</string>
     <string name="podcasts_title">Podcast\'ler</string>
     <string name="podcasts_empty_title">Henüz podcast yok</string>
-    <string name="podcasts_empty_body">Podcast\'ler Downtify web sayfasında Podcast\'ler bölümünden eklenir. Burada görünür ve sunucundan çalınır.</string>
+    <string name="podcasts_empty_body">Podcast\'ler Simply Sound web sayfasında Podcast\'ler bölümünden eklenir. Burada görünür ve sunucundan çalınır.</string>
     <string name="podcasts_pull_to_retry">Tekrar denemek için aşağı çek.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d bölüm</item>

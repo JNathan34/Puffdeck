@@ -81,6 +81,7 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     body: String? = null,
     hero: Boolean = false,
+    iconTint: Color = if (hero) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -93,7 +94,7 @@ fun EmptyState(
         Icon(
             painter = painterResource(icon),
             contentDescription = null,
-            tint = if (hero) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = iconTint,
             modifier = Modifier.size(if (hero) 88.dp else 48.dp),
         )
         Text(

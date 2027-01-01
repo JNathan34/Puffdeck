@@ -107,6 +107,15 @@ class HomeScreenTest {
     }
 
     @Test
+    fun emptyAudiobooksAreCentredBelowTheTabs() {
+        show(state)
+        compose.onNodeWithText("Audiobooks").performClick()
+        val heading = compose.onNodeWithText("No audiobooks yet").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(heading.top > 300.dp && heading.bottom < 560.dp)
+        compose.onNodeWithText("Add a playlist", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun filtersSwitchContentAndReturnToAll() {
         val album = PreviewData.albums.first()
         val book = album.copy(title = "Book One", tracks = listOf(PreviewData.tracks.first().copy(file = "Audiobooks/Ch1.mp3")))

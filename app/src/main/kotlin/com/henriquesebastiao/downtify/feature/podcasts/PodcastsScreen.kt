@@ -35,6 +35,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.ui.common.CoverItem
 import com.henriquesebastiao.downtify.ui.common.LoadError
+import com.henriquesebastiao.downtify.ui.common.EmptyMediaCollection
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -84,11 +85,10 @@ fun PodcastsScreen(
                 state.shows.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val error = state.error
                     if (error == null) {
-                        EmptyState(
+                        EmptyMediaCollection(
                             icon = DowntifyIcons.Podcasts,
                             title = stringResource(R.string.podcasts_empty_title),
                             body = stringResource(R.string.podcasts_empty_body),
-                            hero = true,
                         )
                     } else {
                         EmptyState(

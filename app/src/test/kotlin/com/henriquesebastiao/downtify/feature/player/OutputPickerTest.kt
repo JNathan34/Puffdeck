@@ -33,6 +33,20 @@ class OutputPickerTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun playbackAloneDoesNotChangeTheOutputIcon() {
+        val phone = OutputDevice(7, "Phone", Device.TYPE_BUILTIN_SPEAKER)
+        val buds = OutputDevice(11, "Pixel Buds", Device.TYPE_BLUETOOTH_A2DP)
+        val paused = OutputState(devices = listOf(phone, buds), lastRouted = phone.id)
+        assertEquals(OutputKind.Phone, OutputState().displayKind())
+        assertEquals(OutputKind.Phone, paused.displayKind())
+        assertEquals(OutputKind.Phone, paused.copy(playing = true, routed = phone.id).displayKind())
+        assertEquals(OutputKind.Buds, paused.copy(preferred = buds.id).displayKind())
+        assertEquals(OutputKind.Buds, paused.copy(lastRouted = buds.id).displayKind())
+        assertEquals(OutputKind.Phone, paused.copy(devices = listOf(phone), lastRouted = buds.id).displayKind())
+        assertEquals(OutputKind.Phone, paused.copy(playing = true, preferred = buds.id, routed = phone.id).displayKind())
+    }
+
+    @Test
     fun classifiesNamedDevicesAndFallsBackToHardwareType() {
         mapOf(
             "Nest Hub Max" to OutputKind.Hub, "Ray-Ban Meta" to OutputKind.Glasses,

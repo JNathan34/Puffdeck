@@ -81,6 +81,53 @@ class AudioOutputsTest {
     }
 
     @Test
+    fun pauseAndTrackRecreationKeepOnlyTheLastConnectedRouteForDisplay() {
+        val context = RuntimeEnvironment.getApplication()
+        val manager = shadowOf(context.getSystemService(AudioManager::class.java)!!)
+        val phone = mockk<AudioDeviceInfo>(relaxed = true)
+        val buds = mockk<AudioDeviceInfo>(relaxed = true)
+        every { phone.id } returns 7
+        every { phone.type } returns AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        every { buds.id } returns 11
+        every { buds.type } returns AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+        manager.setOutputDevices(listOf(phone, buds))
+        val player = mockk<ExoPlayer>(relaxed = true)
+        val audio = mockk<AudioTrack>(relaxed = true)
+        var playing = true
+        var route: AudioDeviceInfo? = phone
+        every { player.isPlaying } answers { playing }
+        every { audio.routedDevice } answers { route }
+        AudioOutputs.connect(context, player)
+        try {
+            AudioOutputs.observe(audio)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(phone.id, AudioOutputs.state.value.routed)
+            playing = false
+            route = null
+            AudioOutputs.recheck()
+            assertNull(AudioOutputs.state.value.routed)
+            assertEquals(phone.id, AudioOutputs.state.value.lastRouted)
+            playing = true
+            AudioOutputs.recheck()
+            assertEquals(phone.id, AudioOutputs.state.value.lastRouted)
+            route = buds
+            AudioOutputs.recheck()
+            playing = false
+            AudioOutputs.recheck()
+            assertEquals(buds.id, AudioOutputs.state.value.lastRouted)
+            manager.setOutputDevices(listOf(phone))
+            AudioOutputs.recheck()
+            assertNull(AudioOutputs.state.value.lastRouted)
+            manager.setOutputDevices(listOf(phone, buds))
+            AudioOutputs.recheck()
+            assertNull(AudioOutputs.state.value.lastRouted)
+        } finally {
+            AudioOutputs.disconnect()
+        }
+        assertEquals(OutputState(), AudioOutputs.state.value)
+    }
+
+    @Test
     fun disconnectRestoresAutomaticAndStaleSelectionsAreRejected() {
         val context = RuntimeEnvironment.getApplication()
         val manager = shadowOf(context.getSystemService(AudioManager::class.java)!!)

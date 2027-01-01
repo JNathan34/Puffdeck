@@ -88,6 +88,7 @@ import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
+import com.henriquesebastiao.downtify.ui.common.EmptyMediaCollection
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.navigation.ProfileButton
 
@@ -174,6 +175,19 @@ fun HomeScreen(
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
+                if (filter == HomeFilter.Audiobooks && !state.loading &&
+                    state.books.isEmpty() && state.bookPlaylists.isEmpty()
+                ) {
+                    Column {
+                        ServerStatusLine(state, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
+                        EmptyMediaCollection(
+                            icon = DowntifyIcons.Library,
+                            title = stringResource(R.string.home_books_empty),
+                            body = stringResource(R.string.home_books_help),
+                        )
+                    }
+                    return@PullToRefreshBox
+                }
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
                     modifier = Modifier.fillMaxSize(),
@@ -208,14 +222,8 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            if (albums.isEmpty() && (!books || state.bookPlaylists.isEmpty())) {
-                                item {
-                                    EmptyState(
-                                        icon = if (books) DowntifyIcons.Library else DowntifyIcons.Album,
-                                        title = stringResource(if (books) R.string.home_books_empty else R.string.home_no_music),
-                                        body = if (books) stringResource(R.string.home_books_help) else null,
-                                    )
-                                }
+                            if (!books && albums.isEmpty()) {
+                                item { EmptyState(DowntifyIcons.Album, stringResource(R.string.home_no_music)) }
                             }
                             items(albums, key = { "album:" + it.id }) { album ->
                                 CoverItem(

@@ -213,7 +213,7 @@
     <string name="home_shortcut_podcasts_body">Los programas que sigue tu servidor, con tu punto en cada uno</string>
     <string name="podcasts_title">Pódcast</string>
     <string name="podcasts_empty_title">Aún no hay pódcast</string>
-    <string name="podcasts_empty_body">Los pódcast se añaden en la página web de Downtify, en Pódcast. Aparecen aquí y se reproducen desde tu servidor.</string>
+    <string name="podcasts_empty_body">Los pódcast se añaden en la página web de Simply Sound, en Pódcast. Aparecen aquí y se reproducen desde tu servidor.</string>
     <string name="podcasts_pull_to_retry">Desliza hacia abajo para reintentar.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d episodio</item>

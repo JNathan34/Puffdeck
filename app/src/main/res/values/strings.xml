@@ -219,7 +219,7 @@
     <string name="home_shortcut_podcasts_body">The shows your server follows, with your place in each</string>
     <string name="podcasts_title">Podcasts</string>
     <string name="podcasts_empty_title">No podcasts yet</string>
-    <string name="podcasts_empty_body">Podcasts are added on the Downtify web page, under Podcasts. They show up here, and play from your server.</string>
+    <string name="podcasts_empty_body">Podcasts are added on the Simply Sound web page, under Podcasts. They show up here, and play from your server.</string>
     <string name="podcasts_pull_to_retry">Pull down to try again.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d episode</item>

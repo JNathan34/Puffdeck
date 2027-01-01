@@ -209,7 +209,7 @@
     <string name="home_shortcut_podcasts_body">Οι εκπομπές που παρακολουθεί ο διακομιστής σου, με το σημείο σου σε κάθε μία</string>
     <string name="podcasts_title">Podcast</string>
     <string name="podcasts_empty_title">Δεν υπάρχουν podcast ακόμα</string>
-    <string name="podcasts_empty_body">Τα podcast προστίθενται στη σελίδα ιστού του Downtify, στα Podcast. Εμφανίζονται εδώ και παίζουν από τον διακομιστή σου.</string>
+    <string name="podcasts_empty_body">Τα podcast προστίθενται στη σελίδα ιστού του Simply Sound, στα Podcast. Εμφανίζονται εδώ και παίζουν από τον διακομιστή σου.</string>
     <string name="podcasts_pull_to_retry">Τράβηξε προς τα κάτω για να δοκιμάσεις ξανά.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d επεισόδιο</item>
