@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
+import com.henriquesebastiao.downtify.ui.navigation.coverLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -423,6 +424,7 @@ private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) 
 @Composable
 private fun DownloadRow(item: DownloadItem, state: DownloadsUiState, onOpen: () -> Unit, onRemove: () -> Unit) {
     val title = if (item.type == PlaybackContextType.Liked) stringResource(R.string.liked_songs) else item.title
+    val link = coverLink("download:${item.type}:${item.refId}", onOpen)
     val p = item.progress
     val inProgress = p.total > 0 && !p.isComplete && p.overLimit == 0
     MediaListItem(
@@ -431,7 +433,7 @@ private fun DownloadRow(item: DownloadItem, state: DownloadsUiState, onOpen: () 
         compact = true,
         shape = MaterialTheme.shapes.large,
         subtitleLines = 2,
-        onClick = onOpen,
+        onClick = link.open,
         leading = {
             Artwork(
                 url = LocalCoverUrls.current.track(item.coverTrackId),
@@ -442,7 +444,7 @@ private fun DownloadRow(item: DownloadItem, state: DownloadsUiState, onOpen: () 
                     else -> DowntifyIcons.Album
                 },
                 tone = if (item.type == PlaybackContextType.Liked) ArtworkTone.Primary else ArtworkTone.Neutral,
-                modifier = Modifier.size(COVER),
+                modifier = link.artwork.size(COVER),
             )
         },
         supportingLeading = if (p.isComplete) {

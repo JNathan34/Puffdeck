@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.home
 
+import com.henriquesebastiao.downtify.ui.navigation.coverLink
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -236,8 +237,10 @@ fun HomeScreen(
                                         playlist.trackIds.firstOrNull(), 0)
                                     CoverItem(
                                         title = playlist.title, subtitle = null,
-                                        coverUrl = covers.playlist(playlist, ref.coverTrackId, 128),
+                                        coverUrl = covers.playlist(playlist, null, 128),
+                                        tiles = state.playlistTiles[playlist.name],
                                         onClick = { onOpenRecent(ref) },
+                                        coverKey = "book:${playlist.name}",
                                         modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
                                         placeholderIcon = DowntifyIcons.Playlist,
                                     )
@@ -251,6 +254,7 @@ fun HomeScreen(
                                     title = album.title, subtitle = albumSubtitle(album),
                                     coverUrl = covers.track(album.coverTrackId),
                                     onClick = { onOpenAlbum(album.id) },
+                                    coverKey = "album:${album.id}",
                                     modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
                                 )
                             }
@@ -371,12 +375,16 @@ private fun HomePill(title: String, active: Boolean, modifier: Modifier, onClick
     }
 }
 
+private data class HomeCover(val playlist: Playlist, val tiles: List<String>)
+
 @Composable
 private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
     val favorites = state.favoritePlaylists.map { playlist ->
         RecentContext(PlaybackContextType.Playlist, playlist.name, playlist.title, playlist.trackIds.firstOrNull(), 0)
     }
-    val playlists = (state.favoritePlaylists + state.recentPlaylists).associateBy { it.name }
+    val playlists = (state.favoritePlaylists + state.recentPlaylists).associate { list ->
+        list.name to HomeCover(list, state.playlistTiles[list.name] ?: list.trackIds.take(4))
+    }
     BoxWithConstraints {
         val columns = 2
         val recentTitle = stringResource(R.string.home_jump_back_in)
@@ -401,7 +409,7 @@ private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
 private fun QuickAccessSection(
     title: String,
     entries: List<RecentContext>,
-    playlists: Map<String, Playlist>,
+    playlists: Map<String, HomeCover>,
     columns: Int,
     onOpen: (RecentContext) -> Unit,
     modifier: Modifier = Modifier,
@@ -426,7 +434,7 @@ private fun QuickAccessSection(
         val groups = entries.take(6).groupBy { it.type == PlaybackContextType.Playlist }.values
         groups.flatMap { it.chunked(columns) }.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                row.forEach { entry -> QuickAccessTile(entry, playlists, onOpen, Modifier.weight(1f)) }
+                row.forEach { entry -> QuickAccessTile(entry, playlists, onOpen, Modifier.weight(1f), title) }
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
             }
         }
@@ -459,9 +467,10 @@ private fun QuickAccessSection(
 @Composable
 private fun QuickAccessTile(
     entry: RecentContext,
-    playlists: Map<String, Playlist>,
+    playlists: Map<String, HomeCover>,
     onOpen: (RecentContext) -> Unit,
     modifier: Modifier = Modifier,
+    section: String? = null,
 ) {
     val covers = LocalCoverUrls.current
     val playlist = if (entry.type == PlaybackContextType.Playlist) playlists[entry.refId] else null
@@ -470,8 +479,10 @@ private fun QuickAccessTile(
         PlaybackContextType.Songs -> entry.title.ifBlank { stringResource(R.string.library_songs) }
         else -> entry.title.ifEmpty { stringResource(R.string.library_songs) }
     }
+    val key = if (section != null && entry.type != PlaybackContextType.Songs) "$section:${entry.key}" else null
+    val link = coverLink(key, { onOpen(entry) })
     Surface(
-        onClick = { onOpen(entry) },
+        onClick = link.open,
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.large,
         modifier = modifier.heightIn(min = 54.dp),
@@ -482,8 +493,8 @@ private fun QuickAccessTile(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (playlist != null) {
-                PlaylistArtwork(playlist.trackIds.take(4), covers.playlist(playlist, null),
-                    DowntifyShape.ArtworkThumb, Modifier.size(40.dp), ServerUrls.COVER_SMALL)
+                PlaylistArtwork(playlist.tiles, covers.playlist(playlist.playlist, null),
+                    DowntifyShape.ArtworkThumb, link.artwork.size(40.dp), ServerUrls.COVER_SMALL)
             } else Artwork(
                 url = covers.track(entry.coverTrackId, ServerUrls.COVER_SMALL),
                 contentDescription = null,
@@ -496,7 +507,7 @@ private fun QuickAccessTile(
                     else -> DowntifyIcons.Album
                 },
                 tone = if (entry.type == PlaybackContextType.Liked) ArtworkTone.Primary else ArtworkTone.Neutral,
-                modifier = Modifier.size(40.dp),
+                modifier = link.artwork.size(40.dp),
             )
             Text(
                 title,

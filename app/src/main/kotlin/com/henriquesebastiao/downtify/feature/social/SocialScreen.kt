@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.social
 
+import com.henriquesebastiao.downtify.ui.navigation.coverLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,7 +71,7 @@ fun SocialScreen(
             if (recent.isEmpty()) item { Text("Albums, playlists and artists you play will appear here.") }
             items(recent, key = { it.key }) { entry ->
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                MusicRow(entry.title.ifBlank { entry.type.name }, date.format(Date(entry.playedAt)), entry.coverTrackId) {
+                MusicRow(entry.title.ifBlank { entry.type.name }, date.format(Date(entry.playedAt)), entry.coverTrackId, entry.key) {
                     onRecent(entry)
                 }
             }
@@ -79,10 +80,11 @@ fun SocialScreen(
 }
 
 @Composable
-internal fun MusicRow(title: String, subtitle: String, cover: String?, click: () -> Unit) {
-    Surface(onClick = click, color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
+internal fun MusicRow(title: String, subtitle: String, cover: String?, coverKey: String? = null, click: () -> Unit) {
+    val link = coverLink(coverKey, click)
+    Surface(onClick = link.open, color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(LocalCoverUrls.current.track(cover), null, Modifier.size(44.dp))
+            Artwork(LocalCoverUrls.current.track(cover), null, link.artwork.size(44.dp))
             Column(Modifier.padding(horizontal = 12.dp)) {
                 Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)

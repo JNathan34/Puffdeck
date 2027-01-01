@@ -349,6 +349,7 @@ private fun Results(
                     ),
                     coverUrl = covers.track(album.coverTrackId, ServerUrls.COVER_SMALL),
                     onClick = { navigation.onAlbum(album.id) },
+                    coverKey = "album:${album.id}",
                 )
             }
             items(results.playlists, key = { "playlist:${it.name}" }) { playlist ->
@@ -368,6 +369,7 @@ private fun Results(
                         )
                     },
                     onClick = { navigation.onPlaylist(playlist.name) },
+                    coverKey = "playlist:${playlist.name}",
                     placeholderIcon = DowntifyIcons.Playlist,
                 )
             }

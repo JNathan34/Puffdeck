@@ -342,7 +342,7 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
                 items(state.albums, key = { it.id }) { album ->
                     CoverCard(album.title, albumSubtitle(album), covers.track(album.coverTrackId), {
                         navigation.onAlbum(album.id)
-                    })
+                    }, coverKey = "album:${album.id}")
                 }
             }
             Scrollbar(grid)
@@ -355,6 +355,7 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
                         albumSubtitle(album),
                         covers.track(album.coverTrackId, ServerUrls.COVER_SMALL),
                         { navigation.onAlbum(album.id) },
+                        coverKey = "album:${album.id}",
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         compact = true,
                     )
@@ -427,6 +428,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                     CoverCard(
                         title = item.playlist.title,
                         tiles = item.tiles,
+                        coverKey = "playlist:${item.playlist.name}",
                         subtitle = playlistCount(item.playlist, compact = true),
                         coverUrl = covers.playlist(item.playlist, null, 300),
                         onClick = { navigation.onPlaylist(item.playlist.name) },
@@ -442,6 +444,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                     CoverItem(
                         title = item.playlist.title,
                         tiles = item.tiles,
+                        coverKey = "playlist:${item.playlist.name}",
                         subtitle = playlistCount(item.playlist),
                         subtitleLines = 2,
                         coverUrl = covers.playlist(item.playlist, null, 150),

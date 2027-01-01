@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.31", "Covers in motion",
+        improved = "Tap a playlist, album or podcast show to see its cover grow into the page. Go back and it settles into the tile you opened.",
+    ),
+    VersionEntry(
         "0.11.30", "Swipe to open the menu",
         improved = "Swipe right across Home, Search or Library to open the side menu. On Home, swipe back to All first. A scrolled carousel moves back to the start before the next swipe opens the menu.",
     ),

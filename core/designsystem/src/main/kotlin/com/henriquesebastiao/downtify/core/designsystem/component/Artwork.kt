@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
+import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
@@ -40,6 +42,23 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 
 /** The placeholder's colors: neutral, or one of the scheme's container tones. */
 enum class ArtworkTone { Neutral, Primary, Secondary, Tertiary }
+
+/** Keep only Coil keys. The existing memory cache still owns and evicts the bitmaps. */
+class ArtworkPreviews {
+    private val keys = android.util.LruCache<String, MemoryCache.Key>(128)
+
+    // Only the app's track endpoint has interchangeable sizes. Preserve signed
+    // URLs, playlist names and cover revision parameters exactly as supplied.
+    private fun identity(url: String): String =
+        if ("/api/v1/tracks/" in url && "/cover?size=" in url &&
+            url.substringAfterLast("/cover?size=").toIntOrNull() != null
+        ) url.substringBeforeLast("?size=") else url
+
+    internal fun put(url: String, key: MemoryCache.Key) { keys.put(identity(url), key) }
+    internal fun get(url: String): MemoryCache.Key? = keys.get(identity(url))
+}
+
+val LocalArtworkPreviews = staticCompositionLocalOf<ArtworkPreviews?> { null }
 
 /**
  * A cover from the server (or anything Coil loads), clipped to [shape]: a squircle by default,
@@ -64,8 +83,14 @@ fun Artwork(
 ) {
     val (container, content) = tone.colors()
     val context = LocalPlatformContext.current
-    val model = remember(url, crossfade, context) {
-        if (crossfade || url == null) url else ImageRequest.Builder(context).data(url).crossfade(false).build()
+    val previews = LocalArtworkPreviews.current
+    val model = remember(url, crossfade, context, previews) {
+        val preview = url?.let { previews?.get(it) }
+        if (url == null || (crossfade && preview == null)) url else ImageRequest.Builder(context).data(url)
+            .apply {
+                if (!crossfade) crossfade(false)
+                if (preview != null) placeholderMemoryCacheKey(preview)
+            }.build()
     }
     var loaded by remember(url) { mutableStateOf(false) }
     if (url == null && onReady != null) SideEffect { onReady(true) }
@@ -79,6 +104,9 @@ fun Artwork(
                 contentScale = ContentScale.Crop,
                 onState = {
                     loaded = it is AsyncImagePainter.State.Success
+                    if (previews != null && it is AsyncImagePainter.State.Success) {
+                        it.result.memoryCacheKey?.let { key -> previews.put(url, key) }
+                    }
                     if (it is AsyncImagePainter.State.Error) onError?.invoke()
                     onReady?.invoke(loaded || it is AsyncImagePainter.State.Error)
                 },

@@ -109,7 +109,7 @@ internal fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, o
     HomeCarousel(stringResource(R.string.home_recently_added), onSeeAll) {
         items(albums, key = { it.id }) { album ->
             CoverCard(album.title, albumSubtitle(album), covers.track(album.coverTrackId),
-                { onOpenAlbum(album.id) }, Modifier.width(132.dp), shape = DowntifyShape.Artwork)
+                { onOpenAlbum(album.id) }, Modifier.width(132.dp), shape = DowntifyShape.Artwork, coverKey = "recent:${album.id}")
         }
     }
 }
@@ -192,7 +192,8 @@ internal fun LazyListScope.homeShelves(
         HomeCarousel(stringResource(R.string.home_shows), podcasts) {
             items(state.shows, key = { it.id }) { podcast ->
                 CoverCard(podcast.name, podcast.author, podcast.artworkUrl, { show(podcast.id) },
-                    Modifier.width(144.dp), shape = RoundedCornerShape(16.dp), placeholderIcon = DowntifyIcons.Podcasts)
+                    Modifier.width(144.dp), shape = RoundedCornerShape(16.dp), placeholderIcon = DowntifyIcons.Podcasts,
+                    coverKey = "shelf:${podcast.id}", showPreview = podcast)
             }
         }
     }

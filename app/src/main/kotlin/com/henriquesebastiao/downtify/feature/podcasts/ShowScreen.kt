@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.podcasts
 
+import com.henriquesebastiao.downtify.ui.navigation.destinationCover
+import com.henriquesebastiao.downtify.ui.navigation.coverOrigin
 import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
 import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
@@ -108,6 +110,7 @@ fun ShowScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
+    val show = state.show ?: coverOrigin()?.show?.takeIf { state.loading }
     SoundScaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
@@ -132,11 +135,11 @@ fun ShowScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when {
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                state.loading && show == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     LoadingIndicator()
                 }
 
-                state.show == null -> EmptyState(
+                show == null -> EmptyState(
                     icon = DowntifyIcons.Podcasts,
                     title = stringResource(state.error?.let(::errorTitle) ?: R.string.load_error_failed),
                     body = stringResource(R.string.podcasts_pull_to_retry),
@@ -147,8 +150,10 @@ fun ShowScreen(
                     verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    item(key = "header") { Header(state.show) }
-                    if (state.episodes.isEmpty()) {
+                    item(key = "header") { Header(show) }
+                    if (state.loading) {
+                        item { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() } }
+                    } else if (state.episodes.isEmpty()) {
                         item(key = "empty") {
                             Text(
                                 stringResource(R.string.show_no_episodes),
@@ -184,7 +189,7 @@ private fun Header(show: PodcastShow) {
                 shape = DowntifyShape.Section,
                 placeholderIcon = DowntifyIcons.Podcasts,
                 tone = ArtworkTone.Tertiary,
-                modifier = Modifier.size(120.dp),
+                modifier = Modifier.destinationCover().size(120.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(

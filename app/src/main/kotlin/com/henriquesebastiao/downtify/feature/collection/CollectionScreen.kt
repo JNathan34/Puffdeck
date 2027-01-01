@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.collection
 
+import com.henriquesebastiao.downtify.ui.navigation.destinationCover
 import com.henriquesebastiao.downtify.feature.share.*
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.background
@@ -297,7 +298,7 @@ private fun Header(
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (state.playlist != null) {
-            PlaylistHero(state, Modifier.size(COVER_SIZE))
+            PlaylistHero(state, Modifier.destinationCover().size(COVER_SIZE))
         } else Artwork(
             url = coverUrl,
             contentDescription = null,
@@ -308,7 +309,7 @@ private fun Header(
                 DowntifyIcons.Album
             },
             tone = if (state.kind == CollectionKind.Liked) ArtworkTone.Primary else ArtworkTone.Neutral,
-            modifier = Modifier.size(COVER_SIZE),
+            modifier = Modifier.destinationCover().size(COVER_SIZE),
         )
         Column(
             modifier = Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(horizontal = Spacing.screen),

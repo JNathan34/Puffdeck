@@ -46,6 +46,7 @@ data class HomeUiState(
     val serverName: String = "",
     val status: ServerStatus = ServerStatus.Streaming,
     val recentPlaylists: List<Playlist> = emptyList(),
+    val playlistTiles: Map<String, List<String>> = emptyMap(),
     val weekly: List<Track> = emptyList(),
     val seeds: List<Track> = emptyList(),
     val chart: Chart = Chart(),
@@ -162,6 +163,9 @@ class HomeViewModel @Inject constructor(
         val latest = personal.songs.mapNotNull(::musicTrack)
         val picks = recentPicks(latest, playlists, personal.contexts)
         val listIds = picks.filter { it.type == PlaybackContextType.Playlist }.map { it.refId }.toSet()
+        val recentLists = playlists.filter { it.name in listIds }
+        val favoriteLists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() }
+        val bookLists = playlists.filter { !it.liked && it.title.substringBeforeLast(".m3u").isBookLabel() }
         val extras = remote.takeIf { it.owner == owner && owner != null }
         HomeUiState(
             loading = snapshot == null,
@@ -173,7 +177,12 @@ class HomeViewModel @Inject constructor(
                 else -> ServerStatus.Streaming
             },
             jumpBackIn = picks,
-            recentPlaylists = playlists.filter { it.name in listIds },
+            recentPlaylists = recentLists,
+            playlistTiles = (recentLists + favoriteLists + bookLists).distinctBy { it.name }.associate { list ->
+                list.name to com.henriquesebastiao.downtify.ui.common.mosaicIds(
+                    list, list.trackIds.asSequence().mapNotNull { snapshot?.byId?.get(it) },
+                )
+            },
             weekly = personal.weekly.mapNotNull(::musicTrack),
             seeds = (latest.asSequence() + music.asSequence().mapNotNull { it.tracks.firstOrNull() })
                 .filter { it.displayArtist.isNotBlank() }.distinctBy { it.displayArtist.lowercase() }.take(12).toList(),
@@ -181,9 +190,9 @@ class HomeViewModel @Inject constructor(
             shows = extras?.shows.orEmpty(),
             music = music,
             books = books,
-            bookPlaylists = playlists.filter { !it.liked && it.title.substringBeforeLast(".m3u").isBookLabel() },
+            bookPlaylists = bookLists,
             recentlyAdded = newest.take(RECENTLY_ADDED_SIZE),
-            favoritePlaylists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
+            favoritePlaylists = favoriteLists,
             refreshing = syncStatus == SyncStatus.Syncing,
             libraryEmpty = snapshot?.isEmpty == true,
             showDiscover = info?.capabilities?.discover == true,

@@ -110,6 +110,7 @@ fun PodcastsScreen(
                             subtitle = subtitle(show),
                             coverUrl = show.artworkUrl.ifBlank { null },
                             onClick = { onShow(show.id) },
+                            coverKey = "show:${show.id}", showPreview = show,
                             placeholderIcon = DowntifyIcons.Podcasts,
                         )
                     }

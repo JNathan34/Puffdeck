@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.ui.common
 
+import com.henriquesebastiao.downtify.ui.navigation.coverLink
 import com.henriquesebastiao.downtify.feature.share.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -88,20 +89,23 @@ fun CoverCard(
     titleColor: Color = Color.Unspecified,
     centered: Boolean = false,
     tiles: List<String>? = null,
+    coverKey: String? = null,
+    showPreview: com.henriquesebastiao.downtify.core.model.PodcastShow? = null,
 ) {
+    val link = coverLink(coverKey, onClick, showPreview)
     Column(
-        modifier = modifier.clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
+        modifier = modifier.clickable(onClickLabel = title, role = Role.Button, onClick = link.open),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         if (tiles != null) {
-            PlaylistArtwork(tiles, coverUrl, shape, Modifier.fillMaxWidth().aspectRatio(1f), 300)
+            PlaylistArtwork(tiles, coverUrl, shape, link.artwork.fillMaxWidth().aspectRatio(1f), 300)
         } else Artwork(
             url = coverUrl,
             contentDescription = null,
             shape = shape,
             placeholderIcon = placeholderIcon,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            modifier = link.artwork.fillMaxWidth().aspectRatio(1f),
         )
         Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
@@ -250,17 +254,20 @@ fun CoverItem(
     subtitleLines: Int = 1,
     compact: Boolean = false,
     tiles: List<String>? = null,
+    coverKey: String? = null,
+    showPreview: com.henriquesebastiao.downtify.core.model.PodcastShow? = null,
     shape: Shape = ListStyle.Separated.shapeOf(0, 1),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val link = coverLink(coverKey, onClick, showPreview)
     MediaListItem(
         title = title,
         subtitle = subtitle,
         subtitleLines = subtitleLines,
         compact = compact,
         meta = meta,
-        onClick = onClick,
+        onClick = link.open,
         active = active,
         shape = shape,
         containerColor = containerColor,
@@ -268,13 +275,13 @@ fun CoverItem(
         leading = {
             if (tiles != null) {
                 PlaylistArtwork(tiles, coverUrl, DowntifyShape.ArtworkThumb,
-                    Modifier.size(if (compact) COMPACT_COVER else ITEM_COVER), 150)
+                    link.artwork.size(if (compact) COMPACT_COVER else ITEM_COVER), 150)
             } else Artwork(
                 url = coverUrl,
                 contentDescription = null,
                 shape = if (round) CircleShape else DowntifyShape.ArtworkThumb,
                 placeholderIcon = placeholderIcon,
-                modifier = Modifier.size(if (compact) COMPACT_COVER else ITEM_COVER),
+                modifier = link.artwork.size(if (compact) COMPACT_COVER else ITEM_COVER),
             )
         },
         trailing = trailing,

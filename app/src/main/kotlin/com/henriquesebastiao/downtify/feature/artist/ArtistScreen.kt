@@ -185,6 +185,7 @@ fun ArtistScreen(
                                     subtitle = album.year.ifBlank { null },
                                     coverUrl = covers.track(album.coverTrackId),
                                     onClick = { onAlbum(album.id) },
+                                    coverKey = "album:${album.id}",
                                     modifier = Modifier.width(148.dp),
                                 )
                             }

@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.data.offline.OfflineState
+import com.henriquesebastiao.downtify.core.player.NowPlayingRef
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -92,7 +95,22 @@ class CollectionViewModel @Inject constructor(
         player.nowPlaying,
         offline.state,
     ) { snapshot, playlists, liked, playing, offlineState ->
-        if (snapshot == null) return@combine CollectionUiState(kind = kind)
+        collection(snapshot, playlists, liked, playing, offlineState)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), initialCollection())
+
+    // Lay out the real header on the first navigation frame when the library is warm.
+    // A cold deep link still gets the regular loader until the flows have emitted.
+    private fun initialCollection(): CollectionUiState {
+        val state = collection(library.library.value, library.playlists.value, library.likedIds.value,
+            player.nowPlaying.value, offline.state.value)
+        return if (state.notFound) CollectionUiState(kind = kind) else state
+    }
+
+    private fun collection(
+        snapshot: LibrarySnapshot?, playlists: List<Playlist>, liked: List<String>,
+        playing: NowPlayingRef, offlineState: OfflineState?,
+    ): CollectionUiState {
+        if (snapshot == null) return CollectionUiState(kind = kind)
         val base = CollectionUiState(
             loading = false,
             kind = kind,
@@ -131,7 +149,7 @@ class CollectionViewModel @Inject constructor(
             }
         } ?: base.copy(notFound = true)
         val kept = offlineState?.kept(contextType, refId)
-        state.copy(
+        return state.copy(
             isCurrentContext = playing.context?.let { it.type == contextType && it.refId == refId } == true,
             offline = CollectionOffline(
                 kept = kept != null,
@@ -147,7 +165,7 @@ class CollectionViewModel @Inject constructor(
                         ?: emptySet(),
             ),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(kind = kind))
+    }
 
     fun play(index: Int?) {
         val state = uiState.value
