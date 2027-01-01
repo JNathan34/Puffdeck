@@ -199,8 +199,11 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Keep the heart visible when a translation or a large font makes the labels scroll.
+        val tabs = rememberLazyListState()
         LazyRow(
             Modifier.weight(1f, fill = false),
+            state = tabs,
+            userScrollEnabled = tabs.canScrollBackward || tabs.canScrollForward,
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             items(LibraryTab.entries.filterNot { it == LibraryTab.Liked }) { tab ->

@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.layout.Box
@@ -240,7 +241,10 @@ fun SearchScreen(
                 windowInsets = WindowInsets(0),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
             ) {}
+            val filters = rememberLazyListState()
             LazyRow(
+                state = filters,
+                userScrollEnabled = filters.canScrollBackward || filters.canScrollForward,
                 contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {

@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.ui.navigation
 
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -68,15 +70,23 @@ import com.henriquesebastiao.downtify.ui.common.asHandle
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
-// A horizontal pager installs this same gesture inside its pages, ahead of its own drag handler.
+// Both avatar taps and edge gestures land here. Avoid restarting an opening drawer or
+// bouncing past its anchor (which also makes Material rescale the sheet and its contents).
+@Suppress("DEPRECATION") // DrawerState.open() cannot take a non-overshooting motion spec.
+internal suspend fun DrawerState.openMenu() {
+    if (!isClosed || isAnimationRunning) return
+    animateTo(DrawerValue.Open, tween(durationMillis = 245, easing = LinearOutSlowInEasing))
+}
+
+// Home also installs the detector inside its pager. The inner detector gets first refusal
+// after controls like carousels. It consumes a claimed swipe through release, so neither
+// the pager nor the outer detector can start a second action.
 internal val LocalDrawerEdge = compositionLocalOf<Modifier> { Modifier }
 
-/** Let child scroll and swipe handlers claim a drag first, including at the ends of a carousel. */
 @Composable
 private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): Modifier {
-    // Keep the animation alive when the gesture detector detaches as opening begins.
     val scope = rememberCoroutineScope()
-    if (!enabled || !state.isClosed || state.isAnimationRunning) return this
+    if (!enabled) return this
     val gestures = WindowInsets.systemGestures
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -84,23 +94,34 @@ private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): M
     return pointerInput(state, gestures, rtl, density) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            if (!state.isClosed || state.isAnimationRunning) return@awaitEachGesture
             val start = if (rtl) size.width - down.position.x else down.position.x
-            // Android can reserve the outermost pixels for Back. Also accept the strip just inside it.
             val inset = if (rtl) gestures.getRight(density, direction) else gestures.getLeft(density, direction)
-            if (start > inset + 24.dp.toPx()) return@awaitEachGesture
+            // Keep a thumb-width band beyond Android Back, including at smaller app scales.
+            val edge = minOf(size.width * .25f, inset + 56.dp.toPx())
+            if (start !in 0f..edge) return@awaitEachGesture
+            val slop = viewConfiguration.touchSlop
+            var claimed = false
+            var opened = false
             while (true) {
                 val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                if (!change.pressed || change.id != down.id || change.isConsumed) break
+                if (change.id != down.id || change.isConsumed) break
                 val delta = change.position - down.position
                 val travel = if (rtl) -delta.x else delta.x
-                if (delta.getDistance() < viewConfiguration.touchSlop) continue
-                if (travel <= abs(delta.y) * 1.5f) break
-                // Claim the edge once the direction is clear, before a pager can take the drag.
-                change.consume()
-                if (travel >= 40.dp.toPx()) {
-                    scope.launch { state.open() }
-                    break
+                if (!claimed) {
+                    if (!change.pressed) break
+                    if (delta.getDistance() < slop) continue
+                    if (travel <= abs(delta.y) * 1.15f) break
+                    claimed = true
                 }
+                change.consume()
+                val elapsed = change.uptimeMillis - down.uptimeMillis
+                val flick = elapsed in 1..120 && travel >= 18.dp.toPx() && travel >= elapsed * .35.dp.toPx()
+                if (!opened && (travel >= 28.dp.toPx() || flick)) {
+                    opened = true
+                    scope.launch { state.openMenu() }
+                }
+                if (!change.pressed) break
             }
         }
     }

@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.15", "Smoother side menu",
+        improved = "A shorter swipe from a wider area near the edge opens the menu. Rows that fit on screen let the swipe through.",
+        fixed = "The menu slides into place without bouncing or restarting when you tap your profile picture twice.",
+    ),
+    VersionEntry(
         "0.11.14", "Simpler device controls",
         added = "Set a glasses control to resume music or switch playlists. On Android 10 and up, try the optional Meta AI connection in Developer Mode.",
         improved = "Every Settings page has a short description. Devices keeps audio output and PC sign-in within reach.",

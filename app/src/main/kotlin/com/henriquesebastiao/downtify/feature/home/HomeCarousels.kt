@@ -70,7 +70,8 @@ internal fun HomeCarousel(
         val background = Color.Black
         LazyRow(
             state = scroll,
-            // Keep the gutters inside the scroll target so an edge drag cannot open the drawer.
+            // A shelf that fits on screen must not swallow drawer or pager gestures.
+            userScrollEnabled = scroll.canScrollBackward || scroll.canScrollForward,
             contentPadding = PaddingValues(horizontal = Spacing.screen),
             modifier = Modifier.fillMaxWidth().nestedScroll(HomeRowScroll).graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen

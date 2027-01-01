@@ -106,6 +106,7 @@ import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.navigation.AboutRoute as AboutDestination
 import com.henriquesebastiao.downtify.ui.navigation.AlbumRoute
 import com.henriquesebastiao.downtify.ui.navigation.AppDrawer
+import com.henriquesebastiao.downtify.ui.navigation.openMenu
 import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestination
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
@@ -288,7 +289,7 @@ private fun MainShell(main: MainViewModel) {
                                     AppNavHost(
                                         navController, player, dj,
                                         onBrowserScan = { main.browserScan.value = it },
-                                        onOpenMenu = { scope.launch { drawerState.open() } },
+                                        onOpenMenu = { scope.launch { drawerState.openMenu() } },
                                         onOpenPlayer = { scope.launch { expansion.expand() } },
                                     )
                                 }
