@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.core.network.dto.BrowserLoginReply
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -125,7 +126,7 @@ internal fun BrowserLoginCard(
                             if (details.zone.isNotBlank()) Text("Time zone · " + details.zone.replace('_', ' '),
                                 style = secondary, color = palette.onSurfaceVariant)
                             if (country.isNullOrBlank() && details.zone.isBlank()) Text("Location unavailable", style = secondary)
-                            if (username.isNotBlank()) Text("Account · $username", style = secondary)
+                            if (username.isNotBlank()) Text("Account · ${username.asHandle()}", style = secondary)
                         }
                     }
                     Text(details.number, fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -235,11 +236,22 @@ class ConnectScreenTest {
     }
 
     @Test
+    fun loginAcceptsAPastedHandleWithoutSendingThePrefix() {
+        var submitted = ""
+        show(ConnectUiState(step = accounts, legacyLogin = true, email = "listener"),
+            onEmail = { submitted = it })
+        compose.onNodeWithText("@listener").assertIsDisplayed()
+        compose.onNodeWithText("Username").performTextReplacement("@lee")
+        assertEquals("lee", submitted)
+    }
+
+    @Test
     fun aValidSignupRequestsAccessInsteadOfSigningIn() {
         var requests = 0
         show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee",
             email = "lee@example.com", password = "long enough"),
             onSignIn = { error("must not sign in") }, onRequest = { requests++ })
+        compose.onNodeWithText("@Lee").assertIsDisplayed()
         compose.onNodeWithText("Request approval").assertIsEnabled().performClick()
         assertEquals(1, requests)
     }

@@ -4,6 +4,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.delete
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,9 +21,12 @@ import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.network.AccountDetails
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
+import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
+import com.henriquesebastiao.downtify.ui.common.bareUsername
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -145,34 +154,66 @@ internal fun AccountSection() {
     }
 }
 
+// Only digits are editable. Compose maps the cursor and selection around both separators.
+private val birthdayInput = InputTransformation {
+    if (length > 10) {
+        revertAllChanges()
+        return@InputTransformation
+    }
+    for (i in length - 1 downTo 0) {
+        when (charAt(i)) {
+            in '0'..'9' -> Unit
+            '/', ' ', '-', '.' -> delete(i, i + 1)
+            else -> {
+                revertAllChanges()
+                return@InputTransformation
+            }
+        }
+    }
+    if (length > 8) revertAllChanges()
+}
+
+private val birthdayOutput = OutputTransformation {
+    if (length >= 4) insert(4, "/")
+    if (length >= 2) insert(2, "/")
+}
+
+/** Empty clears the optional date. Null prevents saving an incomplete or invalid date. */
+private fun birthdayForServer(digits: String): String? {
+    if (digits.isEmpty()) return ""
+    if (digits.length != 8) return null
+    val iso = digits.substring(4) + "-" + digits.substring(2, 4) + "-" + digits.take(2)
+    val parsed = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return null
+    return iso.takeIf { parsed.year > 0 && !parsed.isAfter(LocalDate.now()) }
+}
+
 @Composable
 internal fun AccountForm(
     original: AccountDetails, busy: Boolean, error: String, notice: String,
     later: (() -> Unit)?, save: (Map<String, String>) -> Unit,
 ) {
     var name by remember { mutableStateOf(original.name) }
-    var username by remember { mutableStateOf(original.username) }
-    var birthday by remember { mutableStateOf(original.birthday.split("-").reversed().joinToString("/")) }
+    var username by remember { mutableStateOf(original.username.bareUsername()) }
+    val birthday = remember(original.birthday) {
+        TextFieldState(original.birthday.split("-").reversed().joinToString(""))
+    }
     var email by remember { mutableStateOf(original.email) }
     var password by remember { mutableStateOf("") }
     val emailChanged = email.trim().lowercase() != original.email
     val validMail = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val validUser = username.trim().matches(Regex("[A-Za-z0-9._-]{3,32}"))
-    val date = birthday.split("/").reversed().joinToString("-")
-    val validDate = date.isEmpty() || runCatching {
-        date.length == 10 && !java.time.LocalDate.parse(date).isAfter(java.time.LocalDate.now())
-    }.getOrDefault(false)
+    val validUser = username.matches(Regex("[A-Za-z0-9._-]{3,32}"))
+    val date = birthdayForServer(birthday.text.toString())
     val changes = buildMap {
         if (name.trim() != original.name) put("name", name.trim())
-        if (username.trim() != original.username) put("username", username.trim())
-        if (date != original.birthday) put("birthday", date)
+        if (username != original.username.bareUsername()) put("username", username)
+        if (date != null && date != original.birthday) put("birthday", date)
         if (emailChanged) {
             put("email", email.trim())
             put("password", password)
         }
     }
     val enabled = changes.isNotEmpty() && (!emailChanged || (validMail && password.isNotEmpty())) &&
-        validUser && validDate && !busy
+        validUser && date != null && !busy
     val shape = RoundedCornerShape(16.dp)
     val width = Modifier.fillMaxWidth()
     Column(width, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -182,13 +223,23 @@ internal fun AccountForm(
         if (later == null) {
             OutlinedTextField(name, { if (it.length <= 40) name = it }, width, enabled = !busy,
                 label = { Text("Display name") }, shape = shape, singleLine = true)
-            OutlinedTextField(username, { if (it.length <= 32) username = it }, width, enabled = !busy,
+            OutlinedTextField(username, { value ->
+                val bare = value.bareUsername()
+                if (bare.length <= 32) username = bare
+            }, width, enabled = !busy, visualTransformation = UsernameTransformation,
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 label = { Text("Username") }, isError = !validUser, singleLine = true, shape = shape)
             if (!validUser) Text("Use 3–32 letters, digits, dots, dashes or underscores.", color = MaterialTheme.colorScheme.error)
-            OutlinedTextField(birthday, { if (it.length <= 10) birthday = it }, width, enabled = !busy,
+            OutlinedTextField(state = birthday, modifier = width, enabled = !busy,
+                inputTransformation = birthdayInput, outputTransformation = birthdayOutput,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 label = { Text("Date of birth (optional)") }, placeholder = { Text("DD/MM/YYYY") },
-                shape = shape, singleLine = true, isError = birthday.length == 10 && !validDate)
-            if (!validDate) Text("Enter a valid date as DD/MM/YYYY.", style = MaterialTheme.typography.bodySmall)
+                shape = shape, lineLimits = TextFieldLineLimits.SingleLine, isError = birthday.text.length == 8 && date == null)
+            if (date == null) {
+                if (birthday.text.length == 8) Text("Enter a valid date of birth.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error)
+                else Text("Enter 8 digits in day, month, year order.", style = MaterialTheme.typography.bodySmall)
+            }
         }
         OutlinedTextField(email, { if (it.length <= 254) email = it }, width, enabled = !busy,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),

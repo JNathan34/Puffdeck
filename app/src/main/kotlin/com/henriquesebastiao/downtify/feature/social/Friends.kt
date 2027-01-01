@@ -15,6 +15,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.Person
 import com.henriquesebastiao.downtify.core.network.SocialProfile
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.ui.common.asHandle
 
 @Composable
 internal fun FriendsHeader(me: SocialProfile?, open: (Int) -> Unit) {
@@ -41,7 +42,7 @@ internal fun LazyListScope.friendList(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Avatar(person.name, person.avatar, 40.dp)
-            Identity(person.name, if (person.state == "pending") "Sent" else "@" + person.handle)
+            Identity(person.name, if (person.state == "pending") "Sent" else person.handle.asHandle())
             if (person.state == "request") {
                 FilledTonalButton(onClick = { respond("accept", person.id) }, enabled = !busy) { Text("Accept") }
             }
@@ -61,7 +62,7 @@ internal fun LazyListScope.friendList(
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 46.dp)
-                Identity(person.name, person.preview.ifBlank { "@" + person.handle })
+                Identity(person.name, person.preview.ifBlank { person.handle.asHandle() })
                 if (person.unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) {
                     Text(if (person.unread > 99) "99+" else person.unread.toString())
                 }

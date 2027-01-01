@@ -45,6 +45,8 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.ServerAddress
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
+import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
+import com.henriquesebastiao.downtify.ui.common.bareUsername
 
 @Composable
 fun ConnectRoute(
@@ -333,8 +335,10 @@ private fun Entry(
 ) {
     var visible by remember { mutableStateOf(false) }
     val password = type == KeyboardType.Password
+    val username = autofill == ContentType.Username || autofill == ContentType.NewUsername
     TextField(
-        value, change, Modifier.fillMaxWidth().semantics { if (autofill != null) contentType = autofill },
+        value, { change(if (username) it.bareUsername() else it) },
+        Modifier.fillMaxWidth().semantics { if (autofill != null) contentType = autofill },
         enabled = enabled, singleLine = true, label = { Text(label) },
         shape = RoundedCornerShape(18.dp),
         colors = TextFieldDefaults.colors(
@@ -347,6 +351,7 @@ private fun Entry(
             imeAction = if (submit == null) ImeAction.Next else ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { submit?.invoke() }),
         visualTransformation = when {
+            username -> UsernameTransformation
             password && !visible -> PasswordVisualTransformation()
             else -> VisualTransformation.None
         },

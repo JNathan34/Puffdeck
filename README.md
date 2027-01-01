@@ -25,7 +25,7 @@ Enter your server address on first launch. **Connect** opens the email and passw
 
 ### Account details
 
-Open **Settings → Account** to edit your display name, username, email and optional date of birth. Only your display name and username appear on your social profile. Adding or changing an email requires your current password.
+Open [**Settings → Account**](docs/images/account-details.png) to edit your display name, username, email and optional date of birth. Type eight digits in day, month, year order and the app adds the slashes. Usernames show an @ automatically. You can paste a username with or without it. Only your display name and username appear on your social profile. Adding or changing an email requires your current password.
 
 Already have a username but no email? Select **No email yet? Use username** at login. Simply Sound prompts you to add an email for sign-in and password recovery. Tap **Later** to continue for this session. Account settings require Simply Sound Server 1bd8f6b6 or newer.
 

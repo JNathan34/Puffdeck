@@ -37,6 +37,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -132,7 +133,7 @@ internal fun Conversation(
             Row(Modifier.weight(1f).clickable(onClick = profile).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 42.dp)
-                Identity(person.name, "@" + person.handle)
+                Identity(person.name, person.handle.asHandle())
                 Icon(painterResource(DowntifyIcons.ChevronRight), "View profile")
             }
         }

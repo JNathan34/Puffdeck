@@ -81,6 +81,7 @@ class AppDrawerTest {
                     onProfile = { opened = true }) { Text("Home") }
             }
         }
+        compose.onNodeWithText("@Listener").assertIsDisplayed()
         val rows = listOf("View profile", "Social", "Friends", "Rooms", "Your music",
             "Listening stats", "Recents", "Downloads", "Settings")
         val positions = rows.map { compose.onNodeWithText(it).assertIsDisplayed().getBoundsInRoot().top }

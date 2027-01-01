@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.48", "Easier account details",
+        improved = "Type your date of birth as eight digits and the slashes appear automatically. Usernames now show an @ for you.",
+    ),
+    VersionEntry(
         "0.10.47", "A simpler Friends screen",
         improved = "Tap the small person with a plus in the top right of Friends to find someone by username.",
     ),

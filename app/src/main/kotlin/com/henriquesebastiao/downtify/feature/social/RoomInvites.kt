@@ -23,6 +23,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.Person
 import com.henriquesebastiao.downtify.core.network.RoomInvitation
 import com.henriquesebastiao.downtify.core.network.SocialState
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -138,7 +139,7 @@ internal fun ColumnScope.FriendPicker(
                             Text(when {
                                 joined -> "Listening"
                                 invited -> "Invited"
-                                else -> person.handle
+                                else -> person.handle.asHandle()
                             }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (!joined) {

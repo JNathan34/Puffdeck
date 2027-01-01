@@ -90,6 +90,7 @@ import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import kotlin.math.roundToInt
 
 @Composable
@@ -434,7 +435,7 @@ private fun ServerCard(state: SettingsUiState, onChangeServer: () -> Unit, onOpe
         }
         if (state.username.isNotBlank()) {
             Text(
-                stringResource(R.string.settings_signed_in_as, state.username),
+                stringResource(R.string.settings_signed_in_as, state.username.asHandle()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )

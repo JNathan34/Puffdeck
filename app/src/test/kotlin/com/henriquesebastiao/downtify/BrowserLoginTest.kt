@@ -45,6 +45,7 @@ class BrowserLoginTest {
             }
         }
         compose.onNodeWithText("0234").assertIsDisplayed()
+        compose.onNodeWithText("Account · @Mira").assertIsDisplayed()
         compose.onNodeWithText("Chrome on Windows").assertIsDisplayed()
         compose.onNodeWithText("Deny").assertIsDisplayed()
         assertNull(decision)

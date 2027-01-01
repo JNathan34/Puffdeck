@@ -26,6 +26,9 @@ import com.henriquesebastiao.downtify.core.designsystem.component.*
 import com.henriquesebastiao.downtify.core.network.*
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
+import com.henriquesebastiao.downtify.ui.common.asHandle
+import com.henriquesebastiao.downtify.ui.common.bareUsername
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusRequester
@@ -160,7 +163,7 @@ internal fun AddFriendScreen(
     search: suspend (String) -> List<Person>, respond: (String, Int) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val term = query.trim().removePrefix("@")
+    val term = query.bareUsername()
     var results by remember(term) { mutableStateOf<List<Person>?>(null) }
     var failed by remember(term) { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
@@ -182,8 +185,8 @@ internal fun AddFriendScreen(
         PageHeader("Add friend", onBack = back, backLabel = "Back")
     }) { insets ->
         Column(Modifier.padding(insets).padding(horizontal = 16.dp).imePadding()) {
-            OutlinedTextField(query, { query = it.take(33) }, Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true, shape = CircleShape, label = { Text("Username") },
+            OutlinedTextField(query, { query = it.bareUsername().take(32) }, Modifier.fillMaxWidth().focusRequester(focus),
+                singleLine = true, shape = CircleShape, label = { Text("Username") }, visualTransformation = UsernameTransformation,
                 leadingIcon = { Icon(painterResource(DowntifyIcons.Search), null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {
@@ -206,7 +209,7 @@ internal fun AddFriendScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Avatar(match.name, match.avatar, 48.dp)
-                            Identity(match.name, "@" + match.handle)
+                            Identity(match.name, match.handle.asHandle())
                             when (status) {
                                 "friend", "pending" -> Text(if (status == "friend") "Friends" else "Sent",
                                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

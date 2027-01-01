@@ -50,6 +50,7 @@ import com.henriquesebastiao.downtify.core.network.SocialProfile
 import com.henriquesebastiao.downtify.core.network.BannerCrop
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -164,7 +165,7 @@ private fun ProfileHero(
                     Text(if (own) "Edit profile" else "Send a song")
                 }
             } else {
-                Text("@" + profile.handle, Modifier.align(Alignment.BottomStart).padding(start = 120.dp, bottom = 10.dp),
+                Text(profile.handle.asHandle(), Modifier.align(Alignment.BottomStart).padding(start = 120.dp, bottom = 10.dp),
                     style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -172,7 +173,7 @@ private fun ProfileHero(
         if (!editing) {
             Text(profile.displayName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("@" + profile.handle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text(profile.handle.asHandle(), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             if (profile.bio.isNotBlank()) Text(profile.bio, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge)
         }
     }

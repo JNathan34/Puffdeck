@@ -64,6 +64,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.network.SocialProfile
+import com.henriquesebastiao.downtify.ui.common.asHandle
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -210,7 +211,8 @@ private fun DrawerProfile(synced: SocialProfile?, onProfile: (() -> Unit)?, comp
                     }
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    Text(if (synced?.name.isNullOrBlank() && local.username.isNotBlank()) name.asHandle() else name,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (onProfile != null) {
                         Text(stringResource(R.string.drawer_profile), style = MaterialTheme.typography.bodySmall,
