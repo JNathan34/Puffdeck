@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.feature.home
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -58,6 +60,16 @@ class HomeScreenTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun headerControlsShareOneGap() {
+        show(state.copy(showPodcasts = true))
+        val menu = compose.onNodeWithContentDescription("Open menu").getBoundsInRoot()
+        val discover = compose.onNodeWithText("Discover").getBoundsInRoot()
+        val podcasts = compose.onNodeWithText("Podcasts").getBoundsInRoot()
+        assertEquals(8.dp, discover.left - menu.right)
+        assertEquals(8.dp, podcasts.left - discover.right)
     }
 
     @Test

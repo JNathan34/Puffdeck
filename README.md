@@ -3,16 +3,18 @@
 A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/henriquesebastiao/downtify) libraries. Built from [Henrique Sebastião’s Downtify Android](https://github.com/henriquesebastiao/downtify-android) with a compact home screen, rounded Material controls and shared listening.
 
 <p align="center">
-  <img src="docs/images/drawer.png" width="30%" alt="Puffdeck profile drawer">
-  <img src="docs/images/player.png" width="30%" alt="Now Playing with audio output and sleep timer">
-  <img src="docs/images/stats.png" width="30%" alt="Listening stats with ranked artists and songs">
+  <img src="docs/images/home-groove.png" width="23%" alt="Home with the compact mini-player">
+  <img src="docs/images/drawer.png" width="23%" alt="Puffdeck profile drawer">
+  <img src="docs/images/player.png" width="23%" alt="Now Playing with audio output and sleep timer">
+  <img src="docs/images/stats.png" width="23%" alt="Listening stats with ranked artists and songs">
 </p>
 
 *Android component previews with sample data.*
 
 ## On your phone
 
-- **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and pill player also work in the standard theme.
+- **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
+- **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the headphones to choose an output, or tap the title to open Now Playing.
 - **Now Playing** puts audio output and the sleep timer below the playback controls. Pick a preset or enter 1–1440 minutes. Android 14 and later provide the system output picker, with Bluetooth settings as a fallback.
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
 - **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this pairing. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.

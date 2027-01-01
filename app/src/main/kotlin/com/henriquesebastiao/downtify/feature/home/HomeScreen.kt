@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +29,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -114,26 +114,26 @@ fun HomeScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    ProfileButton(onOpenMenu, Modifier.padding(start = Spacing.sm))
-                },
-                title = {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        if (!state.loading && state.showDiscover && !state.libraryEmpty) {
-                            item {
-                                HomePill(stringResource(R.string.home_shortcut_discover), onOpenDiscover)
-                            }
-                        }
-                        if (!state.loading && state.showPodcasts) {
-                            item {
-                                HomePill(stringResource(R.string.home_shortcut_podcasts), onOpenPodcasts)
-                            }
+            Row(
+                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+                    .padding(horizontal = Spacing.screen).heightIn(min = 56.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ProfileButton(onOpenMenu, Modifier.size(40.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    if (!state.loading && state.showDiscover && !state.libraryEmpty) {
+                        item {
+                            HomePill(stringResource(R.string.home_shortcut_discover), onOpenDiscover)
                         }
                     }
-                },
-                expandedHeight = 52.dp,
-            )
+                    if (!state.loading && state.showPodcasts) {
+                        item {
+                            HomePill(stringResource(R.string.home_shortcut_podcasts), onOpenPodcasts)
+                        }
+                    }
+                }
+            }
         },
     ) { padding ->
         PullToRefreshBox(
@@ -231,7 +231,7 @@ private fun Shortcut(icon: Int, title: String, body: String, onClick: () -> Unit
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
     ) {
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -376,7 +376,7 @@ private fun QuickAccessTile(
 @Composable
 private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, onSeeAll: () -> Unit) {
     val covers = LocalCoverUrls.current
-    Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         SectionHeader(
             stringResource(R.string.home_recently_added),
             actionLabel = stringResource(R.string.home_see_all),

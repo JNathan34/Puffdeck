@@ -47,7 +47,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.formatDuration
 
-private fun chooseOutput(context: Context) {
+internal fun chooseOutput(context: Context) {
     if (Build.VERSION.SDK_INT >= 34) {
         val opened = runCatching { MediaRouter2.getInstance(context).showSystemOutputSwitcher() }
         if (opened.getOrDefault(false)) return

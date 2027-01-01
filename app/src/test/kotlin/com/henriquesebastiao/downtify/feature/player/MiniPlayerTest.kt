@@ -3,7 +3,13 @@ package com.henriquesebastiao.downtify.feature.player
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.player.PlayerState
@@ -49,23 +55,41 @@ class MiniPlayerTest {
     }
 
     @Test
-    fun aTrackHasPreviousAndNextAroundPlay() {
+    fun trackSwipesChangeSongsAndButtonsControlOutputAndPlayback() {
         var previous = 0
         var next = 0
+        var output = 0
+        var play = 0
+        var opened = 0
+        lateinit var expansion: PlayerExpansion
         compose.setContent {
             DowntifyTheme {
+                expansion = rememberPlayerExpansion()
                 MiniPlayer(
                     state = PlayerState(track = PreviewData.tracks[1], isPlaying = false),
-                    onOpen = {},
-                    onTogglePlay = {},
+                    onOpen = { opened++ },
+                    onTogglePlay = { play++ },
+                    onDevices = { output++ },
+                    modifier = Modifier.miniPlayerAnchor(expansion).testTag("mini"),
                     onPrevious = { previous++ },
                     onNext = { next++ },
                 )
             }
         }
-        compose.onNodeWithContentDescription("Previous").performClick()
-        compose.onNodeWithContentDescription("Play").assertExists()
-        compose.onNodeWithContentDescription("Next").performClick()
+        compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Next").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Play").performClick()
+        compose.onNodeWithContentDescription("Audio output").performClick()
+        val mini = compose.onNodeWithTag("mini")
+        mini.performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals(1, next)
+        assertEquals(0, previous)
+        mini.performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals(1, output)
+        assertEquals(1, play)
+        assertEquals(0, opened)
         assertEquals(1, previous)
         assertEquals(1, next)
     }
@@ -87,7 +111,7 @@ class MiniPlayerTest {
         // Similar tracks and saving to the server are on Now Playing, not here.
         compose.onNodeWithContentDescription("Tracks like Believe").assertDoesNotExist()
         compose.onNodeWithContentDescription("Download Believe to the server").assertDoesNotExist()
-        listOf("Previous", "Pause", "Next").forEach { compose.onNodeWithContentDescription(it).assertExists() }
+        listOf("Audio output", "Pause").forEach { compose.onNodeWithContentDescription(it).assertExists() }
     }
 
     @Test
@@ -100,13 +124,15 @@ class MiniPlayerTest {
                     state = PlayerState(episode = PlayingEpisode(7, 1, "Zoozve", "Radiolab", "", "Podcasts/R/e.mp3")),
                     onOpen = {},
                     onTogglePlay = {},
+                    modifier = Modifier.testTag("episode"),
                     onSkipBack = { back++ },
                     onSkipForward = { forward++ },
                 )
             }
         }
-        compose.onNodeWithContentDescription("Back 10 seconds").performClick()
-        compose.onNodeWithContentDescription("Forward 30 seconds").performClick()
+        compose.onNodeWithTag("episode").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("episode").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
         assertEquals(1, back)
         assertEquals(1, forward)

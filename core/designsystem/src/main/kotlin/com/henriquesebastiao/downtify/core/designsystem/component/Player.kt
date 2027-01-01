@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 
 /**
  * The collapsed player above the navigation bar: a primaryContainer card with the floating bar's
- * corners ([DowntifyShape.BarCorner]), the cover in a circle, the title (sliding when it doesn't
+ * corners ([DowntifyShape.MiniPlayerCorner]), the cover in a circle, the title (sliding when it doesn't
  * fit) over the artist, then [actions] ([MiniPlayerButton]s). Tapping the cover or the text opens
  * Now Playing. [attached] is for when the floating navigation bar sits right under it: the two
  * read as one group, so its bottom corners tighten (on the spatial spring) to the bar's top ones,
@@ -91,7 +91,7 @@ fun MiniPlayerCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val bottom by animateDpAsState(
-        if (attached) DowntifyShape.JoinedCorner else DowntifyShape.BarCorner,
+        if (attached) DowntifyShape.JoinedCorner else DowntifyShape.MiniPlayerCorner,
         MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "miniBottomCorners",
     )
@@ -99,8 +99,8 @@ fun MiniPlayerCard(
         color = scheme.primaryContainer,
         contentColor = scheme.onPrimaryContainer,
         shape = RoundedCornerShape(
-            topStart = DowntifyShape.BarCorner,
-            topEnd = DowntifyShape.BarCorner,
+            topStart = DowntifyShape.MiniPlayerCorner,
+            topEnd = DowntifyShape.MiniPlayerCorner,
             // The spring overshoots; a negative corner would throw.
             bottomEnd = bottom.coerceAtLeast(0.dp),
             bottomStart = bottom.coerceAtLeast(0.dp),
@@ -108,7 +108,7 @@ fun MiniPlayerCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(start = Spacing.sm, end = Spacing.xs),
+            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(horizontal = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -118,7 +118,7 @@ fun MiniPlayerCard(
                     .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
                     .padding(vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 Artwork(
                     url = coverUrl,
@@ -141,13 +141,13 @@ fun MiniPlayerCard(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), content = actions)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
         }
     }
 }
 
 /**
- * A 48 dp button of the [MiniPlayerCard]. Previous and next sit in a darker circle (onPrimary on
+ * A 40 dp button of the [MiniPlayerCard]. Previous and next sit in a darker circle (onPrimary on
  * the primaryContainer card); [main] (play/pause) is filled with primary, and while [playing] it
  * is a squircle instead of a circle, as on Now Playing.
  */
@@ -178,7 +178,7 @@ fun MiniPlayerButton(
             containerColor = if (main) scheme.primary else scheme.onPrimary,
             contentColor = if (main) scheme.onPrimary else scheme.onPrimaryContainer,
         ),
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(40.dp),
     ) {
         if (buffering) {
             val progressColor = if (main) scheme.onPrimary else scheme.onPrimaryContainer

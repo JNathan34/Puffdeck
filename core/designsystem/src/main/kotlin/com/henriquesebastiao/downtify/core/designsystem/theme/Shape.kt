@@ -47,11 +47,8 @@ object DowntifyShape {
     /** Big cover art: Now Playing, an album's header. */
     val Artwork = RoundedCornerShape(28.dp)
 
-    /**
-     * The floating bar's and the mini player's outer corners: the bar's bottom, the mini player's
-     * top, and all four of either when it's alone.
-     */
     val BarCorner = 28.dp
+    val MiniPlayerCorner = 16.dp
 
     /**
      * Where the mini player meets the floating bar right under it: their facing corners (the

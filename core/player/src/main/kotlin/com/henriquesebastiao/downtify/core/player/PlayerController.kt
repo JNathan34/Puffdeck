@@ -290,6 +290,7 @@ class PlayerController @Inject constructor(
 
     fun next() = command { it.seekToNext() }
 
+    fun previousTrack() = command { it.seekToPreviousMediaItem() }
     fun previous() = command { it.seekToPrevious() }
 
     fun seekTo(positionMs: Long) = command {

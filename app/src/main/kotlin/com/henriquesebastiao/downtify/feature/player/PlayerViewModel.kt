@@ -101,6 +101,7 @@ class PlayerViewModel @Inject constructor(
 
     fun togglePlayPause() = player.togglePlayPause()
     fun next() = player.next()
+    fun previousTrack() = player.previousTrack()
     fun previous() = player.previous()
     fun seekTo(positionMs: Long) = player.seekTo(positionMs)
     fun skipBack() = player.skipBack()

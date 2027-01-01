@@ -456,14 +456,17 @@ private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, 
         state = state,
         onOpen = onOpen,
         onTogglePlay = player::togglePlayPause,
-        onPrevious = player::previous,
+        onPrevious = player::previousTrack,
         onNext = player::next,
         onSkipBack = player::skipBack,
         onSkipForward = player::skipForward,
         attached = attached,
         coverModifier = Modifier.onGloballyPositioned { expansion.miniCover = it },
         modifier = Modifier
-            .padding(horizontal = Spacing.screen, vertical = Spacing.xs)
+            .padding(
+                horizontal = if (attached) Spacing.screen else Spacing.md,
+                vertical = if (attached) Spacing.xs else Spacing.sm,
+            )
             .miniPlayerAnchor(expansion),
     )
 }
@@ -551,7 +554,7 @@ private fun NowPlayingOverlay(
                 state = state,
                 onOpen = onOpen,
                 onTogglePlay = player::togglePlayPause,
-                onPrevious = player::previous,
+                onPrevious = player::previousTrack,
                 onNext = player::next,
                 onSkipBack = player::skipBack,
                 onSkipForward = player::skipForward,
