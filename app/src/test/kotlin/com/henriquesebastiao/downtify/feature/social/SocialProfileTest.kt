@@ -1,7 +1,6 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -182,7 +181,7 @@ class SocialProfileTest {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
                         FriendsBar({ adding = true }, {})
-                        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FriendsList(busy = false, onRefresh = {}) {
                             item { FriendsHeader(me, {}) }
                             friendList(people, false, { opened = it }, { sent = it }, { _, _ -> })
                         }
@@ -198,6 +197,59 @@ class SocialProfileTest {
         assertEquals(true, adding)
         assertEquals(2, opened)
         assertEquals(2, sent)
+    }
+
+    @Test
+    fun pullToRefreshFriendsOnlyAtTopAndOnceWhileBusy() {
+        var busy by mutableStateOf(false)
+        var requests = 0
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                Column {
+                    FriendsBar({}, {})
+                    FriendsList(busy, onRefresh = { requests++; busy = true }) {
+                        items(60) { Text("Friend $it", Modifier.height(64.dp)) }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Refresh", substring = true).assertDoesNotExist()
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(30)
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(0, requests) }
+        list.performScrollToIndex(0)
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(1, requests) }
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle {
+            assertEquals(1, requests)
+            busy = false
+        }
+        compose.mainClock.advanceTimeBy(600)
+        list.performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(2, requests) }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h640dp-mdpi")
+    fun emptyFriendsListRefreshesEvenWithoutScrollableRows() {
+        var requests = 0
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column {
+                        FriendsBar({}, {})
+                        FriendsList(busy = false, onRefresh = { requests++ }) {
+                            friendList(emptyList(), false, {}, {}, { _, _ -> })
+                        }
+                    }
+                }
+            }
+        }
+        screenshot("friends-empty-wide")
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(1, requests) }
     }
 
     @Test

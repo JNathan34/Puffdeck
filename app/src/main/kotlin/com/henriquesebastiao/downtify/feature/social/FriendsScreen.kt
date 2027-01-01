@@ -3,6 +3,11 @@ package com.henriquesebastiao.downtify.feature.social
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -74,9 +79,8 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
     SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
         FriendsBar({ model.clearMessage(); adding = true }, ::close)
     }) { insets ->
-        LazyColumn(Modifier.fillMaxSize().padding(insets), contentPadding = PaddingValues(16.dp).plusBottomBars(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (model.busy && state == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        FriendsList(model.busy, onRefresh = { model.social() }, modifier = Modifier.padding(insets),
+            initialLoad = state == null) {
             if (model.message.isNotBlank()) item {
                 Text(model.message)
                 TextButton(onClick = { model.social() }) { Text("Retry") }
@@ -96,6 +100,44 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FriendsList(
+    busy: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    initialLoad: Boolean = false,
+    content: LazyListScope.() -> Unit,
+) {
+    // Invites and other actions also set busy. Only show the spinner for a manual refresh.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(pulled, busy) {
+        if (!busy) pulled = false
+    }
+    fun refresh(): Boolean {
+        if (busy || pulled) return false
+        pulled = true
+        onRefresh()
+        return true
+    }
+    PullToRefreshBox(
+        isRefreshing = pulled && busy,
+        onRefresh = { refresh() },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().semantics {
+                customActions = listOf(CustomAccessibilityAction("Refresh friends") { refresh() })
+            },
+            contentPadding = PaddingValues(16.dp).plusBottomBars(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (initialLoad && busy && !pulled) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            content()
         }
     }
 }

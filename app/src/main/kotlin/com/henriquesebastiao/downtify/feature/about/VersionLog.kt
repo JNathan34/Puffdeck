@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.30", "Pull to refresh Friends",
+        improved = "Swipe down at the top of Friends to check for new requests, messages and shared songs.",
+    ),
+    VersionEntry(
         "0.10.29", "Centred notification controls",
         improved = "Choose three or five buttons in Playback settings. The two outer buttons hide together when either action is unavailable.",
     ),
