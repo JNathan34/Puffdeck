@@ -14,6 +14,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -141,16 +151,12 @@ fun HomeScreen(
             Row(
                 modifier = Modifier.fillMaxWidth().statusBarsPadding()
                     .padding(horizontal = Spacing.screen).heightIn(min = 56.dp),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ProfileButton(onOpenMenu, Modifier.size(40.dp))
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        items(HomeFilter.entries, key = { it.name }) { option ->
-                            HomePill(stringResource(option.label), filter == option) { filter = option }
-                        }
-                    }
+                    HomeTabs(filter, Modifier.weight(1f)) { filter = it }
                 }
             }
         },
@@ -287,6 +293,37 @@ private fun ServerStatusLine(state: HomeUiState, modifier: Modifier = Modifier) 
     }
 }
 
+/** Keep the natural width of every label, sharing extra pixels between the pills.
+ * On narrow screens or with large type, scroll the tabs without moving the profile. */
+@Composable
+private fun HomeTabs(active: HomeFilter, modifier: Modifier, onChange: (HomeFilter) -> Unit) {
+    Layout(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        content = {
+            HomeFilter.entries.forEach { option ->
+                HomePill(stringResource(option.label), active == option) { onChange(option) }
+            }
+        },
+    ) { children, constraints ->
+        val gap = if (constraints.minWidth < 264.dp.roundToPx()) Spacing.xs.roundToPx() else Spacing.sm.roundToPx()
+        val widths = children.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val natural = widths.sum() + gap * (children.size - 1)
+        val extra = (constraints.minWidth - natural).coerceAtLeast(0)
+        val pills = children.mapIndexed { i, child ->
+            val share = extra * (i + 1) / children.size - extra * i / children.size
+            child.measure(Constraints.fixedWidth(widths[i] + share))
+        }
+        val height = pills.maxOf { it.height }
+        layout(natural + extra, height) {
+            var x = 0
+            pills.forEach { pill ->
+                pill.placeRelative(x, (height - pill.height) / 2)
+                x += pill.width + gap
+            }
+        }
+    }
+}
+
 @Composable
 private fun HomePill(title: String, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -297,8 +334,8 @@ private fun HomePill(title: String, active: Boolean, onClick: () -> Unit) {
         contentColor = if (active) scheme.onPrimary else scheme.onSurface,
         modifier = Modifier.semantics { selected = active; role = Role.Tab },
     ) {
-        Box(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).padding(horizontal = Spacing.sm), contentAlignment = Alignment.Center) {
-            Text(title, style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp, maxLines = 1)
+        Box(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).padding(horizontal = Spacing.xs), contentAlignment = Alignment.Center) {
+            Text(title, style = MaterialTheme.typography.labelMedium, fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1)
         }
     }
 }
@@ -467,8 +504,32 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
             actionLabel = stringResource(R.string.home_see_all),
             onAction = onSeeAll,
         )
+        val scroll = rememberLazyListState()
+        val background = MaterialTheme.colorScheme.background
         LazyRow(
+            state = scroll,
+            // Keep the gutters inside the scroll target so an edge drag cannot open the drawer.
             contentPadding = PaddingValues(horizontal = Spacing.screen),
+            modifier = Modifier.fillMaxWidth().drawWithCache {
+                val inset = Spacing.screen.toPx()
+                val width = inset + minOf(Spacing.xxl.toPx(), size.width / 4)
+                val edge = Size(width, size.height)
+                val clear = background.copy(alpha = 0f)
+                val left = Brush.horizontalGradient(listOf(background, clear), startX = inset, endX = width)
+                val right = Brush.horizontalGradient(listOf(clear, background), startX = size.width - width, endX = size.width - inset)
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                onDrawWithContent {
+                    drawContent()
+                    val fadeLeft = if (rtl) scroll.canScrollForward else scroll.canScrollBackward
+                    val fadeRight = if (rtl) scroll.canScrollBackward else scroll.canScrollForward
+                    if (fadeLeft) {
+                        drawRect(left, size = edge)
+                    }
+                    if (fadeRight) {
+                        drawRect(right, topLeft = Offset(size.width - width, 0f), size = edge)
+                    }
+                }
+            },
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             items(albums, key = { it.id }) { album ->

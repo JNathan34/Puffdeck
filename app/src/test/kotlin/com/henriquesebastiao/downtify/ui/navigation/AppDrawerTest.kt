@@ -6,6 +6,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,10 +49,40 @@ class AppDrawerTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun settingsStaysAtBottomWhileShortcutsScroll() {
+        show(DrawerValue.Open)
+        val settings = compose.onNodeWithText("Settings").assertIsDisplayed()
+        val bounds = settings.getBoundsInRoot()
+        assertTrue(bounds.bottom >= 440.dp)
+        compose.onNodeWithText("Downloads").performScrollTo().assertIsDisplayed()
+        assertEquals(bounds, settings.getBoundsInRoot())
+        compose.onNodeWithText("My profile").performScrollTo().assertIsDisplayed()
+        assertEquals(bounds, settings.getBoundsInRoot())
+    }
+
+    @Test
     fun closedItStaysOutOfTheWay() {
         show(DrawerValue.Closed)
         compose.onNodeWithText("Home page").assertIsDisplayed()
         compose.onNodeWithText("Downloads").assertIsNotDisplayed()
+    }
+
+    @Test
+    fun bannerOpensTheProfileAndSectionsKeepTheirOrder() {
+        var opened = false
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(rememberDrawerState(DrawerValue.Open), null, {}, username = "Listener",
+                    onProfile = { opened = true }) { Text("Home") }
+            }
+        }
+        val rows = listOf("View profile", "Social", "Friends", "Rooms", "Your music",
+            "Listening stats", "Recents", "Downloads", "Settings")
+        val positions = rows.map { compose.onNodeWithText(it).assertIsDisplayed().getBoundsInRoot().top }
+        assertTrue(positions.zipWithNext().all { (a, b) -> a < b })
+        compose.onNodeWithText("View profile").performClick()
+        assertTrue(opened)
     }
 
     @Test

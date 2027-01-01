@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.4", "A more personal side menu",
+        improved = "Your profile banner now tops the menu. Social and Your music group the shortcuts, with Settings at the bottom. Home tabs line up with the cards and Recently added fades where you can scroll.",
+    ),
+    VersionEntry(
         "0.10.3", "Profiles, Friends and Rooms",
         fixed = "The app now checks server support after a failed request and retries profile and friend list reads once when supported. Access errors no longer tell you to update the server.",
     ),

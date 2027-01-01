@@ -25,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @Config(qualifiers = "w360dp-h800dp")
 @RunWith(AndroidJUnit4::class)
@@ -77,17 +78,32 @@ class HomeScreenTest {
     }
 
     @Test
-    fun headerControlsShareOneGap() {
+    fun headerSeparatesTheAvatarAndFillsTheGridWidth() = checkHeader()
+
+    @Test
+    @Config(qualifiers = "w412dp-h860dp")
+    fun widerHeaderFillsTheGridWidth() = checkHeader()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h640dp")
+    fun compactHeaderFitsAllFourLabels() = checkHeader(4)
+
+    private fun checkHeader(gap: Int = 8) {
         show(state.copy(showPodcasts = true))
         val menu = compose.onNodeWithContentDescription("Open menu").getBoundsInRoot()
         compose.onNodeWithText("All").assertIsSelected()
         var edge = menu.right
         listOf("All", "Music", "Podcasts", "Audiobooks").forEach { title ->
             val bounds = compose.onNodeWithText(title).assertIsDisplayed().getBoundsInRoot()
-            assertEquals(8.dp, bounds.left - edge)
-            assertTrue(bounds.right <= 344.dp)
+            assertEquals(if (title == "All") 16.dp else gap.dp, bounds.left - edge)
             edge = bounds.right
         }
+        val heading = compose.onNodeWithText("Jump back in").getBoundsInRoot()
+        val last = compose.onNodeWithText("Audiobooks").fetchSemanticsNode()
+        assertEquals(last.size.width.toFloat(), last.boundsInRoot.width, 1f)
+        assertEquals(heading.left, menu.left)
+        assertEquals(heading.right, edge)
     }
 
     @Test

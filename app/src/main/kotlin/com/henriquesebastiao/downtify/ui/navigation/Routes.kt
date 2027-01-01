@@ -77,9 +77,9 @@ enum class DrawerDestination(
     /** Shown only to an admin's pairing on a server that has the music trash on. */
     val trashOnly: Boolean = false,
 ) {
-    Friends(FriendsRoute, R.string.friends, DowntifyIcons.Person, DowntifyIcons.ArtistFilled),
+    Friends(FriendsRoute, R.string.friends, R.drawable.ic_friends, R.drawable.ic_friends),
     Rooms(RoomsRoute, R.string.rooms, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
-    Stats(StatsRoute, R.string.listening_stats, DowntifyIcons.Explore, DowntifyIcons.Explore),
+    Stats(StatsRoute, R.string.listening_stats, R.drawable.ic_listening_stats, R.drawable.ic_listening_stats),
     Recents(RecentsRoute, R.string.recents, DowntifyIcons.History, DowntifyIcons.History),
     Downloads(DownloadsRoute, R.string.nav_downloads, DowntifyIcons.Downloads, DowntifyIcons.DownloadsFilled),
     Settings(SettingsRoute, R.string.action_settings, DowntifyIcons.Settings, DowntifyIcons.Settings),

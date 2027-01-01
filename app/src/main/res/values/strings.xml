@@ -597,6 +597,9 @@
     <string name="timer_start">Set timer</string>
     <string name="timer_stop">Cancel timer</string>
     <string name="profile_photo">Choose profile photo</string>
+    <string name="drawer_social">Social</string>
+    <string name="drawer_music">Your music</string>
+    <string name="drawer_profile">View profile</string>
     <string name="profile_name">My profile</string>
     <string name="friends">Friends</string>
     <string name="rooms">Rooms</string>

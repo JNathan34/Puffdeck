@@ -71,26 +71,31 @@ internal fun Avatar(name: String, encoded: String, index: Int, diameter: Dp) {
 }
 
 @Composable
+internal fun ProfileBanner(profile: SocialProfile?, modifier: Modifier) {
+    val tint = accent(profile?.accent ?: 0)
+    Box(modifier
+        .background(Brush.linearGradient(listOf(tint, Color(0xFF112125))))) {
+        if (profile != null && profile.banner.isNotBlank()) Photo(profile.banner, "Profile banner")
+        else Canvas(Modifier.fillMaxSize()) {
+            // A pair of records for listeners who haven't picked a banner.
+            for (offset in listOf(Offset(size.width * .10f, size.height * .12f),
+                Offset(size.width * .94f, size.height * .98f))) {
+                drawCircle(Color.Black.copy(alpha = .32f), size.height * .91f, offset)
+                repeat(15) {
+                    drawCircle(tint.copy(alpha = .36f), size.height * (.32f + it * .04f), offset, style = Stroke(1.dp.toPx()))
+                }
+                drawCircle(tint, size.height * .25f, offset)
+                drawCircle(Color(0xFF16221E), size.height * .045f, offset)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ProfileHero(profile: SocialProfile) {
-    val tint = accent(profile.accent)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(182.dp), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.fillMaxWidth().height(136.dp).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(tint, Color(0xFF112125))))) {
-                if (profile.banner.isNotBlank()) Photo(profile.banner, "Profile banner")
-                else Canvas(Modifier.fillMaxSize()) {
-                    // A pair of records for listeners who haven't picked a banner.
-                    for (offset in listOf(Offset(size.width * .10f, size.height * .12f),
-                        Offset(size.width * .94f, size.height * .98f))) {
-                        drawCircle(Color.Black.copy(alpha = .32f), size.height * .91f, offset)
-                        repeat(15) {
-                            drawCircle(tint.copy(alpha = .36f), size.height * (.32f + it * .04f), offset, style = Stroke(1.dp.toPx()))
-                        }
-                        drawCircle(tint, size.height * .25f, offset)
-                        drawCircle(Color(0xFF16221E), size.height * .045f, offset)
-                    }
-                }
-            }
+            ProfileBanner(profile, Modifier.fillMaxWidth().height(136.dp).clip(RoundedCornerShape(24.dp)))
             Box(Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.surface, CircleShape).padding(5.dp)) {
                 Avatar(profile.displayName, profile.avatar, profile.accent, 86.dp)
             }
@@ -100,7 +105,7 @@ internal fun ProfileHero(profile: SocialProfile) {
         Text("@" + profile.handle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (profile.bio.isNotBlank()) Text(profile.bio, Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-        Surface(shape = CircleShape, color = tint.copy(alpha = .18f), modifier = Modifier.padding(top = 6.dp)) {
+        Surface(shape = CircleShape, color = accent(profile.accent).copy(alpha = .18f), modifier = Modifier.padding(top = 6.dp)) {
             Text(if (profile.friends == 1) "1 friend" else profile.friends.toString() + " friends",
                 Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
         }

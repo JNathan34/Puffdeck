@@ -56,21 +56,26 @@ internal fun rememberProfile(username: String, account: String): Profile {
 }
 
 @Composable
-internal fun ProfileButton(onClick: () -> Unit, modifier: Modifier = Modifier, editing: Boolean = false) {
-    val profile = LocalProfile.current
-    val label = stringResource(if (editing) R.string.profile_photo else R.string.action_open_menu)
-    var failed by remember(profile.photo) { mutableStateOf(false) }
+internal fun ProfileButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.action_open_menu)
     FilledTonalIconButton(onClick = onClick, modifier = modifier.semantics { contentDescription = label }) {
-        when {
-            profile.photo != null && !failed -> AsyncImage(
-                model = profile.photo,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(40.dp).clip(CircleShape),
-                onError = { failed = true },
-            )
-            profile.username.isNotBlank() -> Text(profile.username.take(1).uppercase())
-            else -> Icon(painterResource(DowntifyIcons.Person), null)
-        }
+        ProfileImage()
+    }
+}
+
+@Composable
+internal fun ProfileImage() {
+    val profile = LocalProfile.current
+    var failed by remember(profile.photo) { mutableStateOf(false) }
+    when {
+        profile.photo != null && !failed -> AsyncImage(
+            model = profile.photo,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(40.dp).clip(CircleShape),
+            onError = { failed = true },
+        )
+        profile.username.isNotBlank() -> Text(profile.username.take(1).uppercase())
+        else -> Icon(painterResource(DowntifyIcons.Person), null)
     }
 }
