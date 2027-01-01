@@ -146,7 +146,7 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
             is AppState.SignedIn -> {
                 CompositionLocalProvider(LocalCoverUrls provides remember(state.baseUrl) { CoverUrls(state.baseUrl) }) {
-                    MainShell()
+                    MainShell(viewModel)
                 }
             }
         }
@@ -154,7 +154,7 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MainShell() {
+private fun MainShell(main: MainViewModel) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
@@ -176,7 +176,15 @@ private fun MainShell() {
     // Now Playing, open or closed or anywhere between: it grows out of the mini player and shrinks back into it.
     val expansion = rememberPlayerExpansion()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(hasMedia) { if (!hasMedia) expansion.snapTo(open = false) }
+    val openPlayer by main.openPlayer.collectAsStateWithLifecycle()
+    LaunchedEffect(hasMedia, openPlayer) {
+        if (!hasMedia) {
+            expansion.snapTo(open = false)
+        } else if (openPlayer) {
+            expansion.expand()
+            main.openPlayer.value = false
+        }
+    }
     // The side menu, opened from Home's menu button.
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }

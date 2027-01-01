@@ -122,6 +122,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("openPlayer", false) == true) {
+            intent.removeExtra("openPlayer")
+            viewModel.openPlayer.value = true
+        }
         if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             val query = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() } ?: return
             lifecycleScope.launch {

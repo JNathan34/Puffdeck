@@ -114,6 +114,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var network: NetworkMonitor
 
+    @Inject lateinit var widgetPlayback: WidgetPlayback
+
     @Inject lateinit var artwork: SessionArtworkCache
 
     @Inject lateinit var syncCoordinator: SyncCoordinator
@@ -207,6 +209,10 @@ class PlaybackService : MediaLibraryService() {
         persistence = PlaybackPersistence(player, playback, sessions, scope) { owner ->
             reporter.lastTrack(owner)?.let { MediaItems.saved(MediaItems.from(it, sessions.current?.baseUrl)) }
         }.also { it.start() }
+        scope.launch {
+            persistence?.awaitReady()
+            widgetPlayback.attach(player, sessions.current?.playbackOwner)
+        }
     }
 
     /**
@@ -256,6 +262,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onDestroy() {
         CarDiagnostics.service(false)
         syncCoordinator.setMediaServiceActive(false)
+        widgetPlayback.detach()
         artworkTracker?.stop()
         readAhead.stop()
         AudioOutputs.disconnect()
@@ -416,7 +423,7 @@ class PlaybackService : MediaLibraryService() {
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
             if (own(controller)) {
-                commands.add(likeCommand).add(addToQueueCommand).add(moveInQueueCommand)
+                commands.add(widgetCommand).add(likeCommand).add(addToQueueCommand).add(moveInQueueCommand)
             } else {
                 commands.add(likeCommand)
             }
@@ -432,6 +439,25 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<SessionResult> {
             if (!own(controller) && customCommand.customAction != ACTION_TOGGLE_LIKE) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            if (customCommand.customAction == widgetCommand.customAction) {
+                return scope.future {
+                    persistence?.awaitReady()
+                    val player = session.player
+                    val id = player.currentMediaItem?.mediaId
+                    val action = args.getString("action")
+                    if (sessions.current == null || id == null || action == null) {
+                        return@future SessionResult(SessionError.ERROR_INVALID_STATE)
+                    }
+                    if (action == WidgetAction.LIKE.name) {
+                        if (id == args.getString("track") && !EpisodeIds.isEpisode(id) && !StreamIds.isStream(id)) {
+                            library.setLiked(id, args.getBoolean("liked"))
+                        }
+                    } else {
+                        WidgetAction.entries.firstOrNull { it.name == action }?.applyTo(player)
+                    }
+                    SessionResult(SessionResult.RESULT_SUCCESS)
+                }
             }
             if (customCommand.customAction == ACTION_TOGGLE_LIKE) {
                 val id = session.player.currentMediaItem?.mediaId

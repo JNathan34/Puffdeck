@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_compact">Compact player</string>
+    <string name="widget_expanded">Now playing</string>
+    <string name="widget_compact_description">Album art and playback controls in a single row</string>
+    <string name="widget_expanded_description">Control playback, change play mode and like songs</string>
+    <string name="widget_start">Choose music</string>
+    <string name="widget_open">Open Simply Sound</string>
+    <string name="widget_prev">Previous track</string>
+    <string name="widget_next">Next track</string>
+    <string name="widget_play">Play</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_like">Like song</string>
+    <string name="widget_unlike">Remove from liked songs</string>
+    <string name="widget_normal">Play in order</string>
+    <string name="widget_shuffle">Turn on shuffle</string>
+    <string name="widget_repeat">Repeat this song</string>
+</resources>

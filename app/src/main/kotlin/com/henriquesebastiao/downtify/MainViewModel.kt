@@ -25,6 +25,7 @@ sealed interface AppState {
 @HiltViewModel
 class MainViewModel @Inject constructor(private val server: ServerRepository, settings: SettingsRepository) :
     ViewModel() {
+    val openPlayer = MutableStateFlow(false)
     private val loaded = MutableStateFlow(false)
 
     val settings: StateFlow<UserSettings?> = settings.settings

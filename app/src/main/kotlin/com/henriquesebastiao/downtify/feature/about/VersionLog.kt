@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.12", "Home screen widgets",
+        added = "Add a compact player or a larger Now playing widget. Tap the cover to open the player, or use the larger widget to like songs and switch playback modes.",
+    ),
+    VersionEntry(
         "0.10.11", "Faster login",
         improved = "Connect goes straight to email and password. The login form hides the server address and keeps its usual colours after autofill.",
     ),

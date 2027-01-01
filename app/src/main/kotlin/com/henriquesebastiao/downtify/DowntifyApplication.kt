@@ -14,6 +14,7 @@ import coil3.request.crossfade
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.network.di.DefaultClient
+import com.henriquesebastiao.downtify.widget.PlaybackWidgets
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -24,6 +25,8 @@ class DowntifyApplication :
     Application(),
     Configuration.Provider,
     SingletonImageLoader.Factory {
+
+    @Inject lateinit var widgets: Lazy<PlaybackWidgets>
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
@@ -42,6 +45,7 @@ class DowntifyApplication :
         super.onCreate()
         syncCoordinator.start()
         offline.start()
+        if (PlaybackWidgets.installed(this)) widgets.get().start()
         if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateWorker.schedule(this)
     }
 

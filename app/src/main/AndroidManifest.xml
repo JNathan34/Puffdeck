@@ -30,6 +30,26 @@
         <meta-data android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
+        <receiver
+            android:name=".widget.CompactWidget"
+            android:exported="false"
+            android:label="@string/widget_compact">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ExpandedWidget"
+            android:exported="false"
+            android:label="@string/widget_expanded">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_expanded" />
+        </receiver>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
