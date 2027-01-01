@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.8", "Glasses controls",
+        improved = "The playback guide follows your button choices. Hold actions now work with slower releases, and a new playback command cancels a pending tap.",
+    ),
+    VersionEntry(
         "0.11.7", "Devices",
         added = "Open Settings → Devices to scan a PC sign-in code, choose your audio output or link Bluetooth glasses. Check the active audio route and customise media buttons that reach Android.",
     ),

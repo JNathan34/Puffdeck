@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Looper
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaBrowser
@@ -110,6 +111,30 @@ class CarServiceIntegrationTest {
         assertEquals(1.25f, controller.playbackParameters.speed)
         assertFalse(controller.playWhenReady)
         assertEquals(Player.STATE_IDLE, controller.playbackState)
+        verify(exactly = 0) { fixture.source.createDataSource() }
+    }
+
+    @Test fun genericVoiceRequestKeepsTheRestoredQueueAndPosition() {
+        val controller = connect()
+        pumpUntil { controller.mediaItemCount == 2 }
+        val request = MediaItem.RequestMetadata.Builder().setSearchQuery("").build()
+        controller.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
+        pumpUntil { controller.mediaItemCount == 2 && controller.currentMediaItemIndex == 1 }
+        assertEquals("a", controller.getMediaItemAt(0).mediaId)
+        assertEquals("b", controller.getMediaItemAt(1).mediaId)
+        assertEquals(12_345L, controller.currentPosition)
+        verify(exactly = 0) { fixture.source.createDataSource() }
+    }
+
+    @Test fun staleShortcutOwnerCannotResumeAnotherAccountsQueue() {
+        val controller = connect()
+        pumpUntil { controller.mediaItemCount == 2 }
+        val result = await(controller.sendCustomCommand(
+            SessionCommand("uk.plexpoint.puffdeck.RESUME_QUEUE", Bundle.EMPTY),
+            Bundle().apply { putString("owner", "different-account") },
+        ))
+        assertEquals(androidx.media3.session.SessionError.ERROR_INVALID_STATE, result.resultCode)
+        assertFalse(controller.playWhenReady)
         verify(exactly = 0) { fixture.source.createDataSource() }
     }
 

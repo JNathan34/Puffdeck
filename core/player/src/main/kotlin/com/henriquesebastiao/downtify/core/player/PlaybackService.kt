@@ -176,6 +176,7 @@ class PlaybackService : MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         AudioOutputs.connect(this, player)
+        player.addListener(glassesButtons)
 
         val callback = SessionCallback()
         session = MediaLibrarySession.Builder(this, player, callback)
@@ -281,6 +282,7 @@ class PlaybackService : MediaLibraryService() {
         sleepTimer.setSeconds(0)
         scope.cancel()
         session?.run {
+            player.removeListener(glassesButtons)
             player.release()
             release()
         }

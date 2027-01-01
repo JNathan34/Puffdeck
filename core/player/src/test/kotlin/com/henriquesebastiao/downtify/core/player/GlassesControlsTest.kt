@@ -85,8 +85,47 @@ class GlassesControlsTest {
         event(play, 0, 740, 2)
         event(play, 1, 800)
         event(play, 0, 0)
-        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
         assertEquals(listOf(RemoteAction.FORWARD, RemoteAction.TOGGLE, RemoteAction.SHUFFLE, RemoteAction.TOGGLE), actions)
+    }
+
+    @Test fun aLongPressWithoutRepeatWaitsForReleaseAndRunsOnce() {
+        val buttons = GlassesButtons()
+        val actions = mutableListOf<RemoteAction>()
+        val play = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        buttons.dispatch(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, play, 0), profile) { actions.add(it) }
+        shadowOf(Looper.getMainLooper()).idleFor(1500, TimeUnit.MILLISECONDS)
+        assertTrue(actions.isEmpty())
+        buttons.dispatch(KeyEvent(0L, 1500L, KeyEvent.ACTION_UP, play, 0), profile) { actions.add(it) }
+        shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
+        assertEquals(listOf(RemoteAction.SHUFFLE), actions)
+        assertEquals(RemoteKey.HOLD.label, GlassesControls.lastButton.value)
+    }
+
+    @Test fun explicitPauseCancelsDelayedToggleEvenIfTheReleaseArrivesLate() {
+        val buttons = GlassesButtons()
+        val actions = mutableListOf<RemoteAction>()
+        val play = KeyEvent.KEYCODE_HEADSETHOOK
+        buttons.dispatch(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, play, 0), profile) { actions.add(it) }
+        assertFalse(buttons.dispatch(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE), profile) { actions.add(it) })
+        buttons.dispatch(KeyEvent(0L, 80L, KeyEvent.ACTION_UP, play, 0), profile) { actions.add(it) }
+        shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test fun stateChangesAndCancelledReleasesCannotRestartPlayback() {
+        val buttons = GlassesButtons()
+        val actions = mutableListOf<RemoteAction>()
+        val play = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        fun send(key: KeyEvent) = buttons.dispatch(key, profile) { actions.add(it) }
+        send(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, play, 0))
+        send(KeyEvent.changeFlags(KeyEvent(0L, 600L, KeyEvent.ACTION_UP, play, 0), KeyEvent.FLAG_CANCELED))
+        send(KeyEvent(800L, 800L, KeyEvent.ACTION_DOWN, play, 0))
+        send(KeyEvent(0L, 900L, KeyEvent.ACTION_UP, play, 0))
+        buttons.onEvents(mockk<Player>(), Player.Events(androidx.media3.common.FlagSet.Builder()
+            .add(Player.EVENT_PLAY_WHEN_READY_CHANGED).build()))
+        shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
+        assertTrue(actions.isEmpty())
     }
 
     @Test fun resumePreparesAnIdleQueueWithoutTogglingOffOrPlayingAnEmptyQueue() {

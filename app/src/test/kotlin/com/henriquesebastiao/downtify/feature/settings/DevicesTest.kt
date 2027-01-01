@@ -71,6 +71,29 @@ class DevicesTest {
         compose.onNodeWithText("Disconnected").assertIsDisplayed()
     }
 
+    @Test fun guideShowsCustomActionsAndUpdatesWhenReset() {
+        val profile = mutableStateOf(GlassesProfile("Ray-Ban Meta", bindings = mapOf(
+            RemoteKey.NEXT to RemoteAction.FORWARD, RemoteKey.PREVIOUS to RemoteAction.BACK,
+            RemoteKey.HOLD to RemoteAction.SHUFFLE,
+        )))
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                Surface { Column {
+                    GlassesCard(OutputState(), profile.value, "", false, {}, {}, true, {}, {}, {})
+                } }
+            }
+        }
+        compose.onNodeWithText("Forward 30 seconds").assertIsDisplayed()
+        compose.onNodeWithText("Back 15 seconds").assertIsDisplayed()
+        compose.onNodeWithText("Toggle shuffle").assertIsDisplayed()
+        compose.onNodeWithText("Next").assertDoesNotExist()
+        capture("custom")
+        profile.value = GlassesProfile()
+        compose.onNodeWithText("Next").assertIsDisplayed()
+        compose.onNodeWithText("Previous").assertIsDisplayed()
+        compose.onNodeWithText("Toggle shuffle").assertDoesNotExist()
+    }
+
     @Test fun shortcutOpensSimplySoundWithGenericPlayIntent() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val intent = requireNotNull(resumeShortcut(context).intent)

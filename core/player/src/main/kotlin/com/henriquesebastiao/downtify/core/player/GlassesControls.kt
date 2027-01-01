@@ -96,15 +96,31 @@ object GlassesControls {
 }
 
 /** Handles only media keys Android actually forwards. Meta's own gestures are never intercepted. */
-internal class GlassesButtons {
+internal class GlassesButtons : Player.Listener {
     private val handler = Handler(Looper.getMainLooper())
-    private var pending: Runnable? = null
-    private var held = false
+    private class Press(event: KeyEvent, val apply: (RemoteAction) -> Unit) {
+        val code = event.keyCode
+        val device = event.deviceId
+        val start = event.downTime
+    }
+    private var pending: Press? = null
+    private val fallback = Runnable { finish(RemoteAction.TOGGLE) }
+
+    // Another controller, an account change or loss of audio focus can supersede a press.
+    override fun onEvents(player: Player, events: Player.Events) {
+        if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED)) clear()
+    }
 
     fun clear() {
-        pending?.let(handler::removeCallbacks)
+        handler.removeCallbacks(fallback)
         pending = null
-        held = false
+    }
+
+    private fun finish(action: RemoteAction) {
+        val press = pending ?: return
+        clear()
+        press.apply(action)
     }
 
     @Suppress("DEPRECATION")
@@ -112,16 +128,22 @@ internal class GlassesButtons {
         if (intent.action != Intent.ACTION_MEDIA_BUTTON) return false
         val event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT) as? KeyEvent ?: return false
         val profile = GlassesControls.profile.value
-        if (!profile.active(AudioOutputs.state.value)) {
+        val output = AudioOutputs.state.value
+        if (!profile.active(output)) {
             clear()
             return false
         }
+        val linkedId = profile.connected(output.devices)?.id
         return dispatch(event, profile) { action ->
-            if (profile == GlassesControls.profile.value && profile.active(AudioOutputs.state.value)) action.run(player)
+            val now = AudioOutputs.state.value
+            if (profile == GlassesControls.profile.value && linkedId == profile.connected(now.devices)?.id &&
+                profile.active(now)) action.run(player)
         }
     }
 
     internal fun dispatch(event: KeyEvent, profile: GlassesProfile, apply: (RemoteAction) -> Unit): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+        if (down) clear()
         val key = when (event.keyCode) {
             KeyEvent.KEYCODE_MEDIA_NEXT -> RemoteKey.NEXT
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> RemoteKey.PREVIOUS
@@ -134,31 +156,31 @@ internal class GlassesButtons {
                 return false
             }
         }
-        if (event.action == KeyEvent.ACTION_DOWN) {
+        if (down) {
             GlassesControls.received.value = if (key == RemoteKey.HOLD) "Play / pause" else key.label
         }
         val binding = profile.action(key)
         if (binding == RemoteAction.SYSTEM) return false
         if (key != RemoteKey.HOLD) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) apply(binding)
+            if (down) apply(binding)
             return true
         }
-        // A headset may send only DOWN. Fall back to a plain tap if no UP or repeat arrives.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-            clear()
-            val tap = Runnable { pending = null; apply(RemoteAction.TOGGLE) }
-            pending = tap
-            handler.postDelayed(tap, 950)
-        } else if (pending != null && !event.isCanceled &&
-            (event.isLongPress || event.eventTime - event.downTime >= 500)) {
-            clear()
-            held = true
-            GlassesControls.received.value = key.label
-            apply(binding)
+        if (down) {
+            pending = Press(event, apply)
+            // Some devices send UP after a long hold without repeats. Only fall back
+            // to a tap if the controller never supplies the rest of a normal press.
+            handler.postDelayed(fallback, 3000)
+            return true
         }
-        if (event.action == KeyEvent.ACTION_UP) {
-            if (!event.isCanceled && !held && pending != null) apply(RemoteAction.TOGGLE)
-            clear()
+        val press = pending ?: return true
+        if (press.code != event.keyCode || press.device != event.deviceId || press.start != event.downTime) return true
+        when {
+            event.isCanceled -> clear()
+            event.isLongPress || event.eventTime - press.start >= 500 -> {
+                GlassesControls.received.value = key.label
+                finish(binding)
+            }
+            event.action == KeyEvent.ACTION_UP -> finish(RemoteAction.TOGGLE)
         }
         return true
     }

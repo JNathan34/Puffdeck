@@ -295,10 +295,21 @@ internal fun GlassesCard(
         }
         HorizontalDivider(color = colors.outlineVariant)
         Text("Playback controls", fontWeight = FontWeight.SemiBold)
-        listOf("One tap" to "Play / pause", "Two taps" to "Next", "Three taps" to "Previous", "Swipe" to "Volume").forEach { (key, action) ->
+        fun assigned(key: RemoteKey, standard: String) =
+            profile.action(key).takeUnless { it == RemoteAction.SYSTEM }?.label ?: standard
+        buildList {
+            add("One tap" to "Play / pause")
+            add("Two taps" to assigned(RemoteKey.NEXT, "Next"))
+            add("Three taps" to assigned(RemoteKey.PREVIOUS, "Previous"))
+            add("Swipe" to "Volume")
+            if (profile.action(RemoteKey.HOLD) != RemoteAction.SYSTEM) {
+                add("Hold play / pause" to profile.action(RemoteKey.HOLD).label)
+            }
+        }.forEach { (key, action) ->
             Row(Modifier.fillMaxWidth()) {
-                Text(key, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                Text(action, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(key, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(action, Modifier.weight(1.3f), textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }
         Text("Start a song in Simply Sound, then try “Hey Meta, pause” or “Hey Meta, play”. Meta decides which app receives voice commands and which services can be the default.",
