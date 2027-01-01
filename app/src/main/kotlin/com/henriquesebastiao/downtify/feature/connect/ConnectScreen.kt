@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
@@ -44,6 +45,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.R as DesignR
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PairingPayload
@@ -337,7 +339,7 @@ private fun SoundMark(large: Boolean) {
                     radius = size.minDimension * (.31f + .06f * i), style = Stroke(1.dp.toPx()))
             }
             Surface(Modifier.size(if (large) 88.dp else 64.dp), shape = RoundedCornerShape(27),
-                color = Color(0xff20e574)) {
+                color = colorResource(DesignR.color.brand_green)) {
                 Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
             }
         }

@@ -31,6 +31,21 @@ class LauncherIconTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
+    fun simplySoundMatchesThePackagedSpotifyGreen() {
+        fun render(id: Int) = requireNotNull(context.getDrawable(id)).toBitmap(432, 432)
+        val spotify = render(LauncherStyle.Spotify.icon)
+        val green = spotify.getPixel(216, 90)
+        assertEquals(Color.rgb(30, 215, 96), green)
+        val launcher = render(LauncherStyle.SimplySound.icon)
+        assertEquals(green, launcher.getPixel(216, 45))
+        assertEquals(Color.BLACK, launcher.getPixel(216, 216))
+        val splash = render(com.henriquesebastiao.downtify.R.drawable.splash_logo)
+        assertEquals(green, splash.getPixel(216, 96))
+        val logo = render(com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons.Logo)
+        assertEquals(green, logo.getPixel(216, 45))
+    }
+
+    @Test
     fun packagedDiscIsCentredWithBlackMargins() {
         val icon = requireNotNull(context.getDrawable(LauncherStyle.Spotify.icon)) as AdaptiveIconDrawable
         val image = icon.toBitmap(432, 432)
