@@ -108,9 +108,16 @@ internal fun DjContent(
             }
         }
     }) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize().windowInsetsPadding(
-            WindowInsets.ime.union(WindowInsets(bottom = LocalBottomBarsInset.current)).union(WindowInsets.navigationBars)
-        ), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The navigation scaffold already shortens this viewport. Reserve the overlaid
+        // player first, then apply only the keyboard overlap inside the remaining bounds.
+        Column(
+            Modifier.padding(padding).fillMaxSize()
+                .padding(bottom = LocalBottomBarsInset.current)
+                .recalculateWindowInsets()
+                .navigationBarsPadding()
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(Modifier.height(3.dp).widthIn(max = 560.dp).fillMaxWidth()) {
                 if (state.checking && state.error.isEmpty()) LinearProgressIndicator(Modifier.fillMaxSize())
             }
