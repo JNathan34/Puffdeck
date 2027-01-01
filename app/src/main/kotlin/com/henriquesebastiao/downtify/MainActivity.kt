@@ -95,7 +95,10 @@ class MainActivity : ComponentActivity() {
             SoundTheme(appearance, darkTheme) {
                 DowntifyApp(viewModel = viewModel)
                 BrowserLoginHost(viewModel)
-                if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()
+                if (!BuildConfig.DEBUG) {
+                    val scan by viewModel.browserScan.collectAsStateWithLifecycle()
+                    if (scan == null) com.henriquesebastiao.downtify.updates.UpdatePrompt()
+                }
             }
         }
     }

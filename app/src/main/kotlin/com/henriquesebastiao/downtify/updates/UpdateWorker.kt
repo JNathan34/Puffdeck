@@ -10,6 +10,11 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -23,7 +28,9 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,76 +61,108 @@ internal fun parseRelease(json: JSONObject, installed: Int): Release? {
     return Release(code, tag.drop(1), url, size, digest.substringAfter(':'))
 }
 
-internal object Updates {
-    private const val API = "https://api.github.com/repos/JNathan34/Simply-Sound/releases/latest"
-    private val client by lazy { OkHttpClient.Builder().followSslRedirects(false).build() }
+internal data class UpdateOffer(
+    val release: Release,
+    val ready: Boolean = false,
+    val progress: Float? = null,
+    val failed: Boolean = false,
+)
+
+internal enum class Check { Foreground, Scheduled, Manual }
+
+internal val Updates = UpdateManager()
+
+internal class UpdateManager(clientFactory: () -> OkHttpClient = {
+    OkHttpClient.Builder().followSslRedirects(false).build()
+}) {
+    private val api = "https://api.github.com/repos/JNathan34/Simply-Sound/releases/latest"
+    private val client by lazy(clientFactory)
     private val lock = Mutex()
     val status = MutableStateFlow("")
-    val ready = MutableStateFlow<Release?>(null)
+    val offer = MutableStateFlow<UpdateOffer?>(null)
     val busy = MutableStateFlow(false)
     val automatic = MutableStateFlow(true)
+    val dismissed = MutableStateFlow(0)
+    @Volatile private var visible = false
 
     fun preferences(context: Context) = context.getSharedPreferences("puffdeck_updates", Context.MODE_PRIVATE)
     fun file(context: Context, code: Int) = File(context.filesDir, "updates/Simply-Sound-$code.apk")
 
-    private fun request(url: String) = client.newCall(
-        Request.Builder().url(url).header("User-Agent", "SimplySound/" + BuildConfig.VERSION_NAME).build(),
-    ).execute().also {
-        if (!it.isSuccessful) {
-            it.close()
-            throw IOException("HTTP " + it.code)
+    // Process lifecycle tracks foreground visits across activity recreation and background playback.
+    fun observe(context: Context, lifecycle: Lifecycle = ProcessLifecycleOwner.get().lifecycle) {
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                visible = true
+                if (!automatic.value) {
+                    dismissed.value = offer.value?.release?.code ?: 0
+                    return
+                }
+                dismissed.value = 0
+                owner.lifecycleScope.launch { check(context, Check.Foreground) }
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                visible = false
+            }
+        })
+    }
+
+    private fun request(url: String) = Request.Builder().url(url)
+        .header("User-Agent", "SimplySound/" + BuildConfig.VERSION_NAME)
+
+    private fun latest(context: Context): Release? {
+        val prefs = preferences(context)
+        val cached = prefs.getString("latest", null)
+        val request = request(api).header("Cache-Control", "no-cache")
+        if (cached != null) prefs.getString("etag", null)?.let { request.header("If-None-Match", it) }
+        val call = client.newCall(request.build())
+        call.timeout().timeout(10, TimeUnit.SECONDS)
+        return call.execute().use { response ->
+            if (response.code == 304 && cached != null) {
+                return@use parseRelease(JSONObject(cached), BuildConfig.VERSION_CODE)
+            }
+            if (!response.isSuccessful) throw IOException("HTTP " + response.code)
+            val json = JSONObject(response.body.string())
+            val release = parseRelease(json, BuildConfig.VERSION_CODE)
+            // Keep only the fields needed to validate the release again after an upgrade.
+            val metadata = JSONObject(json, arrayOf("draft", "prerelease", "tag_name", "assets"))
+            prefs.edit().putString("latest", metadata.toString()).putString("etag", response.header("ETag")).apply()
+            release
         }
     }
 
-    suspend fun check(context: Context, manual: Boolean): Boolean = withContext(Dispatchers.IO) {
-        lock.withLock {
-            if (!manual && !automatic.value) return@withLock true
+    suspend fun check(context: Context, mode: Check): Boolean = withContext(Dispatchers.IO) {
+        // Joining an app visit to an in-flight check should never queue a second network request.
+        if (mode == Check.Foreground) {
+            if (!lock.tryLock()) return@withContext true
+        } else lock.lock()
+        try {
+            if (mode != Check.Manual && !automatic.value) return@withContext true
             busy.value = true
-            status.value = "Checking GitHub…"
+            if (mode == Check.Manual) {
+                status.value = "Checking GitHub…"
+                dismissed.value = 0
+            }
             try {
-                val data = request(API).use { JSONObject(it.body.string()) }
-                val release = parseRelease(data, BuildConfig.VERSION_CODE)
+                if (mode == Check.Foreground && offer.value == null) restore(context)
+                val release = latest(context)
+                ensureActive()
+                if (mode != Check.Manual && !automatic.value) return@withContext true
                 if (release == null) {
-                    ready.value = null
+                    offer.value = null
                     preferences(context).edit().remove("release").apply()
                     status.value = "Simply Sound is up to date"
                     file(context, 0).parentFile?.listFiles()?.forEach { it.delete() }
-                    return@withLock true
+                    return@withContext true
                 }
                 val apk = file(context, release.code)
-                if (!valid(context, apk, release)) {
-                    status.value = "Downloading " + release.version + "…"
-                    apk.parentFile!!.mkdirs()
-                    val temp = File(apk.parentFile, "download.part.apk")
-                    try {
-                        request(release.url).use { response ->
-                            response.body.byteStream().use { input ->
-                                temp.outputStream().use { output ->
-                                    val buffer = ByteArray(65536)
-                                    var count = 0L
-                                    while (true) {
-                                        ensureActive()
-                                        val read = input.read(buffer)
-                                        if (read < 0) break
-                                        count += read
-                                        require(count <= release.size)
-                                        output.write(buffer, 0, read)
-                                    }
-                                }
-                            }
-                        }
-                        require(valid(context, temp, release))
-                        check(temp.renameTo(apk))
-                    } finally {
-                        temp.delete()
-                    }
-                }
-                ensureActive()
-                if (!manual && !automatic.value) return@withLock true
-                preferences(context).edit().putString("release", data.toString()).apply()
-                ready.value = release
-                status.value = "Version " + release.version + " is ready"
-                if (!manual && Build.VERSION.SDK_INT >= 31 && context.packageManager.canRequestPackageInstalls() &&
+                val ready = valid(context, apk, release)
+                offer.value = UpdateOffer(release, ready = ready)
+                status.value = "Version " + release.version + if (ready) " is ready" else " is available"
+                if (mode == Check.Foreground) return@withContext true
+                if (!ready) fetch(context, release)
+                if (mode == Check.Scheduled && automatic.value && !visible && Build.VERSION.SDK_INT >= 31 &&
+                    context.packageManager.canRequestPackageInstalls() &&
                     !context.getSystemService(AudioManager::class.java).isMusicActive
                 ) {
                     runCatching { install(context, apk) }
@@ -131,24 +170,85 @@ internal object Updates {
                 true
             } catch (failure: Exception) {
                 ensureActive()
-                status.value = "Couldn’t verify the GitHub release. Try again later."
+                if (mode == Check.Manual && offer.value?.failed != true) {
+                    status.value = "Couldn’t verify the GitHub release. Try again later."
+                }
                 false
+            } finally {
+                busy.value = false
+            }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    suspend fun download(context: Context, release: Release) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            if (offer.value?.release != release || offer.value?.ready == true) return@withLock
+            busy.value = true
+            try {
+                fetch(context, release)
+            } catch (failure: Exception) {
+                ensureActive() // fetch already published a retry action
             } finally {
                 busy.value = false
             }
         }
     }
 
-    suspend fun restore(context: Context) = withContext(Dispatchers.IO) {
-        lock.withLock {
-            val prefs = preferences(context)
-            val saved = prefs.getString("release", null) ?: return@withLock
-            val release = runCatching { parseRelease(JSONObject(saved), BuildConfig.VERSION_CODE) }.getOrNull()
-            if (release != null && valid(context, file(context, release.code), release)) {
-                ready.value = release
-            } else {
-                prefs.edit().remove("release").apply()
+    private suspend fun fetch(context: Context, release: Release) {
+        val apk = file(context, release.code)
+        val temp = File(apk.parentFile, "download.part.apk")
+        status.value = "Downloading " + release.version + "…"
+        offer.value = UpdateOffer(release, progress = 0f)
+        try {
+            apk.parentFile!!.mkdirs()
+            client.newCall(request(release.url).build()).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP " + response.code)
+                response.body.byteStream().use { input ->
+                    temp.outputStream().use { output ->
+                        val buffer = ByteArray(65536)
+                        var count = 0L
+                        var percent = 0L
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            count += read
+                            require(count <= release.size)
+                            output.write(buffer, 0, read)
+                            if (count * 100 / release.size > percent) {
+                                percent = count * 100 / release.size
+                                offer.value = UpdateOffer(release, progress = percent / 100f)
+                            }
+                        }
+                    }
+                }
             }
+            currentCoroutineContext().ensureActive()
+            require(valid(context, temp, release))
+            check(temp.renameTo(apk))
+            val prefs = preferences(context)
+            prefs.edit().putString("release", prefs.getString("latest", null)).apply()
+            offer.value = UpdateOffer(release, ready = true)
+            status.value = "Version " + release.version + " is ready"
+        } catch (failure: Exception) {
+            offer.value = UpdateOffer(release, failed = true)
+            status.value = "Couldn’t download and verify the update. Try again."
+            throw failure
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun restore(context: Context) {
+        val prefs = preferences(context)
+        val saved = prefs.getString("release", null) ?: return
+        val release = runCatching { parseRelease(JSONObject(saved), BuildConfig.VERSION_CODE) }.getOrNull()
+        if (release != null && valid(context, file(context, release.code), release)) {
+            offer.value = UpdateOffer(release, ready = true)
+        } else {
+            prefs.edit().remove("release").apply()
         }
     }
 
@@ -218,7 +318,7 @@ class InstallResult : BroadcastReceiver() {
 
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (Updates.check(applicationContext, false)) return Result.success()
+        if (Updates.check(applicationContext, Check.Scheduled)) return Result.success()
         return if (runAttemptCount < 3) Result.retry() else Result.failure()
     }
 

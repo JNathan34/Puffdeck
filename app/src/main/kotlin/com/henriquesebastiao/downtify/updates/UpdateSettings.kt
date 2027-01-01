@@ -11,19 +11,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,12 +38,12 @@ private fun openInstaller(context: Context, release: Release) {
 }
 
 @Composable
-private fun InstallButton(release: Release) {
+internal fun InstallButton(release: Release, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (context.packageManager.canRequestPackageInstalls()) openInstaller(context, release)
     }
-    FilledTonalButton(onClick = {
+    Button(modifier = modifier, onClick = {
         if (context.packageManager.canRequestPackageInstalls()) {
             openInstaller(context, release)
         } else {
@@ -59,44 +54,34 @@ private fun InstallButton(release: Release) {
 }
 
 @Composable
-internal fun UpdatePrompt() {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { Updates.restore(context.applicationContext) }
-    val release by Updates.ready.collectAsStateWithLifecycle()
-    var dismissed by remember { mutableIntStateOf(0) }
-    val next = release ?: return
-    if (dismissed == next.code) return
-    AlertDialog(
-        onDismissRequest = { dismissed = next.code },
-        title = { Text("Simply Sound " + next.version + " is ready") },
-        text = { Text("Android may ask you to allow Simply Sound to install updates. Installing restarts the app.") },
-        confirmButton = { InstallButton(next) },
-        dismissButton = { TextButton(onClick = { dismissed = next.code }) { Text("Later") } },
-    )
-}
-
-@Composable
 internal fun UpdateSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val enabled by Updates.automatic.collectAsStateWithLifecycle()
     val busy by Updates.busy.collectAsStateWithLifecycle()
     val message by Updates.status.collectAsStateWithLifecycle()
-    val release by Updates.ready.collectAsStateWithLifecycle()
+    val offer by Updates.offer.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Automatic updates", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Switch(checked = enabled, onCheckedChange = {
                 Updates.preferences(context).edit().putBoolean("auto", it).apply()
                 UpdateWorker.schedule(context)
+                if (it) scope.launch { Updates.check(context.applicationContext, Check.Foreground) }
+                else Updates.dismissed.value = Updates.offer.value?.release?.code ?: 0
             })
         }
-        Text("Check GitHub every 12 hours on unmetered networks and install when Android allows it.",
+        Text("Check when you open the app. On unmetered networks, also check every 12 hours and install when Android allows.",
             style = MaterialTheme.typography.bodyMedium)
         if (message.isNotEmpty()) Text(message, Modifier.padding(top = 8.dp))
         TextButton(enabled = !busy, onClick = {
-            scope.launch { Updates.check(context.applicationContext, manual = true) }
+            scope.launch { Updates.check(context.applicationContext, Check.Manual) }
         }) { Text("Check for updates") }
-        release?.let { InstallButton(it) }
+        offer?.let {
+            if (it.ready) InstallButton(it.release)
+            else TextButton(enabled = !busy, onClick = {
+                scope.launch { Updates.download(context.applicationContext, it.release) }
+            }) { Text("Download " + it.release.version) }
+        }
     }
 }

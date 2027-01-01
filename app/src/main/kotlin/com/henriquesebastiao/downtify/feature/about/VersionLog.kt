@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.46", "Easier updates",
+        added = "Catch up on changes after each update, even when you’re offline.",
+        improved = "Simply Sound checks for updates when you open it. See the size and follow the download while your music plays.",
+    ),
+    VersionEntry(
         "0.10.45", "AI DJ conversations",
         added = "Reopen previous chats and playlist drafts. Tap the waveform to choose what AI DJ uses.",
         improved = "AI DJ stays ready when you return. Connect copies your one-time code and opens OpenAI for you.",

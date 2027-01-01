@@ -47,7 +47,10 @@ class DowntifyApplication :
         offline.start()
         PlaybackWidgets.retireUnusedProvider(this)
         if (PlaybackWidgets.installed(this)) widgets.get().start()
-        if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateWorker.schedule(this)
+        if (!BuildConfig.DEBUG) {
+            com.henriquesebastiao.downtify.updates.UpdateWorker.schedule(this)
+            com.henriquesebastiao.downtify.updates.Updates.observe(this)
+        }
     }
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */

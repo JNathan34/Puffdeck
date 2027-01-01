@@ -117,7 +117,9 @@ Tap **Share** in Now Playing, the song menu or a collection. Search by name or u
 
 Open **Settings → About Simply Sound → Version log** for short release notes. Your installed version opens first. Tap any older version to see its changes and fixes. The log is available offline.
 
-Simply Sound checks this repository’s stable releases roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically when no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Simply Sound** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
+With automatic updates enabled, Simply Sound quietly checks GitHub for a new stable release each time you open or return to the app. The foreground check only requests release details. Choose **Download** to fetch the APK or **Later** to dismiss the offer for this visit. After an upgrade, a one-time [**What’s new** card](docs/images/whats-new.png) uses the notes bundled with the installed version, even offline. You can revisit the version log under About.
+
+The background updater also checks roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically while the app is in the background and no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Simply Sound** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
 
 ### Publishing an update
 
