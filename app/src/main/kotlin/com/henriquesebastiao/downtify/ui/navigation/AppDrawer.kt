@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,6 +64,9 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.network.SocialProfile
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+
+// A horizontal pager installs this same gesture inside its pages, ahead of its own drag handler.
+internal val LocalDrawerEdge = compositionLocalOf<Modifier> { Modifier }
 
 /** Let child scroll and swipe handlers claim a drag first, including at the ends of a carousel. */
 @Composable
@@ -88,8 +92,9 @@ private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): M
                 val travel = if (rtl) -delta.x else delta.x
                 if (delta.getDistance() < viewConfiguration.touchSlop) continue
                 if (travel <= abs(delta.y) * 1.5f) break
+                // Claim the edge once the direction is clear, before a pager can take the drag.
+                change.consume()
                 if (travel >= 40.dp.toPx()) {
-                    change.consume()
                     scope.launch { state.open() }
                     break
                 }
@@ -127,7 +132,10 @@ fun AppDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerState.isOpen,
         ) {
-            Box(Modifier.fillMaxSize().openDrawerFromEdge(drawerState, edgeSwipeEnabled)) { content() }
+            val edge = Modifier.openDrawerFromEdge(drawerState, edgeSwipeEnabled)
+            CompositionLocalProvider(LocalDrawerEdge provides edge) {
+                Box(Modifier.fillMaxSize().then(edge)) { content() }
+            }
         }
     }
 }

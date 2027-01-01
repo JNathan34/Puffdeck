@@ -10,6 +10,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollToNode
@@ -113,6 +119,66 @@ class HomeScreenTest {
         val heading = compose.onNodeWithText("No audiobooks yet").assertIsDisplayed().getBoundsInRoot()
         assertTrue(heading.top > 300.dp && heading.bottom < 560.dp)
         compose.onNodeWithText("Add a playlist", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun swipeThroughEveryTabAndBackWithoutWrapping() {
+        show(state.copy(recentlyAdded = emptyList()))
+        fun swipe(left: Boolean, label: String) {
+            compose.onRoot().performTouchInput { if (left) swipeLeft() else swipeRight() }
+            compose.onNodeWithText(label).assertIsSelected()
+        }
+        swipe(true, "Music")
+        swipe(true, "Podcasts")
+        swipe(true, "Audiobooks")
+        swipe(true, "Audiobooks")
+        swipe(false, "Podcasts")
+        swipe(false, "Music")
+        swipe(false, "All")
+        swipe(false, "All")
+    }
+
+    @Test
+    fun pillRowSwipesAndTapsStayInSyncWithPage() {
+        show(state)
+        compose.onRoot().performTouchInput {
+            swipe(Offset(right - 16.dp.toPx(), 28.dp.toPx()), Offset(80.dp.toPx(), 28.dp.toPx()))
+        }
+        compose.onNodeWithText("Music").assertIsSelected()
+        compose.onNodeWithText("Audiobooks").performClick()
+        compose.onNodeWithText("No audiobooks yet").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipeRight() }
+        compose.onNodeWithText("Podcasts").assertIsSelected()
+        compose.onNodeWithText("This server does not offer podcasts.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w280dp-h640dp")
+    fun swipingKeepsTheSelectedPillVisibleWhenLabelsOverflow() {
+        show(state.copy(recentlyAdded = emptyList()))
+        repeat(3) {
+            compose.onRoot().performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+        }
+        val tab = compose.onNodeWithText("Audiobooks").assertIsSelected().assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(tab.size.width.toFloat(), tab.boundsInRoot.width, 1f)
+    }
+
+    @Test
+    fun verticalDragStillRefreshesTheCurrentPage() {
+        var refreshes = 0
+        compose.setContent {
+            DowntifyTheme {
+                HomeScreen(state, {}, {}, {}, { refreshes++ })
+            }
+        }
+        compose.onNodeWithText("Music").performClick()
+        // Start in the list, below the fixed tabs.
+        compose.onRoot().performTouchInput {
+            swipe(Offset(centerX, 100.dp.toPx()), Offset(centerX, bottom - 10.dp.toPx()))
+        }
+        compose.onNodeWithText("Music").assertIsSelected()
+        assertEquals(1, refreshes)
     }
 
     @Test

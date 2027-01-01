@@ -39,7 +39,24 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.key
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Velocity
+import com.henriquesebastiao.downtify.ui.navigation.LocalDrawerEdge
+import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -146,7 +163,7 @@ fun HomeScreen(
     onOpenMenu: () -> Unit = {},
     onShow: (Long) -> Unit = {},
 ) {
-    var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
+    val pager = rememberPagerState { HomeFilter.entries.size }
     val covers = LocalCoverUrls.current
     SoundScaffold(
         modifier = modifier,
@@ -160,20 +177,26 @@ fun HomeScreen(
             ) {
                 ProfileButton(onOpenMenu, Modifier.size(40.dp))
                 CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
-                    HomeTabs(filter, Modifier.weight(1f)) { filter = it }
+                    HomeTabs(pager, Modifier.weight(1f))
                 }
             }
         },
     ) { padding ->
-        if (filter == HomeFilter.Podcasts && state.showPodcasts) {
-            PodcastsRoute(onBack = null, onShow = onShow, modifier = Modifier.padding(padding))
-            return@SoundScaffold
-        }
-        key(filter) {
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            key = { HomeFilter.entries[it].name },
+        ) { page ->
+            val filter = HomeFilter.entries[page]
+            val pageModifier = Modifier.fillMaxSize().then(LocalDrawerEdge.current)
+            if (filter == HomeFilter.Podcasts && state.showPodcasts) {
+                PodcastsRoute(onBack = null, onShow = onShow, modifier = pageModifier)
+                return@HorizontalPager
+            }
             PullToRefreshBox(
                 isRefreshing = state.refreshing,
                 onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = pageModifier,
             ) {
                 if (filter == HomeFilter.Audiobooks && !state.loading &&
                     state.books.isEmpty() && state.bookPlaylists.isEmpty()
@@ -307,12 +330,29 @@ private fun ServerStatusLine(state: HomeUiState, modifier: Modifier = Modifier) 
 /** Keep the natural width of every label, sharing extra pixels between the pills.
  * On narrow screens or with large type, scroll the tabs without moving the profile. */
 @Composable
-private fun HomeTabs(active: HomeFilter, modifier: Modifier, onChange: (HomeFilter) -> Unit) {
+private fun HomeTabs(pager: PagerState, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val strip = rememberScrollState()
+    val requesters = remember { HomeFilter.entries.map { BringIntoViewRequester() } }
+    val active = pager.currentPage
+    val overflow = strip.maxValue > 0
+    LaunchedEffect(active, overflow) {
+        if (overflow) requesters[active].bringIntoView()
+    }
     Layout(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
+        // Drag the pages from the pills too, unless the labels themselves need to scroll.
+        modifier = modifier.scrollable(
+            state = pager,
+            orientation = Orientation.Horizontal,
+            enabled = !overflow,
+            reverseDirection = LocalLayoutDirection.current == LayoutDirection.Ltr,
+            flingBehavior = PagerDefaults.flingBehavior(pager),
+        ).horizontalScroll(strip, enabled = overflow),
         content = {
-            HomeFilter.entries.forEach { option ->
-                HomePill(stringResource(option.label), active == option) { onChange(option) }
+            HomeFilter.entries.forEachIndexed { index, option ->
+                HomePill(stringResource(option.label), active == index, Modifier.bringIntoViewRequester(requesters[index])) {
+                    scope.launch { pager.animateScrollToPage(index) }
+                }
             }
         },
     ) { children, constraints ->
@@ -336,14 +376,14 @@ private fun HomeTabs(active: HomeFilter, modifier: Modifier, onChange: (HomeFilt
 }
 
 @Composable
-private fun HomePill(title: String, active: Boolean, onClick: () -> Unit) {
+private fun HomePill(title: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = if (active) scheme.primary else scheme.surfaceContainerHigh,
         contentColor = if (active) scheme.onPrimary else scheme.onSurface,
-        modifier = Modifier.semantics { selected = active; role = Role.Tab },
+        modifier = modifier.semantics { selected = active; role = Role.Tab },
     ) {
         Box(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).padding(horizontal = Spacing.xs), contentAlignment = Alignment.Center) {
             Text(title, style = MaterialTheme.typography.labelMedium, fontSize = 12.sp, letterSpacing = 0.sp, maxLines = 1)
@@ -506,6 +546,15 @@ private fun QuickAccessTile(
     }
 }
 
+// Keep excess drag and fling distance at the ends of the album row out of the pager.
+private object AlbumRowScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+        Offset(available.x, 0f)
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
+        Velocity(available.x, 0f)
+}
+
 @Composable
 private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, onSeeAll: () -> Unit) {
     val covers = LocalCoverUrls.current
@@ -521,7 +570,9 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
             state = scroll,
             // Keep the gutters inside the scroll target so an edge drag cannot open the drawer.
             contentPadding = PaddingValues(horizontal = Spacing.screen),
-            modifier = Modifier.fillMaxWidth().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+            modifier = Modifier.fillMaxWidth().nestedScroll(AlbumRowScroll).graphicsLayer {
+                compositingStrategy = CompositingStrategy.Offscreen
+            }.drawWithCache {
                 val inset = Spacing.screen.toPx()
                 val width = inset + minOf(Spacing.xxl.toPx(), size.width / 4)
                 val edge = Size(width, size.height)

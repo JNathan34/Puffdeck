@@ -134,8 +134,27 @@ class AppDrawerTest {
         downloads.assertIsNotDisplayed()
         compose.onRoot().performTouchInput { swipe(Offset(right - 10f, y), Offset(5f, y)) }
         compose.waitForIdle()
+        compose.onNodeWithText("All").assertIsSelected()
         compose.onRoot().performTouchInput { swipe(Offset(5f, y), Offset(centerX, y)) }
         downloads.assertIsNotDisplayed()
+    }
+
+    @Test
+    fun pageSwipeKeepsTheDrawerReservedForTheEdge() {
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(rememberDrawerState(DrawerValue.Closed), null, {}) {
+                    HomeScreen(HomeUiState(loading = false), {}, {}, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("Podcasts").performClick()
+        compose.onRoot().performTouchInput { swipe(Offset(centerX / 2, centerY), Offset(right, centerY)) }
+        compose.onNodeWithText("Music").assertIsSelected()
+        compose.onNodeWithText("Downloads").assertIsNotDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(5f, centerY), center) }
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
+        compose.onNodeWithText("Music").assertIsSelected()
     }
 
     @Test

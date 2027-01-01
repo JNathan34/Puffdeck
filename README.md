@@ -28,7 +28,7 @@ Enter your server address on first launch. **Connect** opens the email and passw
 
 ## On your phone
 
-- **Home** opens on All. Jump back in ranks two albums and four songs by counted plays on this device, filling any gaps with recent additions. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
+- **Home** opens on All. Swipe left or right to move between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there. Jump back in ranks two albums and four songs by counted plays on this device, filling any gaps with recent additions. Discover stays in the All feed.
 - **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
 - **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. Use + to create a playlist and choose songs, or open a song’s menu to add it to a playlist you can edit. Albums, artists and playlists use compact rows by default and keep your saved layout and sort order.
 - **Side menu** opens from your profile picture or with a swipe in from the left edge. On phones with gesture navigation, start just inside the Back gesture area. Recently Added and other horizontal controls keep their own swipes.
