@@ -15,14 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
@@ -40,7 +38,6 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
-import com.henriquesebastiao.downtify.core.designsystem.R as DesignR
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.ServerAddress
@@ -263,18 +260,13 @@ fun ConnectScreen(
 
 @Composable
 private fun SoundMark(large: Boolean) {
-    val accent = MaterialTheme.colorScheme.primary
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(if (large) 168.dp else 116.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                for (i in 0..3) drawCircle(accent.copy(alpha = 0.16f - i * .04f),
-                    radius = size.minDimension * (.31f + .06f * i), style = Stroke(1.dp.toPx()))
-            }
-            Surface(Modifier.size(if (large) 88.dp else 64.dp), shape = RoundedCornerShape(27),
-                color = colorResource(DesignR.color.brand_green)) {
-                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-            }
-        }
+        Image(
+            painterResource(R.drawable.sign_in_logo),
+            contentDescription = null,
+            modifier = Modifier.size(if (large) 132.dp else 108.dp),
+        )
+        Spacer(Modifier.height(16.dp))
         Text("Simply Sound", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(if (large) 16.dp else 8.dp))
     }
