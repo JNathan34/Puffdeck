@@ -25,6 +25,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.BackHandler
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,7 +66,6 @@ import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
@@ -184,77 +185,89 @@ private enum class SettingsDialog {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+    var section by rememberSaveable { mutableStateOf<Int?>(null) }
+    val back = { if (section != null) section = null else actions.onBack() }
+    BackHandler(enabled = section != null, onBack = back)
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             PageHeader(
-                title = stringResource(R.string.settings_title),
-                onBack = actions.onBack,
+                title = stringResource(section ?: R.string.settings_title),
+                onBack = back,
                 backLabel = stringResource(R.string.action_back),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
-
-            GroupTitle(stringResource(R.string.settings_playback))
-            GroupedList(playbackRows(state, actions) { dialog = it })
-            Spacer(Modifier.height(Spacing.lg))
-            GroupedList(bufferRows(state, actions) { dialog = it })
-
-            GroupTitle(stringResource(R.string.settings_downloads))
-            GroupedList(downloadRows(state, actions) { dialog = it })
-
-            GroupTitle(stringResource(R.string.settings_appearance))
-            GroupedList(appearanceRows(state, actions) { dialog = it })
-
-            GroupTitle(stringResource(R.string.settings_about))
-            GroupedList(
-                listOf(
-                    GroupedRow(
-                        title = stringResource(R.string.settings_about_entry),
-                        summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
-                        summaryValues = listOf(BuildConfig.VERSION_NAME),
-                        icon = DowntifyIcons.Info,
-                        action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
-                    ),
-                ),
-            )
-
-            GroupTitle(stringResource(R.string.settings_server))
-            GroupedList(
-                listOf(
-                    GroupedRow(
-                        title = stringResource(R.string.settings_client_certificate),
-                        summary = state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
-                        summaryValues = listOfNotNull(state.clientCertificate),
-                        icon = DowntifyIcons.Terms,
-                        action = RowAction.Click({
-                            if (state.clientCertificate != null) {
-                                dialog = SettingsDialog.ClientCertificate
-                            } else {
-                                actions.onSelectClientCertificate()
-                            }
-                        }),
-                    ),
-                    GroupedRow(
-                        title = stringResource(R.string.settings_unpair),
-                        summary = stringResource(R.string.settings_unpair_body),
-                        icon = DowntifyIcons.Unpair,
-                        destructive = true,
-                        action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
-                    ),
-                ),
-            )
-            Spacer(Modifier.height(Spacing.xl))
+        androidx.compose.runtime.key(section) {
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                Spacer(Modifier.height(Spacing.xs))
+                when (section) {
+                    null -> {
+                        val pages = listOf(
+                            R.string.settings_appearance to DowntifyIcons.Palette,
+                            R.string.settings_playback to DowntifyIcons.Graphic,
+                            R.string.settings_downloads to DowntifyIcons.Downloads,
+                            R.string.settings_server to DowntifyIcons.Server,
+                        )
+                        GroupedList(pages.map { (label, icon) ->
+                            GroupedRow(
+                                title = stringResource(label),
+                                icon = icon,
+                                summary = if (label == R.string.settings_server) state.serverName.ifBlank { state.address }.ifBlank { null } else null,
+                                action = RowAction.Click({ section = label }, DowntifyIcons.ChevronRight),
+                            )
+                        })
+                        GroupTitle(stringResource(R.string.settings_about))
+                        GroupedList(listOf(GroupedRow(
+                            title = stringResource(R.string.settings_about_entry),
+                            summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
+                            summaryValues = listOf(BuildConfig.VERSION_NAME),
+                            icon = DowntifyIcons.Info,
+                            action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
+                        )))
+                    }
+                    R.string.settings_playback -> {
+                        GroupedList(playbackRows(state, actions) { dialog = it })
+                        GroupedList(bufferRows(state, actions) { dialog = it })
+                    }
+                    R.string.settings_downloads -> GroupedList(downloadRows(state, actions) { dialog = it })
+                    R.string.settings_appearance -> GroupedList(appearanceRows(state, actions) { dialog = it })
+                    R.string.settings_server -> {
+                        ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
+                        GroupedList(
+                            listOf(
+                                GroupedRow(
+                                    title = stringResource(R.string.settings_client_certificate),
+                                    summary = state.clientCertificate ?: stringResource(R.string.settings_client_certificate_none),
+                                    summaryValues = listOfNotNull(state.clientCertificate),
+                                    icon = DowntifyIcons.Terms,
+                                    action = RowAction.Click({
+                                        if (state.clientCertificate != null) {
+                                            dialog = SettingsDialog.ClientCertificate
+                                        } else {
+                                            actions.onSelectClientCertificate()
+                                        }
+                                    }),
+                                ),
+                                GroupedRow(
+                                    title = stringResource(R.string.settings_unpair),
+                                    summary = stringResource(R.string.settings_unpair_body),
+                                    icon = DowntifyIcons.Unpair,
+                                    destructive = true,
+                                    action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
+                                ),
+                            ),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(Spacing.xl))
+            }
         }
     }
 
@@ -364,11 +377,11 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 private fun ServerCard(state: SettingsUiState, onChangeServer: () -> Unit, onOpenWeb: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     SectionCard(
-        hero = true,
+        hero = false,
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            DowntifyLogo(size = 48.dp)
+            Icon(painterResource(DowntifyIcons.Server), null, tint = scheme.primary)
             Column(Modifier.weight(1f)) {
                 Text(
                     state.serverName,
@@ -592,29 +605,22 @@ private fun bufferRows(
 @Composable
 private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
     var value by rememberSaveable(current) { mutableStateOf(current.toFloat()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_stream_cache)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                Text(stringResource(R.string.settings_stream_cache_body))
-                Tag(
-                    stringResource(R.string.settings_stream_cache_size, value.roundToInt()),
-                    tone = TagTone.Secondary,
-                )
-                Slider(value = value, onValueChange = { value = it }, valueRange = 10f..200f, steps = 18)
+    PuffSheet(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Text(stringResource(R.string.settings_stream_cache), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.settings_stream_cache_body))
+            Tag(stringResource(R.string.settings_stream_cache_size, value.roundToInt()), tone = TagTone.Secondary)
+            Slider(value = value, onValueChange = { value = it }, valueRange = 10f..200f, steps = 18)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                androidx.compose.material3.Button(onClick = { onSelect(value.roundToInt()); onDismiss() }) {
+                    Text(stringResource(R.string.settings_cache_apply))
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSelect(value.roundToInt())
-                onDismiss()
-            }) {
-                Text(stringResource(R.string.settings_cache_apply))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+            Spacer(Modifier.height(Spacing.md))
+        }
+    }
 }
 
 @Composable
@@ -723,36 +729,34 @@ private fun <T> ChoiceDialog(
     values: @Composable (T) -> List<String> = { emptyList() },
     labelFont: (T) -> FontFamily? = { null },
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                options.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = option == selected, role = Role.RadioButton) {
-                                onSelect(option)
-                                onDismiss()
-                            }
-                            .heightIn(min = 48.dp)
-                            .padding(vertical = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                    ) {
-                        RadioButton(selected = option == selected, onClick = null)
-                        Text(
-                            withDataValues(label(option), values(option)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontFamily = labelFont(option),
-                        )
-                    }
+    PuffSheet(onDismiss) {
+        Column(Modifier.selectableGroup().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(Spacing.md))
+            options.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = option == selected, role = Role.RadioButton) {
+                            onSelect(option)
+                            onDismiss()
+                        }
+                        .heightIn(min = 48.dp)
+                        .padding(vertical = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                ) {
+                    RadioButton(selected = option == selected, onClick = null)
+                    Text(
+                        withDataValues(label(option), values(option)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontFamily = labelFont(option),
+                    )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        }
+    }
 }
 
 @Composable

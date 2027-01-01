@@ -500,7 +500,9 @@ private fun NowPlayingOverlay(
         }
     }
 
-    val controls = remember(player, onClose, onNavigate) {
+    val rooms: SocialViewModel = hiltViewModel()
+    val inJam = rooms.room != null
+    val controls = remember(player, onClose, onNavigate, inJam) {
         NowPlayingActions(
             onSleepTimer = player.sleepTimer::setSeconds,
             onCollapse = onClose,
@@ -508,8 +510,12 @@ private fun NowPlayingOverlay(
             onNext = player::next,
             onPrevious = player::previous,
             onSeek = player::seekTo,
-            onToggleShuffle = player::toggleShuffle,
-            onCycleRepeat = player::cycleRepeat,
+            onCycleMode = player::cycleMode,
+            inJam = inJam,
+            onJam = {
+                if (rooms.room == null) rooms.start(true, "")
+                onNavigate(RoomsRoute)
+            },
             onToggleLike = player::toggleLike,
             onDownloadStream = player::downloadStream,
             onShiftLyrics = player::shiftLyrics,
@@ -568,6 +574,7 @@ private fun NowPlayingOverlay(
         exit = slideOutVertically { it },
     ) {
         QueueScreen(
+                sleepSeconds = sleepSeconds,
             state = state,
             actions = QueueActions(
                 onClose = { queueOpen = false },

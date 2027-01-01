@@ -101,7 +101,10 @@ fun HomeRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     HomeScreen(
         state,
-        onOpenRecent,
+        { entry ->
+            if (entry.type == PlaybackContextType.Songs && entry.refId.isNotEmpty()) viewModel.playPick(entry.refId)
+            else onOpenRecent(entry)
+        },
         onOpenAlbum,
         onSeeAll,
         viewModel::refresh,
@@ -326,7 +329,7 @@ private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
     }
     val playlists = state.favoritePlaylists.associateBy { it.name }
     BoxWithConstraints {
-        val columns = if (maxWidth >= 480.dp) 3 else 2
+        val columns = 2
         val recentTitle = stringResource(R.string.home_jump_back_in)
         val favoriteTitle = stringResource(R.string.favorite_playlists)
         if (maxWidth >= 840.dp && state.jumpBackIn.isNotEmpty() && favorites.isNotEmpty()) {
@@ -359,7 +362,7 @@ private fun QuickAccessSection(
         modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
@@ -368,7 +371,7 @@ private fun QuickAccessSection(
                     heading()
                 },
             )
-            TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.home_see_all)) }
+            if (entries.size > 6) TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.home_see_all)) }
         }
         entries.take(6).chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -413,7 +416,7 @@ private fun QuickAccessTile(
     val playlist = if (entry.type == PlaybackContextType.Playlist) playlists[entry.refId] else null
     val title = when (entry.type) {
         PlaybackContextType.Liked -> stringResource(R.string.liked_songs)
-        PlaybackContextType.Songs -> stringResource(R.string.library_songs)
+        PlaybackContextType.Songs -> entry.title.ifBlank { stringResource(R.string.library_songs) }
         else -> entry.title.ifEmpty { stringResource(R.string.library_songs) }
     }
     Surface(
@@ -485,7 +488,7 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
 private val previewState = HomeUiState(
     loading = false,
     serverName = "nas.local",
-    jumpBackIn = PreviewData.albums.map { RecentContext(PlaybackContextType.Album, it.id, it.title, null, 0) },
+    jumpBackIn = topPicks(PreviewData.albums, emptyMap()),
     recentlyAdded = PreviewData.albums,
     showDiscover = true,
     showPodcasts = true,

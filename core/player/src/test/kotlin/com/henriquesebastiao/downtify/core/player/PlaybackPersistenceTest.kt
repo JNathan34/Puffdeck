@@ -31,6 +31,44 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PlaybackPersistenceTest {
+    @Test
+    fun modeCyclesWithExclusiveStates() {
+        val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).setLooper(Looper.getMainLooper()).build()
+        try {
+            for ((shuffle, repeat) in listOf(true to Player.REPEAT_MODE_OFF, false to Player.REPEAT_MODE_ONE, false to Player.REPEAT_MODE_OFF)) {
+                advanceMode(player)
+                assertEquals(shuffle, player.shuffleModeEnabled)
+                assertEquals(repeat, player.repeatMode)
+            }
+        } finally {
+            player.release()
+        }
+    }
+
+    @Test
+    fun missingQueueRestoresLastRecordedTrackPaused() = runTest {
+        val session = Session("https://fixture.test", "server", "Test", "device", "fixture")
+        val sessions = mockk<SessionStore>(relaxed = true)
+        every { sessions.current } returns session
+        val repository = mockk<PlaybackRepository>(relaxed = true)
+        coEvery { repository.load(session.playbackOwner) } returns null
+        val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).setLooper(Looper.getMainLooper()).build()
+        val persistence = PlaybackPersistence(player, repository, sessions, backgroundScope) { owner ->
+            assertEquals(session.playbackOwner, owner)
+            SavedPlaybackItem("last", "Last song", "Artist")
+        }
+        try {
+            persistence.start()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { persistence.awaitReady() }
+            assertEquals("last", player.currentMediaItem?.mediaId)
+            assertFalse(player.playWhenReady)
+            assertEquals(Player.STATE_IDLE, player.playbackState)
+        } finally {
+            persistence.stop()
+            player.release()
+        }
+    }
+
     @Test fun `a queue edited and cleared while loading cannot be resurrected by late restoration`() = runTest {
         val session = Session("https://fixture.test", "server", "Test", "device", "fixture")
         val sessions = mockk<SessionStore>(relaxed = true)

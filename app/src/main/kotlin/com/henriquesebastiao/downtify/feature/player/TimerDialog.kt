@@ -1,6 +1,6 @@
 package com.henriquesebastiao.downtify.feature.player
 
-import androidx.activity.compose.BackHandler
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -15,7 +15,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -40,64 +39,53 @@ internal fun TimerDialog(remaining: Int, onDismiss: () -> Unit, onSelect: (Int) 
         minutes.centerIndex() % 60 * 60 + seconds.centerIndex() % 60
     val moving = hours.isScrollInProgress || minutes.isScrollInProgress || seconds.isScrollInProgress
     val colors = MaterialTheme.colorScheme
-    BackHandler(onBack = onDismiss)
-    Box(Modifier.fillMaxSize().semantics { dialog() }, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f))
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-        )
-        Surface(
-            modifier = Modifier.padding(16.dp).widthIn(max = 380.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(32.dp),
-            color = colors.surfaceContainer,
+    PuffSheet(onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(painterResource(R.drawable.ic_player_sleep), null, tint = colors.primary)
-                    Text(stringResource(R.string.sleep_timer), style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(painterResource(R.drawable.ic_player_sleep), null, tint = colors.primary)
+                Text(stringResource(R.string.sleep_timer), style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(20.dp))
+            val labels = listOf(stringResource(R.string.timer_hours), stringResource(R.string.timer_minutes),
+                stringResource(R.string.timer_seconds))
+            Row {
+                labels.forEach { label ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    }
                 }
-                Spacer(Modifier.height(20.dp))
-                val labels = listOf(stringResource(R.string.timer_hours), stringResource(R.string.timer_minutes),
-                    stringResource(R.string.timer_seconds))
+            }
+            Spacer(Modifier.height(6.dp))
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val rowHeight = WheelStep
+                Box(Modifier.fillMaxWidth().height(rowHeight).background(colors.primaryContainer, RoundedCornerShape(16.dp)))
+                listOf(-1, 1).forEach { sign ->
+                    Text(":", Modifier.offset(x = maxWidth / 6 * sign, y = (-2).dp),
+                        color = colors.onPrimaryContainer, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
                 Row {
-                    labels.forEach { label ->
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                        }
-                    }
+                    Wheel(hours, 25, labels[0], Modifier.weight(1f))
+                    Wheel(minutes, 60, labels[1], Modifier.weight(1f))
+                    Wheel(seconds, 60, labels[2], Modifier.weight(1f))
                 }
-                Spacer(Modifier.height(6.dp))
-                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    val rowHeight = WheelStep
-                    Box(Modifier.fillMaxWidth().height(rowHeight).background(colors.primaryContainer, RoundedCornerShape(16.dp)))
-                    listOf(-1, 1).forEach { sign ->
-                        Text(":", Modifier.offset(x = maxWidth / 6 * sign, y = (-2).dp),
-                            color = colors.onPrimaryContainer, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row {
-                        Wheel(hours, 25, labels[0], Modifier.weight(1f))
-                        Wheel(minutes, 60, labels[1], Modifier.weight(1f))
-                        Wheel(seconds, 60, labels[2], Modifier.weight(1f))
-                    }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(8.dp)) {
+                    Text(stringResource(if (remaining > 0) R.string.action_close else R.string.action_cancel))
                 }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(8.dp)) {
-                        Text(stringResource(if (remaining > 0) R.string.action_close else R.string.action_cancel))
-                    }
-                    Button(onClick = { onSelect(duration) }, enabled = !moving && duration > 0,
-                        modifier = Modifier.weight(1.25f).heightIn(min = 48.dp), contentPadding = PaddingValues(8.dp)) {
-                        Text(stringResource(R.string.timer_start))
-                    }
+                Button(onClick = { onSelect(duration) }, enabled = !moving && duration > 0,
+                    modifier = Modifier.weight(1.25f).heightIn(min = 48.dp), contentPadding = PaddingValues(8.dp)) {
+                    Text(stringResource(R.string.timer_start))
                 }
-                if (remaining > 0) {
-                    TextButton(onClick = { onSelect(0) }) { Text(stringResource(R.string.timer_stop)) }
-                }
+            }
+            if (remaining > 0) {
+                TextButton(onClick = { onSelect(0) }) { Text(stringResource(R.string.timer_stop)) }
             }
         }
     }

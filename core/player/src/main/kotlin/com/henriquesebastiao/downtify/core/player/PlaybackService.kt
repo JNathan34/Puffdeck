@@ -198,7 +198,9 @@ class PlaybackService : MediaLibraryService() {
         keepLikeButtonCurrent(player)
         stopWhenSignedOut(player)
         removeDeletedLibraryTracks(player)
-        persistence = PlaybackPersistence(player, playback, sessions, scope).also { it.start() }
+        persistence = PlaybackPersistence(player, playback, sessions, scope) { owner ->
+            reporter.lastTrack(owner)?.let { MediaItems.saved(MediaItems.from(it, sessions.current?.baseUrl)) }
+        }.also { it.start() }
     }
 
     /**

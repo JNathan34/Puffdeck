@@ -30,6 +30,7 @@ internal class PlaybackPersistence(
     private val repository: PlaybackRepository,
     private val sessions: SessionStore,
     private val scope: CoroutineScope,
+    private val lastItem: suspend (String) -> SavedPlaybackItem? = { null },
 ) : Player.Listener {
     private val ready = CompletableDeferred<Unit>()
     private var items: List<SavedPlaybackItem> = emptyList()
@@ -38,6 +39,7 @@ internal class PlaybackPersistence(
     private var ticker: Job? = null
     private var owner: String? = null
     private var observing = false
+    private var hadQueue = false
 
     fun start() {
         var queueTouched = false
@@ -52,7 +54,16 @@ internal class PlaybackPersistence(
                 withContext(Dispatchers.IO) { sessions.ensureLoaded() }
                 val paired = sessions.current ?: return@launch
                 owner = paired.playbackOwner
-                val state = withTimeout(RESTORE_TIMEOUT_MS) { repository.load(paired.playbackOwner) }
+                val state = try {
+                    kotlinx.coroutines.withTimeoutOrNull(RESTORE_TIMEOUT_MS) {
+                        repository.load(paired.playbackOwner) ?: lastItem(paired.playbackOwner)?.let {
+                            PlaybackSnapshot(listOf(it), index = 0, positionMs = 0)
+                        }
+                    }
+                } catch (error: SQLiteException) {
+                    Log.w("PlaybackPersistence", "Could not restore playback", error)
+                    null
+                }
                 if (sessions.current?.playbackOwner != paired.playbackOwner) return@launch
                 if (state != null && !queueTouched && player.mediaItemCount == 0) {
                     player.setMediaItems(
@@ -73,14 +84,14 @@ internal class PlaybackPersistence(
                 captureQueue()
                 player.addListener(this@PlaybackPersistence)
                 observing = true
+                // A song may have started before the disk read completed.
+                if (queueTouched && items.isNotEmpty()) checkpoint()
                 ticker = scope.launch {
                     while (isActive) {
                         delay(CHECKPOINT_MS)
                         if (player.isPlaying) checkpoint()
                     }
                 }
-            } catch (error: SQLiteException) {
-                Log.w("PlaybackPersistence", "Could not restore playback", error)
             } finally {
                 player.removeListener(edits)
                 ready.complete(Unit)
@@ -91,7 +102,7 @@ internal class PlaybackPersistence(
     suspend fun awaitReady() = withTimeout(RESTORE_TIMEOUT_MS) { ready.await() }
 
     fun stop() {
-        if (observing) checkpoint()
+        if (observing && items.isNotEmpty()) checkpoint()
         observing = false
         player.removeListener(this)
         ticker?.cancel()
@@ -110,12 +121,15 @@ internal class PlaybackPersistence(
         // Local cover publication changes the timeline, but not its logical queue.
         // Preserve references so the repository keeps doing a small position UPDATE.
         if (items != saved) items = saved
+        if (saved.isNotEmpty()) hadQueue = true
         mediaItems = current
         val shuffled = PlayOrder.shuffled(player.currentTimeline)
         if (order != shuffled) order = shuffled
     }
 
     private fun checkpoint() {
+        // Never clear durable state for an empty service that failed to load its queue.
+        if (!hadQueue) return
         val expected = owner ?: return
         if (sessions.current?.playbackOwner != expected) return
         val index = player.currentMediaItemIndex
@@ -138,6 +152,6 @@ internal class PlaybackPersistence(
 
     private companion object {
         const val RESTORE_TIMEOUT_MS = 5_000L
-        const val CHECKPOINT_MS = 5_000L
+        const val CHECKPOINT_MS = 2_000L
     }
 }

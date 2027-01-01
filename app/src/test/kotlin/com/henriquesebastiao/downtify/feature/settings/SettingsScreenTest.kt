@@ -48,6 +48,7 @@ class SettingsScreenTest {
             state = SettingsUiState(settings = UserSettings(normalizeVolume = true)),
             actions = SettingsActions(onNormalizationLevel = { level = it }),
         )
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Playback level").performScrollTo().assertExists()
         compose.onNodeWithText("Normal").assertIsSelected()
         compose.onNodeWithText("Louder").performClick()
@@ -60,6 +61,7 @@ class SettingsScreenTest {
     fun pureBlackIsASwitch() {
         var value: Boolean? = null
         show(actions = SettingsActions(onAmoled = { value = it }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Pure black").performScrollTo().performClick()
         assertEquals(true, value)
     }
@@ -68,6 +70,7 @@ class SettingsScreenTest {
     fun theThemeIsAGroupOfThreeChoicesOnTheRow() {
         var theme: ThemeMode? = null
         show(actions = SettingsActions(onTheme = { theme = it }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("System").performScrollTo().assertIsSelected()
         compose.onNodeWithText("Dark").assertIsNotSelected()
         compose.onNodeWithText("Light").performClick()
@@ -78,6 +81,7 @@ class SettingsScreenTest {
     fun grooveCanBeEnabledFromAppearance() {
         var selected = false
         show(actions = SettingsActions(onGroove = { selected = it }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Groove").performScrollTo().assertIsOff().performClick()
         assertEquals(true, selected)
     }
@@ -86,6 +90,7 @@ class SettingsScreenTest {
     fun theFloatingNavigationBarIsASwitchThatStartsOff() {
         var value: Boolean? = null
         show(actions = SettingsActions(onFloatingNavBar = { value = it }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOff().performClick()
         assertEquals(true, value)
     }
@@ -98,6 +103,7 @@ class SettingsScreenTest {
             actions = SettingsActions(onFont = { font = it }),
         )
         // The row shows the current choice.
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("System font").performScrollTo().assertExists()
         compose.onNodeWithText("Font").performScrollTo().performClick()
         compose.onNodeWithText("Google Sans Flex").assertExists()
@@ -117,6 +123,7 @@ class SettingsScreenTest {
     fun signingOutAsksFirst() {
         var unpaired = false
         show(actions = SettingsActions(onUnpair = { unpaired = true }))
+        compose.onNodeWithText("Server").performScrollTo().performClick()
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
         assertEquals(false, unpaired)
         compose.onNodeWithText("Sign out of this server?").assertExists()
@@ -128,6 +135,7 @@ class SettingsScreenTest {
     fun theLanguageRowOpensAndroidsAppLanguageSettings() {
         var opened = false
         show(actions = SettingsActions(onOpenLanguage = { opened = true }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Language").performScrollTo().performClick()
         assertEquals(true, opened)
     }
@@ -136,6 +144,7 @@ class SettingsScreenTest {
     fun readAheadOffersOffAndThreeCounts() {
         var count: Int? = null
         show(actions = SettingsActions(onReadAhead = { count = it }))
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Preload upcoming songs").performScrollTo().performClick()
         compose.onNodeWithText("Songs ahead: 1").assertExists()
         compose.onNodeWithText("Songs ahead: 2").assertExists()
@@ -147,6 +156,7 @@ class SettingsScreenTest {
     fun cancellingCacheLimitDoesNotPersistAnything() {
         var limit: Int? = null
         show(actions = SettingsActions(onStreamCacheMb = { limit = it }))
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Temporary audio cache").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(null, limit)
@@ -163,6 +173,7 @@ class SettingsScreenTest {
                 onClearClientCertificate = { cleared = true },
             ),
         )
+        compose.onNodeWithText("Server").performScrollTo().performClick()
         compose.onNodeWithText("cloudflare-mtls").performScrollTo().assertExists()
         compose.onNodeWithText("Client certificate").performScrollTo().performClick()
         compose.onNodeWithText("Change").assertExists()
@@ -180,6 +191,7 @@ class SettingsScreenTest {
             actions = SettingsActions(onChooseOfflineDirectory = { choose = true }),
         )
 
+        compose.onNodeWithText("Downloads").performScrollTo().performClick()
         compose.onNodeWithText(location).performScrollTo().assertExists()
         compose.onNodeWithText("Download folder").performClick()
         assertEquals(true, choose)
@@ -196,6 +208,7 @@ class SettingsScreenTest {
             actions = SettingsActions(onResetOfflineDirectory = { reset = true }),
         )
 
+        compose.onNodeWithText("Downloads").performScrollTo().performClick()
         compose.onNodeWithText("Use default download folder").performScrollTo().performClick()
         assertEquals(true, reset)
     }
@@ -203,12 +216,14 @@ class SettingsScreenTest {
     @Test
     fun downloadFolderReportsMoving() {
         show(state = SettingsUiState(locationChange = OfflineLocationChange.Moving))
+        compose.onNodeWithText("Downloads").performScrollTo().performClick()
         compose.onNodeWithText("Moving offline music…").performScrollTo().assertExists()
     }
 
     @Test
     fun downloadFolderReportsFailures() {
         show(state = SettingsUiState(locationChange = OfflineLocationChange.Failed(Throwable("denied"))))
+        compose.onNodeWithText("Downloads").performScrollTo().performClick()
         compose.onNodeWithText("Could not move offline music. Check folder access and try again.")
             .performScrollTo().assertExists()
     }

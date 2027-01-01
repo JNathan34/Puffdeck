@@ -33,6 +33,12 @@ class ListenReporter @Inject constructor(
     private val apis: ApiFactory,
     private val history: ListeningHistory,
 ) {
+    suspend fun lastTrack(owner: String): com.henriquesebastiao.downtify.core.model.Track? {
+        if (sessions.current?.playbackOwner != owner) return null
+        val id = history.lastSong(owner) ?: return null
+        return db.tracks().byId(id)?.toModel()?.takeIf { sessions.current?.playbackOwner == owner }
+    }
+
     suspend fun report(trackId: String, playId: String, playedAt: Instant) {
         val owner = sessions.current?.playbackOwner
         db.pendingListens().insert(

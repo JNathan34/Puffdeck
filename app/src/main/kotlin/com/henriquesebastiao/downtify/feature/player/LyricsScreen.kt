@@ -48,7 +48,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -475,11 +475,7 @@ private fun StaticLyrics(text: String, covered: Dp, modifier: Modifier = Modifie
 @Composable
 fun LyricsSheet(lyrics: LyricsState, onDismiss: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-    ) {
+    PuffSheet(onDismiss) {
         Text(
             stringResource(R.string.player_lyrics),
             style = MaterialTheme.typography.titleLarge,
@@ -574,8 +570,8 @@ private val TIMING_BUTTON_SIZE = 48.dp
 private val LINE_INSET = 28.dp
 private val LINE_GAP = 9.dp
 private val CONTROLS_GAP = 20.dp
-private val PLAY_SIZE = 110.dp
-private val PLAY_ICON = 40.dp
+private val PLAY_SIZE = 64.dp
+private val PLAY_ICON = 32.dp
 private val PRESSED_CORNER = 24.dp
 private val PLAY_ELEVATION = 6.dp
 private const val INACTIVE_ALPHA = 0.45f

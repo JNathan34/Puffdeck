@@ -342,7 +342,7 @@
     <string name="settings_dynamic_color">Use wallpaper colors</string>
     <string name="settings_dynamic_color_body">Material You instead of Downtify green</string>
     <string name="settings_about">About</string>
-    <string name="settings_app_version">Downtify for Android %1$s</string>
+    <string name="settings_app_version">Puffdeck %1$s</string>
     <string name="settings_server_api">Server API version %1$d</string>
     <string name="settings_unpair">Sign out</string>
     <string name="settings_unpair_body">Forget this server\'s key on the phone</string>
@@ -593,4 +593,9 @@
     <string name="rooms">Rooms</string>
     <string name="listening_stats">Listening stats</string>
     <string name="recents">Recents</string>
+    <string name="player_share">Share</string>
+    <string name="player_options">More options</string>
+    <string name="start_jam">Start a Jam</string>
+    <string name="open_jam">Open Jam</string>
+    <string name="your_library">Your Library</string>
 </resources>

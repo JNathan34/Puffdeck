@@ -93,7 +93,7 @@ fun SocialScreen(
     }
     LaunchedEffect(page, days) {
         snapshotFlow { model.busy }.first { !it }
-        model.clearMessage()
+        if (page != DrawerDestination.Rooms) model.clearMessage()
         refresh()
     }
     Scaffold(
@@ -180,8 +180,8 @@ fun SocialScreen(
                         item { CodeInput("Room code", "Join & listen", model.busy) { model.start(false, it) } }
                     } else {
                         item {
-                            CodeCard(if (room.host) "Hosting Ã‚Â· Room code" else "Room code", room.code)
-                            Text(room.members.joinToString(" Ã‚Â· "), Modifier.padding(vertical = 10.dp))
+                            CodeCard(if (room.host) "Hosting · Room code" else "Room code", room.code)
+                            Text(room.members.joinToString(" · "), Modifier.padding(vertical = 10.dp))
                             if (model.roomNotice.isNotBlank()) Text(model.roomNotice)
                             val song = library?.byId?.get(room.track)
                             Heading(if (room.playing) "Now playing" else "Paused")
@@ -192,7 +192,7 @@ fun SocialScreen(
                         }
                         item { Heading("Up next") }
                         items(room.queue + room.pending.map { it.track }) { id ->
-                            library?.byId?.get(id)?.let { Text(it.displayTitle + " Ã‚Â· " + it.displayArtist) }
+                            library?.byId?.get(id)?.let { Text(it.displayTitle + " · " + it.displayArtist) }
                         }
                     }
                 }
@@ -280,10 +280,10 @@ internal fun StatsCard(report: Listening) {
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text("${report.seconds / 3600}h ${report.seconds / 60 % 60}m", style = MaterialTheme.typography.headlineLarge)
-            Text("${report.plays} plays Ã‚Â· ${report.tracks} songs Ã‚Â· ${report.artists} artists")
+            Text("${report.plays} plays · ${report.tracks} songs · ${report.artists} artists")
         }
     }
-    Text("On this phone Ã‚Â· Estimated time from counted library plays", style = MaterialTheme.typography.bodySmall)
+    Text("On this phone · Estimated time from counted library plays", style = MaterialTheme.typography.bodySmall)
     if (report.plays == 0) Text("No counted plays in this period.")
     RankingList("Top artists", report.topArtists)
     RankingList("Top songs", report.topTracks)

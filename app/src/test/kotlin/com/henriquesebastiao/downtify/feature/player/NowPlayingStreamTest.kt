@@ -77,7 +77,8 @@ class NowPlayingStreamTest {
         }
         compose.onNodeWithContentDescription("Download Believe to the server").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add to Liked songs").performClick()
-        compose.onNodeWithContentDescription("Lyrics").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Lyrics").performClick()
         assertEquals(1, liked)
         assertEquals(1, lyrics)
     }
@@ -144,8 +145,8 @@ class NowPlayingStreamTest {
             compose.onNodeWithContentDescription(description).fetchSemanticsNode().positionInRoot.x
         val transport = listOf(x("Previous"), x("Pause"), x("Next"))
         assertEquals(transport.sorted(), transport)
-        // Under it, shuffle then repeat; a stream the library doesn't have yet has nothing to like.
-        assertTrue(x("Shuffle, off") < x("Repeat, off"))
+        assertTrue(x("Shuffle, off") < x("Previous"))
+        assertTrue(x("Next") < x("Sleep timer"))
         compose.onNodeWithContentDescription("Add to Liked songs").assertDoesNotExist()
     }
 }

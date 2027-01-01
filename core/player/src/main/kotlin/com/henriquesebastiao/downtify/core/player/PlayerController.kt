@@ -200,6 +200,7 @@ class PlayerController @Inject constructor(
             val start = if (shuffle && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
             player.setMediaItems(tracks.map { MediaItems.from(it, baseUrl) }, start, C.TIME_UNSET)
             player.setPlaybackSpeed(1f)
+            player.repeatMode = Player.REPEAT_MODE_OFF
             player.shuffleModeEnabled = shuffle
             player.playlistMetadata = MediaItems.contextMetadata(from)
             player.prepare()
@@ -226,6 +227,7 @@ class PlayerController @Inject constructor(
             }
             player.setMediaItems(entries.map { MediaItems.stream(it.song, it.videoId) }, start, C.TIME_UNSET)
             player.setPlaybackSpeed(1f)
+            player.repeatMode = Player.REPEAT_MODE_OFF
             player.shuffleModeEnabled = shuffle
             player.playlistMetadata = MediaItems.contextMetadata(from)
             player.prepare()
@@ -340,14 +342,8 @@ class PlayerController @Inject constructor(
         state.value.upNext.filter { it.queued }.map { it.index }.sortedDescending().forEach(player::removeMediaItem)
     }
 
-    fun toggleShuffle() = command { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-
-    fun cycleRepeat() = command {
-        it.repeatMode = when (it.repeatMode) {
-            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-            else -> Player.REPEAT_MODE_OFF
-        }
+    fun cycleMode() = command { player ->
+        advanceMode(player)
     }
 
     fun dismissError() = mutableState.update { it.copy(error = null) }
@@ -469,3 +465,12 @@ class PlayerController @Inject constructor(
 
 /** One not-downloaded row with the video the server streams for it. */
 data class StreamEntry(val song: RemoteSong, val videoId: String)
+
+/** Never leave shuffle and repeat active together, including after a remote mode change. */
+internal fun advanceMode(player: Player) {
+    val repeat = player.repeatMode != Player.REPEAT_MODE_OFF
+    val shuffle = player.shuffleModeEnabled
+    player.repeatMode = Player.REPEAT_MODE_OFF
+    player.shuffleModeEnabled = !repeat && !shuffle
+    if (!repeat && shuffle) player.repeatMode = Player.REPEAT_MODE_ONE
+}

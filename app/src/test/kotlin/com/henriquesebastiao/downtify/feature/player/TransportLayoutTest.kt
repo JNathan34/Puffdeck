@@ -58,7 +58,7 @@ class TransportLayoutTest {
     fun aSongsButtonsDoNotTouchOnA360dpScreen() {
         show(songState)
         assertGaps(listOf("Previous", "Pause", "Next"), 7.5f * 2)
-        assertGaps(listOf("Shuffle, off", "Repeat, off", "Add to Liked songs"), 7.5f * 2)
+        assertGaps(listOf("Shuffle, off", "Previous", "Pause", "Next", "Sleep timer"), 7.5f * 2)
     }
 
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
@@ -81,7 +81,7 @@ class TransportLayoutTest {
         show(songState)
         val play = compose.onNodeWithContentDescription("Pause").bounds()
         val previous = compose.onNodeWithContentDescription("Previous").bounds()
-        assertEquals(76f * 2, play.height, 1f)
+        assertEquals(64f * 2, play.height, 1f)
         assertTrue(play.width > previous.width)
     }
 

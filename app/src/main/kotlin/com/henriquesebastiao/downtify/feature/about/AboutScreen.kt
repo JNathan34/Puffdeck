@@ -18,7 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -205,7 +205,7 @@ private fun AboutHeader(versionLabel: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TermsSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    PuffSheet(onDismiss) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -244,7 +244,7 @@ private fun TermsSection(title: Int, body: Int) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DonateSheet(onBuyMeACoffee: () -> Unit, onGithubSponsors: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    PuffSheet(onDismiss) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())

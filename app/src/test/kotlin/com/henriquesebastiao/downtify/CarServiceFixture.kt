@@ -37,6 +37,7 @@ internal class CarServiceFixture {
     fun inject(service: PlaybackService) {
         // Replace Hilt injection, not any service method. No production dependency graph or network is started.
         ReflectionHelpers.setField(service, "injected", true)
+        service.sleepTimer = com.henriquesebastiao.downtify.core.player.SleepTimer()
         service.audioDataSource = source
         service.artworkDataSource = source
         service.library = mockk(relaxed = true) {

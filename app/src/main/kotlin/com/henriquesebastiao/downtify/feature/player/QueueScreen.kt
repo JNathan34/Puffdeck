@@ -96,6 +96,7 @@ data class QueueActions(
  */
 @Composable
 fun QueueScreen(
+    sleepSeconds: Int = 0,
     state: PlayerState,
     actions: QueueActions,
     controls: NowPlayingActions,
@@ -167,7 +168,7 @@ fun QueueScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
-                    TrackTransport(state, controls, compact = true, isLiked = null)
+                    TrackTransport(state, controls, compact = true, sleepSeconds = sleepSeconds)
                 }
             }
         }

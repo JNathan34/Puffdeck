@@ -64,6 +64,19 @@ class HomeScreenTest {
     }
 
     @Test
+    fun topRowsRankAlbumsByTotalAndSongsIndividually() {
+        val albums = PreviewData.albums
+        val first = albums.first().tracks
+        val other = albums.last().tracks.first()
+        val picks = topPicks(albums, mapOf(other.id to 8L, first[0].id to 6L, first[1].id to 5L))
+        assertEquals(listOf(albums.first().id, albums.last().id), picks.take(2).map { it.refId })
+        assertEquals(6, picks.size)
+        assertTrue(picks.drop(2).all { it.type == PlaybackContextType.Songs })
+        assertEquals(other.id, picks[2].refId)
+        assertEquals(4, picks.drop(2).map { it.refId }.distinct().size)
+    }
+
+    @Test
     fun headerControlsShareOneGap() {
         show(state.copy(showPodcasts = true))
         val menu = compose.onNodeWithContentDescription("Open menu").getBoundsInRoot()

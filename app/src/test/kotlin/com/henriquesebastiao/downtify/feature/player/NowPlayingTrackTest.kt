@@ -55,6 +55,17 @@ class NowPlayingTrackTest {
             context = context,
         )
 
+    @Test fun overflowOpensJamAndExposesPlayerActions() {
+        var started = false
+        show(playing(), NowPlayingActions(onJam = { started = true }))
+        compose.onNodeWithContentDescription("More options").performClick()
+        listOf("Queue", "Lyrics", "Sleep timer", "Share", "Audio output").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Start a Jam").performClick()
+        assertEquals(true, started)
+    }
+
     private fun select(label: String, value: Int) {
         compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) {
             it(value.toFloat())
@@ -141,10 +152,11 @@ class NowPlayingTrackTest {
     }
 
     @Test
-    fun theTogglesHaveNoMenuOrSimilarTracksBesideThem() {
+    fun thePlayerHasOneMenuAndNoExtraHeadphoneButton() {
         show(playing())
         compose.onNodeWithContentDescription("Add to Liked songs").assertIsDisplayed()
-        compose.onNodeWithContentDescription("More options").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Audio output").assertDoesNotExist()
         compose.onNodeWithContentDescription("Tracks like ${track.displayTitle}").assertDoesNotExist()
     }
 }

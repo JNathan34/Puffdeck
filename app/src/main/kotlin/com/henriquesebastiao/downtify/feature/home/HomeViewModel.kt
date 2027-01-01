@@ -3,7 +3,14 @@ package com.henriquesebastiao.downtify.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
-import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
+import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
+import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import com.henriquesebastiao.downtify.core.player.PlayerController
+import com.henriquesebastiao.downtify.core.model.PlaybackContext
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
@@ -48,27 +55,37 @@ internal fun Album.isAudiobook() = tracks.any { track ->
             track.file.replace('\\', '/').split('/').dropLast(1).any { it.isBookLabel() })
 }
 
+internal fun topPicks(albums: List<Album>, counts: Map<String, Long>): List<RecentContext> {
+    val topAlbums = albums.sortedByDescending { album -> album.tracks.sumOf { counts[it.id] ?: 0L } }.take(2)
+    val tracks = albums.flatMap { it.tracks }.associateBy { it.id }
+    val songs = (counts.keys.asSequence().mapNotNull(tracks::get) + tracks.values.asSequence())
+        .distinctBy { it.id }.take(4)
+    return buildList {
+        topAlbums.forEach { add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0)) }
+        songs.forEach { add(RecentContext(PlaybackContextType.Songs, it.id, it.displayTitle, it.id, 0)) }
+    }
+}
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    library: LibraryRepository,
-    recents: RecentsRepository,
+    private val library: LibraryRepository,
+    private val player: PlayerController,
+    history: ListeningHistory,
     server: ServerRepository,
     private val sync: SyncCoordinator,
 ) : ViewModel() {
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.playlists, ::Pair),
-        recents.recents(RECENT_CONTEXT_LIMIT),
+        server.session.flatMapLatest { session ->
+            session?.let { history.counts(it.playbackOwner) } ?: flowOf(emptyMap())
+        },
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-    ) { (snapshot, playlists), recentList, syncStatus, (connection, session, info) ->
+    ) { (snapshot, playlists), counts, syncStatus, (connection, session, info) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val (books, music) = newest.partition { it.isAudiobook() }
-        val jump = recentList.filterNot { it.type == PlaybackContextType.Liked }.ifEmpty {
-            newest.take(JUMP_BACK_IN_SIZE).map {
-                RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0)
-            }
-        }
         HomeUiState(
             loading = snapshot == null,
             serverName = session?.serverName.orEmpty().ifBlank { session?.baseUrl?.substringAfter("://").orEmpty() },
@@ -78,7 +95,7 @@ class HomeViewModel @Inject constructor(
                 connection == ConnectionState.Unreachable || syncStatus is SyncStatus.Failed -> ServerStatus.Unreachable
                 else -> ServerStatus.Streaming
             },
-            jumpBackIn = jump.take(RECENT_CONTEXT_LIMIT),
+            jumpBackIn = topPicks(music, counts),
             music = music,
             books = books,
             bookPlaylists = playlists.filter { !it.liked && it.title.substringBeforeLast(".m3u").isBookLabel() },
@@ -89,14 +106,20 @@ class HomeViewModel @Inject constructor(
             showDiscover = info?.capabilities?.discover == true,
             showPodcasts = info?.capabilities?.podcasts == true,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+
+    fun playPick(id: String) {
+        val snapshot = library.library.value ?: return
+        val songs = uiState.value.jumpBackIn.filter { it.type == PlaybackContextType.Songs }
+            .mapNotNull { snapshot.byId[it.refId] }
+        val index = songs.indexOfFirst { it.id == id }
+        if (index >= 0) player.play(songs, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
+    }
 
     /** Pull to refresh: the server rescans its folder, then the app syncs. */
     fun refresh() = sync.requestSync(refresh = true)
 
     private companion object {
-        const val JUMP_BACK_IN_SIZE = 6
-        const val RECENT_CONTEXT_LIMIT = 12
         const val RECENTLY_ADDED_SIZE = 12
         const val STOP_TIMEOUT_MS = 5_000L
     }

@@ -1,7 +1,6 @@
 package com.henriquesebastiao.downtify.feature.library
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -42,7 +41,13 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.sp
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -58,8 +63,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -67,7 +70,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
@@ -78,7 +80,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.IconAvatar
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.PillTabs
 import com.henriquesebastiao.downtify.core.designsystem.component.ScrollbarTouchWidth
 import com.henriquesebastiao.downtify.core.designsystem.component.VerticalScrollbar
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
@@ -164,25 +165,37 @@ fun LibraryScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // One wash of primary behind the title and the tabs, fading into the surface.
-            val wash = Brush.verticalGradient(
-                listOf(scheme.primary.copy(alpha = TINT_ALPHA).compositeOver(scheme.surface), scheme.surface),
-            )
-            Column(Modifier.background(wash)) {
-                Header(onSearch = navigation.onSearch, onLiked = navigation.onLiked)
-                PillTabs(
-                    tabs = LibraryTab.entries.map { stringResource(it.label) },
-                    selectedIndex = LibraryTab.entries.indexOf(state.tab),
-                    onSelect = { onSelectTab(LibraryTab.entries[it]) },
-                )
+            Column {
+                Header(onSearch = navigation.onSearch, onLiked = navigation.onLiked, showHeart = state.tab != LibraryTab.Songs)
+                LazyRow(
+                    Modifier.fillMaxWidth().selectableGroup(),
+                    contentPadding = PaddingValues(horizontal = Spacing.screen),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    items(LibraryTab.entries.size) { index ->
+                        val tab = LibraryTab.entries[index]
+                        val active = tab == state.tab
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) scheme.primary else scheme.surfaceContainerHigh,
+                            contentColor = if (active) scheme.onPrimary else scheme.onSurface,
+                        ) {
+                            Box(
+                                Modifier.selectable(selected = active, role = Role.Tab) { onSelectTab(tab) }
+                                    .heightIn(min = 40.dp).padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
+                            }
+                        }
+                    }
+                }
             }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            // The content sits on its own panel under the tinted header, as the v3 library draws it.
             Surface(
-                color = scheme.surfaceContainerLowest,
-                shape = RoundedCornerShape(topStart = PANEL_CORNER, topEnd = PANEL_CORNER),
+                color = scheme.surface,
                 modifier = Modifier.fillMaxSize().padding(top = Spacing.xs),
             ) {
                 Column {
@@ -201,7 +214,7 @@ fun LibraryScreen(
                                 LibraryTab.Albums -> Albums(state, navigation)
                                 LibraryTab.Artists -> Artists(state, navigation)
                                 LibraryTab.Playlists -> Playlists(state, navigation)
-                                LibraryTab.Songs -> Songs(state, onPlaySong, trackActions)
+                                LibraryTab.Songs -> Songs(state, onPlaySong, trackActions, navigation.onLiked)
                             }
                         }
                     }
@@ -211,46 +224,30 @@ fun LibraryScreen(
     }
 }
 
-/**
- * The title in 36 sp bold primary on the row of its search button, as in PixelPlayer: one row,
- * not a large title under a bar. A long word steps down to fit.
- */
 @Composable
-private fun Header(onSearch: () -> Unit, onLiked: () -> Unit) {
+private fun Header(onSearch: () -> Unit, onLiked: () -> Unit, showHeart: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
-            .padding(start = Spacing.xl, end = Spacing.md, top = Spacing.sm, bottom = Spacing.sm),
+        Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
+            .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         Text(
-            stringResource(R.string.library_title),
-            style = MaterialTheme.typography.displayMedium,
-            color = scheme.primary,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = 24.sp,
-                maxFontSize = MaterialTheme.typography.displayMedium.fontSize,
-                stepSize = 2.sp,
-            ),
+            stringResource(R.string.your_library),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = scheme.onSurface, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(16.sp, 24.sp, 1.sp),
             modifier = Modifier.weight(1f).semantics { heading() },
         )
-        CircleButton(
-            DowntifyIcons.FavoriteFilled,
-            stringResource(R.string.liked_songs),
-            onLiked,
-            containerColor = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer,
+        if (showHeart) CircleButton(
+            DowntifyIcons.FavoriteFilled, stringResource(R.string.liked_songs), onLiked,
+            containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer,
         )
-        Spacer(Modifier.size(Spacing.sm))
         CircleButton(
-            DowntifyIcons.Search,
-            stringResource(R.string.library_search),
-            onSearch,
-            containerColor = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer,
+            DowntifyIcons.Search, stringResource(R.string.library_search), onSearch,
+            containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onSurface,
         )
     }
 }
@@ -271,18 +268,18 @@ private fun Toolbar(
     var sorting by rememberSaveable { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.lg, bottom = Spacing.sm),
+        Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val height = ButtonDefaults.MediumContainerHeight
+        val height = 40.dp
         Button(
             onClick = onShuffle,
             enabled = state.canShuffle,
             shapes = ButtonDefaults.shapesFor(height),
             contentPadding = ButtonDefaults.contentPaddingFor(height),
             colors = ButtonDefaults.buttonColors(
-                containerColor = scheme.tertiaryContainer,
-                contentColor = scheme.onTertiaryContainer,
+                containerColor = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
             ),
             modifier = Modifier.heightIn(min = height),
         ) {
@@ -352,7 +349,7 @@ private fun SortSheet(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = scheme.surfaceContainerHigh) {
+    PuffSheet(onDismiss) {
         Column(
             Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
@@ -463,9 +460,7 @@ private val listGap = Arrangement.spacedBy(ListStyle.Separated.gap)
 
 /** Songs are a long list: closer together, as PixelPlayer's. */
 private val songsGap = Arrangement.spacedBy(Spacing.xs)
-private val PANEL_CORNER = 32.dp
 private val TOOLBAR_BUTTON = 48.dp
-private const val TINT_ALPHA = 0.18f
 private const val HALF_TURN = 180f
 private const val ORDER_ICON_ALPHA = 0.12f
 private const val ORDER_LABEL_ALPHA = 0.8f
@@ -620,12 +615,32 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
 }
 
 @Composable
-private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackActions) {
+private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackActions, onLiked: () -> Unit) {
     val covers = LocalCoverUrls.current
-    if (state.songs.isEmpty()) return Empty(R.string.library_empty_songs)
     Box(Modifier.fillMaxSize()) {
         val list = rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = songsGap) {
+            item(key = "pinned-likes") {
+                val label = stringResource(R.string.liked_songs)
+                Surface(onClick = onLiked, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(Modifier.size(46.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                            Icon(painterResource(DowntifyIcons.FavoriteFilled), label, Modifier.padding(11.dp),
+                                tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(label, style = MaterialTheme.typography.titleMedium)
+                            Text(songsCount(state.likedIds.size), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(painterResource(DowntifyIcons.ChevronRight), null)
+                    }
+                }
+            }
+            if (state.songs.isEmpty()) item {
+                EmptyState(DowntifyIcons.Song, stringResource(R.string.library_empty_songs), body = stringResource(R.string.library_empty_body))
+            }
             itemsIndexed(state.songs, key = { _, track: Track -> track.id }) { index, track ->
                 TrackItem(
                     track = track,
@@ -635,6 +650,7 @@ private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackAc
                     isPlaying = state.isPlaying,
                     isLiked = track.id in state.likedIds,
                     actions = actions,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
                     compact = true,
                 )
             }

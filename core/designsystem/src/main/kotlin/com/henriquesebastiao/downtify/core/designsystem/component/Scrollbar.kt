@@ -70,8 +70,8 @@ val ScrollbarTouchWidth = 24.dp
 private fun VerticalScrollbar(source: ScrollSource, visible: Boolean, modifier: Modifier) {
     if (!visible) return
     val scheme = MaterialTheme.colorScheme
-    val thumbColor = scheme.primary
-    val trackColor = scheme.secondaryContainer
+    val thumbColor = scheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val trackColor = scheme.onSurfaceVariant.copy(alpha = 0.06f)
     val scope = rememberCoroutineScope()
     var dragging by remember { mutableStateOf(false) }
     val thumbWidth by animateDpAsState(
@@ -192,7 +192,7 @@ private class GridSource(private val state: LazyGridState) : ScrollSource {
     override suspend fun scrollTo(target: ScrollTarget) = state.scrollToItem(target.line * columns, target.offset)
 }
 
-private val BAR_WIDTH = 8.dp
+private val BAR_WIDTH = 4.dp
 private val THUMB_WIDTH_DRAGGED = 12.dp
 private val MIN_THUMB = 48.dp
 private val GAP = 4.dp

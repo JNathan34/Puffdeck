@@ -11,34 +11,29 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,14 +48,9 @@ import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.MarqueeText
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.PlaybackControls
-import com.henriquesebastiao.downtify.core.designsystem.component.PlaybackLabels
-import com.henriquesebastiao.downtify.core.designsystem.component.PlayerToggle
-import com.henriquesebastiao.downtify.core.designsystem.component.PlayerToggles
 import com.henriquesebastiao.downtify.core.designsystem.component.WavySeekBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -83,8 +73,9 @@ data class NowPlayingActions(
     val onNext: () -> Unit = {},
     val onPrevious: () -> Unit = {},
     val onSeek: (Long) -> Unit = {},
-    val onToggleShuffle: () -> Unit = {},
-    val onCycleRepeat: () -> Unit = {},
+    val onCycleMode: () -> Unit = {},
+    val onJam: () -> Unit = {},
+    val inJam: Boolean = false,
     val onToggleLike: () -> Unit = {},
     val onOpenLyrics: () -> Unit = {},
     val onOpenQueue: () -> Unit = {},
@@ -143,6 +134,9 @@ fun NowPlayingScreen(
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var timerOpen by rememberSaveable { mutableStateOf(false) }
+                var menu by rememberSaveable { mutableStateOf(false) }
+                val title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty()
+                val artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty()
                 val compact = maxHeight < COMPACT_HEIGHT
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
@@ -153,8 +147,7 @@ fun NowPlayingScreen(
                         context = state.context,
                         episode = episode,
                         actions = actions,
-                        lyrics = episode == null && (stream == null || hasLibraryCopy),
-                        queue = episode == null,
+                        onOptions = { menu = true },
                     )
                     // The cover takes whatever the rest leaves, square.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -170,39 +163,38 @@ fun NowPlayingScreen(
                                 .then(coverModifier),
                         )
                     }
-                    TitleBlock(
-                        title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty(),
-                        artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty(),
-                        onArtist = when {
-                            episode != null -> ({ actions.onGoToShow(episode.showId) })
-                            artistId.isNotEmpty() -> ({ actions.onGoToArtist(artistId) })
-                            else -> null
-                        },
-                    )
-                    SeekBar(state, actions.onSeek)
-                    if (episode != null) {
-                        EpisodeTransport(state, actions, compact)
-                    } else {
-                        TrackTransport(
-                            state = state,
-                            actions = actions,
-                            compact = compact,
-                            isLiked = isLiked.takeIf { stream == null || hasLibraryCopy },
-                            trailing = if (stream != null && !downloaded) {
-                                {
-                                    StreamDownloadButton(
-                                        job = downloadJob,
-                                        title = stream.title,
-                                        onDownload = actions.onDownloadStream,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                        )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            TitleBlock(title, artist, when {
+                                episode != null -> ({ actions.onGoToShow(episode.showId) })
+                                artistId.isNotEmpty() -> ({ actions.onGoToArtist(artistId) })
+                                else -> null
+                            })
+                        }
+                        if (episode == null && (stream == null || hasLibraryCopy)) {
+                            IconButton(onClick = actions.onToggleLike) {
+                                Icon(
+                                    painterResource(if (isLiked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite),
+                                    stringResource(if (isLiked) R.string.player_unlike else R.string.player_like),
+                                    tint = if (isLiked) scheme.primary else playerContent(),
+                                )
+                            }
+                        } else if (stream != null && !downloaded) {
+                            StreamDownloadButton(downloadJob, stream.title, actions.onDownloadStream)
+                        }
                     }
-                    PlayerTools(sleepSeconds) { timerOpen = true }
+                    SeekBar(state, actions.onSeek)
+                    TrackTransport(state, actions, compact, sleepSeconds)
+                    Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
                     if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
+                }
+                if (menu) {
+                    PlayerMenu(
+                        title, artist, song = episode == null,
+                        lyrics = episode == null && (stream == null || hasLibraryCopy),
+                        jam = track != null, seconds = sleepSeconds, actions = actions,
+                        dismiss = { menu = false }, timer = { timerOpen = true },
+                    )
                 }
                 if (timerOpen) {
                     TimerDialog(sleepSeconds, onDismiss = { timerOpen = false }) {
@@ -215,19 +207,12 @@ fun NowPlayingScreen(
     }
 }
 
-/**
- * The top row: collapse, where it plays from (tap to go there) — or just "Now playing" when that's
- * the whole library or nowhere in particular — and lyrics and the queue as a pair of buttons,
- * round outside, at the end. A stream with no library copy has no lyrics: the queue stands alone.
- * An episode has neither.
- */
 @Composable
 private fun Header(
     context: PlaybackContext?,
     episode: PlayingEpisode?,
     actions: NowPlayingActions,
-    lyrics: Boolean,
-    queue: Boolean,
+    onOptions: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(64.dp),
@@ -274,55 +259,20 @@ private fun Header(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (lyrics) {
-                HeaderButton(
-                    DowntifyIcons.Lyrics,
-                    stringResource(R.string.player_lyrics),
-                    actions.onOpenLyrics,
-                    if (queue) DowntifyShape.PairStart else CircleShape,
-                )
-            }
-            if (queue) {
-                HeaderButton(
-                    DowntifyIcons.Queue,
-                    stringResource(R.string.player_queue),
-                    actions.onOpenQueue,
-                    if (lyrics) DowntifyShape.PairEnd else CircleShape,
-                )
-            }
-        }
+        CircleButton(
+            DowntifyIcons.MoreVert, stringResource(R.string.player_options), onOptions,
+            containerColor = playerTint(), contentColor = playerContent(),
+        )
     }
 }
 
-/** One of the header's pair: 56 × 48 dp, in the collapse button's tint, squarer while pressed. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit, shape: Shape) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        shapes = IconButtonShapes(shape = shape, pressedShape = RoundedCornerShape(12.dp)),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(
-            containerColor = playerTint(),
-            contentColor = playerContent(),
-        ),
-        modifier = Modifier.size(width = 56.dp, height = 48.dp),
-    ) {
-        Icon(painterResource(icon), contentDescription = label)
-    }
-}
-
-/**
- * The title and the artist (or the show), centred. One that doesn't fit slides, fading in and out
- * at both ends, so it stays readable.
- */
 @Composable
 private fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        MarqueeText(title, style = MaterialTheme.typography.headlineMediumEmphasized)
+    Column(Modifier.fillMaxWidth()) {
+        MarqueeText(title, style = MaterialTheme.typography.headlineSmall)
         MarqueeText(
             artist,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier
                 .alpha(SUBTITLE_ALPHA)
                 .then(if (onArtist != null) Modifier.clickable(onClick = onArtist) else Modifier),
@@ -343,117 +293,75 @@ private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
     )
 }
 
-/** What the transport button says, for both kinds of item. */
 @Composable
-private fun transportLabels(previous: Int, next: Int) = PlaybackLabels(
-    play = stringResource(R.string.player_play),
-    pause = stringResource(R.string.player_pause),
-    previous = stringResource(previous),
-    next = stringResource(next),
-)
-
-/**
- * A song's transport and its toggles: shuffle, repeat and, when there is something to like
- * ([isLiked] not null: a library track), like. Now Playing and the queue share it. Now Playing
- * puts a stream's download button after the toggles ([trailing]), in a 48 dp slot matched by an
- * empty one before them so the toggles stay centred.
- */
-@Composable
-internal fun TrackTransport(
-    state: PlayerState,
-    actions: NowPlayingActions,
-    compact: Boolean,
-    isLiked: Boolean?,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    PlaybackControls(
-        playing = state.isPlaying,
-        buffering = state.isBuffering,
-        onTogglePlay = actions.onTogglePlay,
-        onPrevious = actions.onPrevious,
-        onNext = actions.onNext,
-        labels = transportLabels(R.string.player_previous, R.string.player_next),
-        compact = compact,
-    )
-    val toggles = buildList {
-        add(
-            PlayerToggle(
-                icon = DowntifyIcons.Shuffle,
-                label = stringResource(if (state.shuffle) R.string.player_shuffle_on else R.string.player_shuffle_off),
-                checked = state.shuffle,
-                onClick = actions.onToggleShuffle,
-            ),
-        )
-        add(
-            PlayerToggle(
-                icon = if (state.repeat == RepeatMode.One) DowntifyIcons.RepeatOne else DowntifyIcons.Repeat,
-                label = stringResource(
-                    when (state.repeat) {
-                        RepeatMode.Off -> R.string.player_repeat_off
-                        RepeatMode.All -> R.string.player_repeat_all
-                        RepeatMode.One -> R.string.player_repeat_one
-                    },
-                ),
-                checked = state.repeat != RepeatMode.Off,
-                onClick = actions.onCycleRepeat,
-            ),
-        )
-        // Nothing to like on a stream the library doesn't have yet.
-        if (isLiked != null) {
-            add(
-                PlayerToggle(
-                    icon = if (isLiked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite,
-                    label = stringResource(if (isLiked) R.string.player_unlike else R.string.player_like),
-                    checked = isLiked,
-                    onClick = actions.onToggleLike,
-                ),
-            )
-        }
-    }
-    if (trailing == null) {
-        PlayerToggles(toggles, Modifier.fillMaxWidth(TOGGLES_WIDTH))
-    } else {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            Spacer(Modifier.size(48.dp))
-            PlayerToggles(toggles, Modifier.weight(1f))
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { trailing() }
-        }
-    }
-}
-
-/** An episode: 10 s back, play, 30 s forward, and its speed — no shuffle, repeat or like. */
-@Composable
-private fun EpisodeTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean) {
-    PlaybackControls(
-        playing = state.isPlaying,
-        buffering = state.isBuffering,
-        onTogglePlay = actions.onTogglePlay,
-        onPrevious = actions.onSkipBack,
-        onNext = actions.onSkipForward,
-        labels = transportLabels(R.string.player_skip_back, R.string.player_skip_forward),
-        compact = compact,
-        previousIcon = DowntifyIcons.SkipBack,
-        nextIcon = DowntifyIcons.SkipForward,
-    )
-    val speedText = speedLabel(state.speed)
-    val speedDescription = stringResource(R.string.player_speed, speedText)
-    FilledTonalButton(
-        onClick = actions.onCycleSpeed,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = playerTint(),
-            contentColor = playerContent(),
-        ),
-        modifier = Modifier.heightIn(min = 56.dp).semantics { contentDescription = speedDescription },
+internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean, sleepSeconds: Int = 0) {
+    var timer by rememberSaveable { mutableStateOf(false) }
+    val episode = state.episode != null
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(speedText, style = DowntifyType.dataMedium)
+        if (episode) {
+            val speed = speedLabel(state.speed)
+            val label = stringResource(R.string.player_speed, speed)
+            IconButton(onClick = actions.onCycleSpeed, modifier = Modifier.semantics { contentDescription = label }) {
+                Text(speed, style = MaterialTheme.typography.labelMedium)
+            }
+        } else {
+            val repeat = state.repeat
+            val label = when {
+                repeat == RepeatMode.One -> R.string.player_repeat_one
+                repeat == RepeatMode.All -> R.string.player_repeat_all
+                state.shuffle -> R.string.player_shuffle_on
+                else -> R.string.player_shuffle_off
+            }
+            val icon = when (repeat) {
+                RepeatMode.One -> DowntifyIcons.RepeatOne
+                RepeatMode.All -> DowntifyIcons.Repeat
+                else -> DowntifyIcons.Shuffle
+            }
+            IconButton(onClick = actions.onCycleMode) {
+                val active = state.shuffle || repeat != RepeatMode.Off
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(painterResource(icon), stringResource(label), tint = if (active) scheme.primary else playerContent())
+                    if (active) Surface(Modifier.size(5.dp), shape = CircleShape, color = scheme.primary) {}
+                }
+            }
+        }
+        IconButton(onClick = if (episode) actions.onSkipBack else actions.onPrevious) {
+            Icon(painterResource(if (episode) DowntifyIcons.SkipBack else DowntifyIcons.Previous),
+                stringResource(if (episode) R.string.player_skip_back else R.string.player_previous), Modifier.size(32.dp))
+        }
+        FilledIconButton(
+            onClick = actions.onTogglePlay,
+            modifier = Modifier.size(if (compact) 56.dp else 64.dp),
+            shape = CircleShape,
+        ) {
+            if (state.isBuffering) CircularProgressIndicator(Modifier.size(44.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
+            Icon(painterResource(if (state.isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play),
+                stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play), Modifier.size(34.dp))
+        }
+        IconButton(onClick = if (episode) actions.onSkipForward else actions.onNext) {
+            Icon(painterResource(if (episode) DowntifyIcons.SkipForward else DowntifyIcons.Next),
+                stringResource(if (episode) R.string.player_skip_forward else R.string.player_next), Modifier.size(32.dp))
+        }
+        IconButton(onClick = { timer = true }) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.ic_player_sleep), stringResource(R.string.sleep_timer),
+                    tint = if (sleepSeconds > 0) scheme.primary else playerContent())
+                if (sleepSeconds > 0) Text(formatDuration(sleepSeconds.toDouble()),
+                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
+    }
+    if (timer) TimerDialog(sleepSeconds, { timer = false }) {
+        actions.onSleepTimer(it)
+        timer = false
     }
 }
 
-/** `1×`, `1.25×`: no trailing zeros. */
 private fun speedLabel(speed: Float): String =
     (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString()) + "×"
 
@@ -557,7 +465,6 @@ internal fun playerContent(): Color = MaterialTheme.colorScheme.onPrimaryContain
 
 private val COMPACT_HEIGHT = 720.dp
 private val MAX_COVER = 420.dp
-private const val TOGGLES_WIDTH = 0.82f
 private const val TINT_ALPHA = 0.12f
 private const val MUTED_ALPHA = 0.72f
 private const val SUBTITLE_ALPHA = 0.8f
