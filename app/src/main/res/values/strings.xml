@@ -343,6 +343,7 @@
     <string name="launcher_pin">Pin matching icon</string>
     <string name="launcher_failed">Could not change the launcher icon. Try again.</string>
     <string name="settings_account">Account</string>
+    <string name="settings_devices">Devices</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_groove">Groove</string>
     <string name="settings_groove_body">Compact type, charcoal surfaces, mint accents and a docked navigation bar</string>

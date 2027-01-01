@@ -36,6 +36,7 @@ object AudioOutputs {
     private var player: ExoPlayer? = null
     private var track = WeakReference<AudioTrack>(null)
     private var preferred: Int? = null
+    private var previousLink: Int? = null
     private var pending = false
     private var failed = false
     private var failedDevice: Int? = null
@@ -56,6 +57,7 @@ object AudioOutputs {
 
     @UnstableApi
     internal fun connect(context: Context, engine: ExoPlayer) {
+        GlassesControls.load(context)
         manager = context.getSystemService(AudioManager::class.java)
         player = engine
         engine.addListener(playback)
@@ -74,6 +76,8 @@ object AudioOutputs {
     }
 
     internal fun disconnect() {
+        previousLink = null
+        GlassesControls.received.value = ""
         main.removeCallbacks(check)
         manager?.unregisterAudioDeviceCallback(changes)
         player?.removeListener(playback)
@@ -119,6 +123,18 @@ object AudioOutputs {
     private fun refresh(timedOut: Boolean = false) {
         val engine = player ?: return
         val devices = outputs()
+        val rows = devices.map { OutputDevice(it.id, it.productName.toString(), it.type) }
+        val profile = GlassesControls.profile.value
+        val link = profile.connected(rows)?.id
+        // Only apply the saved choice on a new connection. A manual output switch wins.
+        if (link != previousLink) {
+            previousLink = link
+            GlassesControls.received.value = ""
+            if (link != null && profile.autoSelect && preferred != link) {
+                choose(link)
+                return
+            }
+        }
         val playing = engine.isPlaying
         val actual = if (playing) track.get()?.routedDevice?.id else null
         val requested = preferred
@@ -144,7 +160,7 @@ object AudioOutputs {
         if (!pending) main.removeCallbacks(check)
         val lastRouted = (actual ?: mutable.value.lastRouted)?.takeIf { id -> devices.any { it.id == id } }
         mutable.value = OutputState(
-            devices.map { OutputDevice(it.id, it.productName.toString(), it.type) },
+            rows,
             preferred, actual, playing, pending, failed, failedDevice, lastRouted,
         )
     }

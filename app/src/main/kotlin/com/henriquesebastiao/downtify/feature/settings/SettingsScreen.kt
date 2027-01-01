@@ -97,6 +97,9 @@ import kotlin.math.roundToInt
 fun SettingsRoute(
     onBack: () -> Unit,
     onOpenAbout: () -> Unit,
+    onBrowserScan: (String) -> Unit,
+    onTogglePlayback: () -> Unit,
+    hasMedia: Boolean,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -109,6 +112,9 @@ fun SettingsRoute(
         state = state,
         actions = SettingsActions(
             onBack = onBack,
+            onBrowserScan = onBrowserScan,
+            onTogglePlayback = onTogglePlayback,
+            hasMedia = hasMedia,
             onWifiQuality = viewModel::setWifiQuality,
             onMobileQuality = viewModel::setMobileQuality,
             onLooks = viewModel::setLooks,
@@ -149,6 +155,9 @@ fun SettingsRoute(
 
 data class SettingsActions(
     val onBack: () -> Unit = {},
+    val onBrowserScan: (String) -> Unit = {},
+    val onTogglePlayback: () -> Unit = {},
+    val hasMedia: Boolean = false,
     val onWifiQuality: (StreamQuality) -> Unit = {},
     val onMobileQuality: (StreamQuality) -> Unit = {},
     val onLooks: (LookBook) -> Unit = {},
@@ -224,6 +233,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                     null -> {
                         val pages = listOf(
                             R.string.settings_account to DowntifyIcons.Person,
+                            R.string.settings_devices to R.drawable.output_glasses,
                             R.string.settings_appearance to DowntifyIcons.Palette,
                             R.string.settings_playback to DowntifyIcons.Graphic,
                             R.string.settings_downloads to DowntifyIcons.Downloads,
@@ -233,7 +243,11 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                             GroupedRow(
                                 title = stringResource(label),
                                 icon = icon,
-                                summary = if (label == R.string.settings_server) state.serverName.ifBlank { state.address }.ifBlank { null } else null,
+                                summary = when (label) {
+                                    R.string.settings_devices -> "Meta glasses, audio output and PC sign-in"
+                                    R.string.settings_server -> state.serverName.ifBlank { state.address }.ifBlank { null }
+                                    else -> null
+                                },
                                 action = RowAction.Click({ section = label }, DowntifyIcons.ChevronRight),
                             )
                         })
@@ -247,6 +261,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                         )))
                     }
                     R.string.settings_account -> AccountSection()
+                    R.string.settings_devices -> DevicesSection(actions)
                     R.string.settings_playback -> {
                         GroupedList(playbackRows(state, actions) { dialog = it })
                         GroupedList(bufferRows(state, actions) { dialog = it })

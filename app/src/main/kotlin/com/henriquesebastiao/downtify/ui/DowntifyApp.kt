@@ -287,6 +287,7 @@ private fun MainShell(main: MainViewModel) {
                                 com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
                                     AppNavHost(
                                         navController, player, dj,
+                                        onBrowserScan = { main.browserScan.value = it },
                                         onOpenMenu = { scope.launch { drawerState.open() } },
                                         onOpenPlayer = { scope.launch { expansion.expand() } },
                                     )
@@ -344,6 +345,7 @@ private fun AppNavHost(
     navController: NavHostController,
     player: PlayerViewModel,
     dj: DjViewModel?,
+    onBrowserScan: (String) -> Unit,
     onOpenMenu: () -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
@@ -458,6 +460,9 @@ private fun AppNavHost(
         composable<SettingsDestination> {
             SettingsRoute(
                 onBack = navController::popBackStack,
+                onBrowserScan = onBrowserScan,
+                onTogglePlayback = player::togglePlayPause,
+                hasMedia = player.hasMedia.collectAsStateWithLifecycle().value,
                 onOpenAbout = { navController.navigate(AboutDestination) },
             )
         }

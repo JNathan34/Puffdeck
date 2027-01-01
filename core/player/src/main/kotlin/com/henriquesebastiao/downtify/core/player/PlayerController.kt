@@ -183,10 +183,17 @@ class PlayerController @Inject constructor(
 
     /** Voice intents use the same local search resolver as Android Auto. Never search or download online. */
     suspend fun playLibrarySearch(query: String) {
-        if (query.isBlank()) return
-        val owner = withContext(Dispatchers.IO) { sessions.current?.playbackOwner } ?: return
+        val owner = withContext(Dispatchers.IO) {
+            sessions.ensureLoaded()
+            sessions.current?.playbackOwner
+        } ?: return
         val player = connect()
         if (sessions.current?.playbackOwner != owner) return
+        if (query.isBlank()) {
+            // Generic assistant "play" and pinned shortcuts resume the queue via Media3.
+            player.sendCustomCommand(resumeCommand, Bundle().apply { putString("owner", owner) }).await()
+            return
+        }
         val request = MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()
         player.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
         player.prepare()

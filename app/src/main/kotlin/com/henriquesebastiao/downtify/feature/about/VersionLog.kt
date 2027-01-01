@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.7", "Devices",
+        added = "Open Settings → Devices to scan a PC sign-in code, choose your audio output or link Bluetooth glasses. Check the active audio route and customise media buttons that reach Android.",
+    ),
+    VersionEntry(
         "0.11.6", "A better chat",
         improved = "The message field sits just above the keyboard. Tap + for a compact row of photos, GIFs, videos and songs. One tick means sent, two mean delivered, and blue ticks mean seen.",
     ),

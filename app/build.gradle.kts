@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 74
-        versionName = "0.11.6"
+        versionCode = 75
+        versionName = "0.11.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -80,6 +80,7 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-gif:${libs.versions.coil.get()}")
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.coroutines.guava)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

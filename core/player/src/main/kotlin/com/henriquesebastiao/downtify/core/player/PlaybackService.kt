@@ -124,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var syncCoordinator: SyncCoordinator
 
     private var session: MediaLibrarySession? = null
+    private val glassesButtons = GlassesButtons()
     private var artworkTracker: SessionArtworkTracker? = null
     private var listens: ListenTracker? = null
     private var activity: ActivityTracker? = null
@@ -264,6 +265,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        glassesButtons.clear()
         CarDiagnostics.service(false)
         syncCoordinator.setMediaServiceActive(false)
         widgetPlayback.detach()
@@ -369,6 +371,12 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class SessionCallback : CarBrowser(this@PlaybackService, library, offline, sessions, artwork, scope) {
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ): Boolean = glassesButtons.handle(intent, session.player)
+
         private fun own(controller: MediaSession.ControllerInfo): Boolean =
             ControllerAccess.isApp(controller, packageName, Process.myUid())
 
@@ -380,6 +388,10 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             persistence?.awaitReady()
+            val single = mediaItems.singleOrNull()
+            if (single != null && single.mediaId.isEmpty() && single.requestMetadata.searchQuery?.isBlank() == true) {
+                return@future onPlaybackResumption(mediaSession, controller, true).await()
+            }
             if (own(controller) && mediaItems.none { it.requestMetadata.searchQuery != null }) {
                 MediaSession.MediaItemsWithStartPosition(
                     onAddMediaItems(mediaSession, controller, mediaItems).await(),
@@ -426,7 +438,7 @@ class PlaybackService : MediaLibraryService() {
             commands.add(likeCommand)
             notificationCommands.values.forEach { commands.add(it) }
             if (own(controller)) {
-                commands.add(widgetCommand).add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
+                commands.add(widgetCommand).add(resumeCommand).add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands.build()).build()
@@ -444,6 +456,16 @@ class PlaybackService : MediaLibraryService() {
             }
             if (!own(controller) && customCommand.customAction != ACTION_TOGGLE_LIKE) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            if (customCommand.customAction == resumeCommand.customAction) {
+                return scope.future {
+                    persistence?.awaitReady()
+                    val owner = sessions.current?.playbackOwner
+                    if (owner == null || args.getString("owner") != owner || !resumeQueue(session.player)) {
+                        return@future SessionResult(SessionError.ERROR_INVALID_STATE)
+                    }
+                    SessionResult(SessionResult.RESULT_SUCCESS)
+                }
             }
             if (customCommand.customAction == widgetCommand.customAction) {
                 return scope.future {

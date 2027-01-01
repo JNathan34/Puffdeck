@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
             viewModel.openPlayer.value = true
         }
         if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            val query = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            val query = intent.getStringExtra(SearchManager.QUERY)?.trim().orEmpty()
+            intent.action = Intent.ACTION_MAIN
             lifecycleScope.launch {
                 try {
                     player.playLibrarySearch(query)
