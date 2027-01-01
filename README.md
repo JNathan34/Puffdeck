@@ -3,7 +3,7 @@
 A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/henriquesebastiao/downtify) libraries. Built from [Henrique Sebastião’s Downtify Android](https://github.com/henriquesebastiao/downtify-android) with a compact home screen, rounded Material controls and shared listening.
 
 <p align="center">
-  <img src="docs/images/home-groove.png" width="23%" alt="Home with the compact mini-player">
+  <img src="docs/images/home-groove.png" width="23%" alt="Home with All, Music, Podcasts and Audiobooks">
   <img src="docs/images/drawer.png" width="23%" alt="Puffdeck profile drawer">
   <img src="docs/images/player.png" width="23%" alt="Now Playing with audio output and sleep timer">
   <img src="docs/images/stats.png" width="23%" alt="Listening stats with ranked artists and songs">
@@ -13,6 +13,9 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 ## On your phone
 
+- **Home** opens on All. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
+- **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
+- **Liked songs** opens from the heart beside Search in Library or from Library > Playlists.
 - **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the headphones to choose an output, or tap the title to open Now Playing.
 - **Now Playing** puts audio output and the sleep timer below the playback controls. Scroll the hours, minutes and seconds wheels to choose when playback pauses. Android 14 and later provide the system output picker, with Bluetooth settings as a fallback.

@@ -21,7 +21,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import com.henriquesebastiao.downtify.feature.podcasts.PodcastsRoute
+import com.henriquesebastiao.downtify.ui.common.CoverItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +78,13 @@ import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.navigation.ProfileButton
 
+private enum class HomeFilter(val label: Int) {
+    All(R.string.search_all),
+    Music(R.string.home_music),
+    Podcasts(R.string.home_shortcut_podcasts),
+    Audiobooks(R.string.home_audiobooks),
+}
+
 @Composable
 fun HomeRoute(
     onOpenMenu: () -> Unit,
@@ -77,6 +93,7 @@ fun HomeRoute(
     onSeeAll: () -> Unit,
     onOpenDiscover: () -> Unit,
     onOpenPodcasts: () -> Unit,
+    onShow: (Long) -> Unit,
     onOpenSimilar: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
@@ -93,6 +110,7 @@ fun HomeRoute(
         onOpenPodcasts,
         onOpenSimilar,
         onOpenMenu = onOpenMenu,
+        onShow = onShow,
     )
 }
 
@@ -109,7 +127,10 @@ fun HomeScreen(
     onOpenPodcasts: () -> Unit = {},
     onOpenSimilar: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
+    onShow: (Long) -> Unit = {},
 ) {
+    var filter by rememberSaveable { mutableStateOf(HomeFilter.All) }
+    val covers = LocalCoverUrls.current
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
@@ -121,67 +142,119 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ProfileButton(onOpenMenu, Modifier.size(40.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (!state.loading && state.showDiscover && !state.libraryEmpty) {
-                        item {
-                            HomePill(stringResource(R.string.home_shortcut_discover), onOpenDiscover)
-                        }
-                    }
-                    if (!state.loading && state.showPodcasts) {
-                        item {
-                            HomePill(stringResource(R.string.home_shortcut_podcasts), onOpenPodcasts)
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 40.dp) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        items(HomeFilter.entries, key = { it.name }) { option ->
+                            HomePill(stringResource(option.label), filter == option) { filter = option }
                         }
                     }
                 }
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
-                modifier = Modifier.fillMaxSize(),
+        if (filter == HomeFilter.Podcasts && state.showPodcasts) {
+            PodcastsRoute(onBack = null, onShow = onShow, modifier = Modifier.padding(padding))
+            return@Scaffold
+        }
+        key(filter) {
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
             ) {
-                item(key = "status") {
-                    ServerStatusLine(state, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
-                }
-                when {
-                    state.loading -> item(key = "loading") {
-                        Box(Modifier.fillMaxWidth().padding(Spacing.xxl), contentAlignment = Alignment.Center) {
-                            LoadingIndicator()
-                        }
+                LazyColumn(
+                    contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    item(key = "status") {
+                        ServerStatusLine(state, Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm))
                     }
+                    when {
+                        state.loading -> item(key = "loading") {
+                            Box(Modifier.fillMaxWidth().padding(Spacing.xxl), contentAlignment = Alignment.Center) {
+                                LoadingIndicator()
+                            }
+                        }
 
-                    state.libraryEmpty -> item(key = "empty") {
-                        if (state.favoritePlaylists.isNotEmpty()) HomeAccess(state, onOpenRecent)
-                        EmptyState(
-                            icon = DowntifyIcons.Library,
-                            title = stringResource(R.string.home_empty_title),
-                            body = stringResource(R.string.home_empty_body),
-                            hero = true,
-                        )
-                    }
+                        filter == HomeFilter.Podcasts -> item {
+                            EmptyState(DowntifyIcons.Podcasts, stringResource(R.string.home_podcasts_disabled))
+                        }
 
-                    else -> {
-                        if (state.jumpBackIn.isNotEmpty() || state.favoritePlaylists.isNotEmpty()) {
-                            item(key = "access") { HomeAccess(state, onOpenRecent) }
+                        filter == HomeFilter.Music || filter == HomeFilter.Audiobooks -> {
+                            val books = filter == HomeFilter.Audiobooks
+                            val albums = if (books) state.books else state.music
+                            if (books) {
+                                items(state.bookPlaylists, key = { "playlist:" + it.name }) { playlist ->
+                                    val ref = RecentContext(PlaybackContextType.Playlist, playlist.name, playlist.title,
+                                        playlist.trackIds.firstOrNull(), 0)
+                                    CoverItem(
+                                        title = playlist.title, subtitle = null,
+                                        coverUrl = covers.playlist(playlist, ref.coverTrackId, 128),
+                                        onClick = { onOpenRecent(ref) },
+                                        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+                                        placeholderIcon = DowntifyIcons.Playlist,
+                                    )
+                                }
+                            }
+                            if (albums.isEmpty() && (!books || state.bookPlaylists.isEmpty())) {
+                                item {
+                                    EmptyState(
+                                        icon = if (books) DowntifyIcons.Library else DowntifyIcons.Album,
+                                        title = stringResource(if (books) R.string.home_books_empty else R.string.home_no_music),
+                                        body = if (books) stringResource(R.string.home_books_help) else null,
+                                    )
+                                }
+                            }
+                            items(albums, key = { "album:" + it.id }) { album ->
+                                CoverItem(
+                                    title = album.title, subtitle = albumSubtitle(album),
+                                    coverUrl = covers.track(album.coverTrackId),
+                                    onClick = { onOpenAlbum(album.id) },
+                                    modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+                                )
+                            }
                         }
-                        if (state.recentlyAdded.isNotEmpty()) {
-                            item(key = "recent") { RecentlyAdded(state.recentlyAdded, onOpenAlbum, onSeeAll) }
+
+                        state.libraryEmpty -> item(key = "empty") {
+                            if (state.favoritePlaylists.isNotEmpty()) HomeAccess(state, onOpenRecent)
+                            EmptyState(
+                                icon = DowntifyIcons.Library,
+                                title = stringResource(R.string.home_empty_title),
+                                body = stringResource(R.string.home_empty_body),
+                                hero = true,
+                            )
+                        }
+
+                        else -> {
+                            if (state.jumpBackIn.isNotEmpty() || state.favoritePlaylists.isNotEmpty()) {
+                                item(key = "access") { HomeAccess(state, onOpenRecent) }
+                            }
+                            if (state.recentlyAdded.isNotEmpty()) {
+                                item(key = "recent") { RecentlyAdded(state.recentlyAdded, onOpenAlbum, onSeeAll) }
+                            }
                         }
                     }
-                }
-                if (!state.loading) {
-                    item(key = "shortcuts") {
-                        Shortcut(
-                            icon = DowntifyIcons.Graphic,
-                            title = stringResource(R.string.home_shortcut_similar),
-                            body = stringResource(R.string.home_shortcut_similar_body),
-                            onClick = onOpenSimilar,
-                        )
+                    if (!state.loading && filter == HomeFilter.All) {
+                        if (state.showDiscover && !state.libraryEmpty) {
+                            item(key = "discover") {
+                                Shortcut(DowntifyIcons.Explore, stringResource(R.string.home_shortcut_discover),
+                                    stringResource(R.string.home_shortcut_discover_body), onOpenDiscover)
+                            }
+                        }
+                        if (state.showPodcasts) {
+                            item(key = "podcasts") {
+                                Shortcut(DowntifyIcons.Podcasts, stringResource(R.string.home_shows),
+                                    stringResource(R.string.home_shortcut_podcasts_body), onOpenPodcasts)
+                            }
+                        }
+                        item(key = "shortcuts") {
+                            Shortcut(
+                                icon = DowntifyIcons.Graphic,
+                                title = stringResource(R.string.home_shortcut_similar),
+                                body = stringResource(R.string.home_shortcut_similar_body),
+                                onClick = onOpenSimilar,
+                            )
+                        }
                     }
                 }
             }
@@ -212,9 +285,18 @@ private fun ServerStatusLine(state: HomeUiState, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun HomePill(title: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, contentPadding = PaddingValues(horizontal = Spacing.md)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+private fun HomePill(title: String, active: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (active) scheme.primary else scheme.surfaceContainerHigh,
+        contentColor = if (active) scheme.onPrimary else scheme.onSurface,
+        modifier = Modifier.semantics { selected = active; role = Role.Tab },
+    ) {
+        Box(Modifier.heightIn(min = 40.dp).widthIn(min = 40.dp).padding(horizontal = Spacing.sm), contentAlignment = Alignment.Center) {
+            Text(title, style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp, maxLines = 1)
+        }
     }
 }
 
@@ -403,8 +485,7 @@ private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, on
 private val previewState = HomeUiState(
     loading = false,
     serverName = "nas.local",
-    jumpBackIn = listOf(RecentContext(PlaybackContextType.Liked, "", "", null, 0)) +
-        PreviewData.albums.map { RecentContext(PlaybackContextType.Album, it.id, it.title, null, 0) },
+    jumpBackIn = PreviewData.albums.map { RecentContext(PlaybackContextType.Album, it.id, it.title, null, 0) },
     recentlyAdded = PreviewData.albums,
     showDiscover = true,
     showPodcasts = true,

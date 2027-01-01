@@ -192,6 +192,13 @@
     <string name="similar_unreachable">The server can\'t be reached</string>
     <string name="similar_no_results">Nothing similar found</string>
     <string name="similar_no_stream">That song can\'t play right now</string>
+    <string name="home_shows">Your shows</string>
+    <string name="home_music">Music</string>
+    <string name="home_audiobooks">Audiobooks</string>
+    <string name="home_books_empty">No audiobooks yet</string>
+    <string name="home_books_help">Add a playlist called Audiobooks, or sync albums from an Audiobooks folder in your library.</string>
+    <string name="home_podcasts_disabled">This server does not offer podcasts.</string>
+    <string name="home_no_music">No music albums yet</string>
     <string name="home_shortcut_similar">Similar tracks</string>
     <string name="home_shortcut_similar_body">Name a track to hear what sounds like it — no download needed.</string>
     <string name="search_play">Play %1$s</string>

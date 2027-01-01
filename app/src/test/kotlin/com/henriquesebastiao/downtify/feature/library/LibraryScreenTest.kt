@@ -38,12 +38,13 @@ class LibraryScreenTest {
 
     @Test
     fun songsTabOffersShuffle() {
+        var liked = false
         var shuffled = false
         compose.setContent {
             DowntifyTheme {
                 LibraryScreen(
                     state = songsState(),
-                    navigation = LibraryNavigation(),
+                    navigation = LibraryNavigation(onLiked = { liked = true }),
                     onSelectTab = {},
                     onSort = {},
                     onToggleLayout = {},
@@ -53,6 +54,8 @@ class LibraryScreenTest {
                 )
             }
         }
+        compose.onNodeWithContentDescription("Liked songs").performClick()
+        assertEquals(true, liked)
         compose.onNodeWithText("Songs").assertIsSelected()
         compose.onNodeWithText("Shuffle").assertIsEnabled().performClick()
         assertEquals(true, shuffled)

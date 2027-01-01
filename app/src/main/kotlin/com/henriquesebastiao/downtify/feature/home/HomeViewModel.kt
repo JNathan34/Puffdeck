@@ -25,16 +25,28 @@ data class HomeUiState(
     val loading: Boolean = true,
     val serverName: String = "",
     val status: ServerStatus = ServerStatus.Streaming,
-    /** "Jump back in": recent contexts, or — before anything was played — Liked songs and the newest albums. */
+    /** "Jump back in": recent contexts, or — before anything was played — the newest albums. */
     val jumpBackIn: List<RecentContext> = emptyList(),
     val recentlyAdded: List<Album> = emptyList(),
     val favoritePlaylists: List<Playlist> = emptyList(),
+    val music: List<Album> = emptyList(),
+    val books: List<Album> = emptyList(),
+    val bookPlaylists: List<Playlist> = emptyList(),
     val refreshing: Boolean = false,
     val libraryEmpty: Boolean = false,
     /** What the server can do (`capabilities`): the shortcuts in the header. */
     val showDiscover: Boolean = false,
     val showPodcasts: Boolean = false,
 )
+
+private fun String.isBookLabel() = trim().equals("Audiobooks", true) || trim().equals("Audiobook", true)
+
+// Downtify exposes albums and paths, but no distinct audiobook media type.
+internal fun Album.isAudiobook() = tracks.any { track ->
+    track.file.endsWith(".m4b", ignoreCase = true) ||
+        (track.file.contains("audiobook", ignoreCase = true) &&
+            track.file.replace('\\', '/').split('/').dropLast(1).any { it.isBookLabel() })
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -45,18 +57,16 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(library.library, library.likedIds, library.playlists, ::Triple),
+        combine(library.library, library.playlists, ::Pair),
         recents.recents(RECENT_CONTEXT_LIMIT),
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-    ) { (snapshot, likedIds, playlists), recentList, syncStatus, (connection, session, info) ->
+    ) { (snapshot, playlists), recentList, syncStatus, (connection, session, info) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
-        val jump = recentList.ifEmpty {
-            buildList {
-                if (likedIds.isNotEmpty()) add(RecentContext(PlaybackContextType.Liked, "", "", null, 0))
-                newest.take(JUMP_BACK_IN_SIZE - size).forEach {
-                    add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0))
-                }
+        val (books, music) = newest.partition { it.isAudiobook() }
+        val jump = recentList.filterNot { it.type == PlaybackContextType.Liked }.ifEmpty {
+            newest.take(JUMP_BACK_IN_SIZE).map {
+                RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0)
             }
         }
         HomeUiState(
@@ -69,6 +79,9 @@ class HomeViewModel @Inject constructor(
                 else -> ServerStatus.Streaming
             },
             jumpBackIn = jump.take(RECENT_CONTEXT_LIMIT),
+            music = music,
+            books = books,
+            bookPlaylists = playlists.filter { !it.liked && it.title.substringBeforeLast(".m3u").isBookLabel() },
             recentlyAdded = newest.take(RECENTLY_ADDED_SIZE),
             favoritePlaylists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
             refreshing = syncStatus == SyncStatus.Syncing,

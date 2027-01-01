@@ -8,7 +8,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,12 +32,10 @@ class HomeScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val liked = RecentContext(PlaybackContextType.Liked, "", "", null, 0)
     private val state = HomeUiState(
         loading = false,
         serverName = "nas.local",
-        jumpBackIn = listOf(liked) +
-            PreviewData.albums.map { RecentContext(PlaybackContextType.Album, it.id, it.title, null, 0) },
+        jumpBackIn = PreviewData.albums.map { RecentContext(PlaybackContextType.Album, it.id, it.title, null, 0) },
         recentlyAdded = PreviewData.albums,
         showDiscover = true,
     )
@@ -66,10 +67,33 @@ class HomeScreenTest {
     fun headerControlsShareOneGap() {
         show(state.copy(showPodcasts = true))
         val menu = compose.onNodeWithContentDescription("Open menu").getBoundsInRoot()
-        val discover = compose.onNodeWithText("Discover").getBoundsInRoot()
-        val podcasts = compose.onNodeWithText("Podcasts").getBoundsInRoot()
-        assertEquals(8.dp, discover.left - menu.right)
-        assertEquals(8.dp, podcasts.left - discover.right)
+        compose.onNodeWithText("All").assertIsSelected()
+        var edge = menu.right
+        listOf("All", "Music", "Podcasts", "Audiobooks").forEach { title ->
+            val bounds = compose.onNodeWithText(title).assertIsDisplayed().getBoundsInRoot()
+            assertEquals(8.dp, bounds.left - edge)
+            assertTrue(bounds.right <= 344.dp)
+            edge = bounds.right
+        }
+    }
+
+    @Test
+    fun filtersSwitchContentAndReturnToAll() {
+        val album = PreviewData.albums.first()
+        val book = album.copy(title = "Book One", tracks = listOf(PreviewData.tracks.first().copy(file = "Audiobooks/Ch1.mp3")))
+        assertTrue(book.isAudiobook())
+        assertTrue(!album.isAudiobook())
+        show(state.copy(music = listOf(album), books = listOf(book)))
+        compose.onNodeWithText("Music").performClick()
+        compose.onNodeWithText(album.title).assertIsDisplayed()
+        compose.onNodeWithText("Book One").assertDoesNotExist()
+        compose.onNodeWithText("Audiobooks").performClick()
+        compose.onNodeWithText("Book One").assertIsDisplayed()
+        compose.onNodeWithText(album.title).assertDoesNotExist()
+        compose.onNodeWithText("Podcasts").performClick()
+        compose.onNodeWithText("This server does not offer podcasts.").assertIsDisplayed()
+        compose.onNodeWithText("All").performClick()
+        compose.onNodeWithText("Jump back in").assertIsDisplayed()
     }
 
     @Test
@@ -97,10 +121,10 @@ class HomeScreenTest {
             compose.onNode(page).performScrollToNode(hasText(text))
             compose.onNodeWithText(text).performClick()
         }
-        tap("Liked songs")
-        assertEquals(liked, opened)
+        compose.onAllNodesWithText(state.jumpBackIn.first().title)[0].performClick()
+        assertEquals(state.jumpBackIn.first(), opened)
         tap("Similar tracks")
-        compose.onNodeWithText("Discover").performClick()
+        tap("Discover")
         assertEquals(1, similar)
         assertEquals(1, discover)
     }

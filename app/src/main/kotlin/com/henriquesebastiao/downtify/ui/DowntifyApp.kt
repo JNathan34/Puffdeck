@@ -12,22 +12,18 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -65,7 +61,6 @@ import androidx.navigation.compose.rememberNavController
 import com.henriquesebastiao.downtify.AppState
 import com.henriquesebastiao.downtify.MainViewModel
 import com.henriquesebastiao.downtify.R
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.LocalFloatingNavBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
@@ -214,8 +209,7 @@ private fun MainShell() {
     val floatingBar = !onSettings && !onDetail && LocalFloatingNavBar.current && phone
     val noBar = onSettings || floatingBar || (onDetail && phone)
     val miniPlayer = hasMedia && !onSettings
-    val showLiked = phone && !noBar && !hasMedia && destination?.hasRoute<HomeDestination>() == true
-    val showStack = miniPlayer || floatingBar || showLiked
+    val showStack = miniPlayer || floatingBar
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
@@ -288,16 +282,6 @@ private fun MainShell() {
                                 .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
                                 .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
                         ) {
-                            if (showLiked) {
-                                FilledTonalButton(
-                                    onClick = { navController.navigate(LikedRoute) },
-                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = Spacing.xs),
-                                ) {
-                                    Icon(painterResource(DowntifyIcons.Song), null, Modifier.size(18.dp))
-                                    Spacer(Modifier.size(Spacing.sm))
-                                    Text(stringResource(R.string.liked_songs), style = MaterialTheme.typography.titleSmall)
-                                }
-                            }
                             if (miniPlayer) {
                                 MiniPlayerHost(
                                     player = player,
@@ -344,6 +328,7 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                 onSeeAll = { navController.navigateTopLevel(TopLevelDestination.Library) },
                 onOpenDiscover = { navController.navigate(DiscoverDestination) },
                 onOpenPodcasts = { navController.navigate(PodcastsDestination) },
+                onShow = { navController.navigate(ShowDestination(it)) },
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },
             )
         }

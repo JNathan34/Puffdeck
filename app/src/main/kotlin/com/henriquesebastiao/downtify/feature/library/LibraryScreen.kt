@@ -169,7 +169,7 @@ fun LibraryScreen(
                 listOf(scheme.primary.copy(alpha = TINT_ALPHA).compositeOver(scheme.surface), scheme.surface),
             )
             Column(Modifier.background(wash)) {
-                Header(onSearch = navigation.onSearch)
+                Header(onSearch = navigation.onSearch, onLiked = navigation.onLiked)
                 PillTabs(
                     tabs = LibraryTab.entries.map { stringResource(it.label) },
                     selectedIndex = LibraryTab.entries.indexOf(state.tab),
@@ -216,7 +216,7 @@ fun LibraryScreen(
  * not a large title under a bar. A long word steps down to fit.
  */
 @Composable
-private fun Header(onSearch: () -> Unit) {
+private fun Header(onSearch: () -> Unit, onLiked: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -237,6 +237,14 @@ private fun Header(onSearch: () -> Unit) {
             ),
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        CircleButton(
+            DowntifyIcons.FavoriteFilled,
+            stringResource(R.string.liked_songs),
+            onLiked,
+            containerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+        )
+        Spacer(Modifier.size(Spacing.sm))
         CircleButton(
             DowntifyIcons.Search,
             stringResource(R.string.library_search),

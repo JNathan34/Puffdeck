@@ -39,7 +39,7 @@ import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
 fun PodcastsRoute(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onShow: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PodcastsViewModel = hiltViewModel(),
@@ -53,7 +53,7 @@ fun PodcastsRoute(
 @Composable
 fun PodcastsScreen(
     state: PodcastsUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onShow: (Long) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
@@ -63,7 +63,7 @@ fun PodcastsScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            PageHeader(
+            if (onBack != null) PageHeader(
                 title = stringResource(R.string.podcasts_title),
                 onBack = onBack,
                 backLabel = stringResource(R.string.action_back),
