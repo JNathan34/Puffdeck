@@ -251,23 +251,13 @@ private fun DrawerRow(item: DrawerDestination, active: Boolean, onClick: () -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(36.dp).background(
-                when {
-                    active -> colors.primary
-                    settings -> colors.surfaceContainerHigh
-                    else -> colors.primary.copy(alpha = .12f)
-                }, CircleShape,
-            ),
+            Modifier.size(36.dp).background(colors.surfaceContainerHigh, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(if (active) item.selectedIcon else item.icon), null,
                 modifier = Modifier.size(if (settings) 24.dp else 20.dp),
-                tint = when {
-                    active -> colors.onPrimary
-                    settings -> colors.onSurface
-                    else -> colors.primary
-                },
+                tint = colors.onSurfaceVariant,
             )
         }
         Text(stringResource(item.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,

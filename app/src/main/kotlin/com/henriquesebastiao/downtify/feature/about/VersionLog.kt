@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.18", "Side menu",
+        improved = "Side menu icons now use a softer grey in light and dark themes. The current page keeps its highlighted row.",
+    ),
+    VersionEntry(
         "0.10.17", "Conversations",
         added = "Share texts, emojis, GIFs, photos, videos and music in one chat with each friend.",
         improved = "Tap Add friend and start typing a username. See profile pictures and matching handles as you type.",
