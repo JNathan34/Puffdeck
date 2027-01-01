@@ -28,10 +28,7 @@ internal val notificationCommands = listOf(
 internal fun handleNotificationAction(player: Player, action: String) {
     if (player.currentMediaItem == null) return
     when (action) {
-        NOTIFICATION_SHUFFLE -> {
-            player.repeatMode = Player.REPEAT_MODE_OFF
-            player.shuffleModeEnabled = !player.shuffleModeEnabled
-        }
+        NOTIFICATION_SHUFFLE -> advanceMode(player)
         NOTIFICATION_REPEAT -> {
             player.shuffleModeEnabled = false
             player.repeatMode = if (player.repeatMode == Player.REPEAT_MODE_ONE) Player.REPEAT_MODE_OFF else Player.REPEAT_MODE_ONE
@@ -113,8 +110,17 @@ internal fun notificationButtons(
         when (action) {
             NotificationAction.Shuffle -> addButton(
                 NOTIFICATION_SHUFFLE,
-                if (state.shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
-                if (state.shuffle) R.string.notification_shuffle_off else R.string.notification_shuffle_on,
+                when {
+                    state.repeat && controls.left != NotificationAction.Repeat && controls.right != NotificationAction.Repeat ->
+                        CommandButton.ICON_REPEAT_ONE
+                    state.shuffle -> CommandButton.ICON_SHUFFLE_ON
+                    else -> CommandButton.ICON_SHUFFLE_OFF
+                },
+                when {
+                    state.repeat -> R.string.notification_repeat_off
+                    state.shuffle -> R.string.notification_repeat_on
+                    else -> R.string.notification_shuffle_on
+                },
                 left,
             )
             NotificationAction.Repeat -> addButton(

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.ui.common.PlaybackModeButton
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
@@ -116,7 +117,7 @@ fun CollectionRoute(
         onArtist = onArtist,
         onPlay = viewModel::play,
         onPlayOrPause = viewModel::playOrPause,
-        onShuffle = viewModel::shuffle,
+        onCycleMode = viewModel::cycleMode,
         onToggleOffline = download,
         trackActions = TrackActions(
             onToggleLike = viewModel::toggleLike,
@@ -142,7 +143,7 @@ fun CollectionScreen(
     onArtist: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onPlayOrPause: () -> Unit,
-    onShuffle: () -> Unit,
+    onCycleMode: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleOffline: () -> Unit = {},
     trackActions: TrackActions = TrackActions(),
@@ -212,7 +213,7 @@ fun CollectionScreen(
                                 appSurface,
                                 onArtist,
                                 onPlayOrPause,
-                                onShuffle,
+                                onCycleMode,
                                 onToggleOffline,
                                 onShare,
                             )
@@ -262,7 +263,7 @@ private fun Header(
     appSurface: Color,
     onArtist: (String) -> Unit,
     onPlayOrPause: () -> Unit,
-    onShuffle: () -> Unit,
+    onCycleMode: () -> Unit,
     onToggleOffline: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -312,7 +313,7 @@ private fun Header(
             }
             Details(state)
         }
-        Actions(state, title, onPlayOrPause, onShuffle, onToggleOffline, onShare)
+        Actions(state, title, onPlayOrPause, onCycleMode, onToggleOffline, onShare)
     }
 }
 
@@ -362,7 +363,7 @@ private fun Actions(
     state: CollectionUiState,
     title: String,
     onPlayOrPause: () -> Unit,
-    onShuffle: () -> Unit,
+    onCycleMode: () -> Unit,
     onToggleOffline: () -> Unit,
     onShare: () -> Unit,
 ) {
@@ -393,12 +394,7 @@ private fun Actions(
             Icon(painterResource(R.drawable.ic_player_share), if (state.playlist != null) "Share playlist" else "Share album", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onShuffle, enabled = state.tracks.isNotEmpty()) {
-            Icon(
-                painterResource(DowntifyIcons.Shuffle), stringResource(R.string.collection_shuffle),
-                Modifier.size(22.dp), tint = scheme.onPrimaryContainer,
-            )
-        }
+        PlaybackModeButton(state.mode, onCycleMode, enabled = state.tracks.isNotEmpty())
         FilledIconButton(
             onClick = onPlayOrPause,
             enabled = state.tracks.isNotEmpty(),
@@ -466,7 +462,7 @@ private fun AlbumPreview() {
             onArtist = {},
             onPlay = {},
             onPlayOrPause = {},
-            onShuffle = {},
+            onCycleMode = {},
             modifier = Modifier.statusBarsPadding(),
         )
     }

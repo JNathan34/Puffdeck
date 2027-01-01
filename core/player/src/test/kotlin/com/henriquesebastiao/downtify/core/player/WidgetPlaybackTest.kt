@@ -36,11 +36,9 @@ class WidgetPlaybackTest {
         size = 100, added = 0, hasCover = false, playlists = emptyList(),
     )
 
-    @Test fun albumTileReplacesTheQueueAndResetsPlaybackMode() {
+    @Test fun albumTileAndSongSelectionRespectPlaybackMode() {
         val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).setLooper(Looper.getMainLooper()).build()
         try {
-            player.shuffleModeEnabled = true
-            player.repeatMode = Player.REPEAT_MODE_ONE
             val album = Album("album", "Title", "Artist", "artist", "2026", listOf(song, song.copy(id = "two")), 1)
             playWidgetAlbum(player, album, "https://fixture.test")
             assertEquals("one", player.currentMediaItem?.mediaId)
@@ -49,6 +47,18 @@ class WidgetPlaybackTest {
             assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
             assertFalse(player.shuffleModeEnabled)
             assertEquals(true, player.playWhenReady)
+
+            WidgetAction.MODE.applyTo(player)
+            playWidgetAlbum(player, album, "https://fixture.test")
+            assertEquals(true, player.shuffleModeEnabled)
+            assertEquals(2, PlayOrder.fromCurrent(player).size)
+            player.setMusicQueue(album.tracks.map { MediaItems.from(it, "https://fixture.test") }, 1)
+            assertEquals("two", player.currentMediaItem?.mediaId)
+            assertEquals(true, player.shuffleModeEnabled)
+            WidgetAction.MODE.applyTo(player)
+            playWidgetAlbum(player, album, "https://fixture.test")
+            assertEquals(Player.REPEAT_MODE_ONE, player.repeatMode)
+            assertFalse(player.shuffleModeEnabled)
         } finally {
             player.release()
         }

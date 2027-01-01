@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.37", "See what plays next",
+        improved = "Tap the arrows to shuffle, loop one song or play in order. The active mode lights up across your music screens.",
+        fixed = "Changing mode keeps your song, queue and playback position.",
+    ),
+    VersionEntry(
         "0.10.36", "Share music with friends",
         improved = "Search your friends, send songs, albums and playlists to recent chats, or copy a link and share it in another app.",
     ),

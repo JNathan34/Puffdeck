@@ -96,6 +96,7 @@ class PlayerController @Inject constructor(
                 it.stream?.videoId,
                 it.isPlaying,
                 it.context,
+                it.mode,
             )
         }
         .distinctUntilChanged()
@@ -192,22 +193,21 @@ class PlayerController @Inject constructor(
         player.play()
     }
 
-    /** Plays [tracks] from [startIndex] as the new queue, remembering where they came from. */
-    fun play(tracks: List<Track>, startIndex: Int, from: PlaybackContext, shuffle: Boolean = false) {
+    /** A null index starts at the head of the active play order. A row tap always plays that song. */
+    fun play(tracks: List<Track>, startIndex: Int?, from: PlaybackContext) {
         if (tracks.isEmpty()) return
         main.launch {
             val player = connect()
             val baseUrl = sessions.current?.baseUrl
-            val start = if (shuffle && startIndex == 0) tracks.indices.random() else startIndex.coerceIn(tracks.indices)
-            player.setMediaItems(tracks.map { MediaItems.from(it, baseUrl) }, start, C.TIME_UNSET)
+            val items = tracks.map { MediaItems.from(it, baseUrl) }
+            val start = startIndex?.coerceIn(tracks.indices)
+            player.setMusicQueue(items, start)
             player.setPlaybackSpeed(1f)
-            player.repeatMode = Player.REPEAT_MODE_OFF
-            player.shuffleModeEnabled = shuffle
             player.playlistMetadata = MediaItems.contextMetadata(from)
             player.prepare()
             player.play()
             mutableState.update { it.copy(error = null) }
-            recents.record(from, tracks[start].takeIf { it.hasCover }?.id ?: tracks.firstOrNull { it.hasCover }?.id)
+            recents.record(from, tracks[start ?: 0].takeIf { it.hasCover }?.id ?: tracks.firstOrNull { it.hasCover }?.id)
         }
     }
 
@@ -217,19 +217,13 @@ class PlayerController @Inject constructor(
      * alike. Streaming rows never reach [recents]: there is no library id
      * to remember them by.
      */
-    fun playStreams(entries: List<StreamEntry>, startIndex: Int, from: PlaybackContext, shuffle: Boolean = false) {
+    fun playStreams(entries: List<StreamEntry>, startIndex: Int, from: PlaybackContext) {
         if (entries.isEmpty()) return
         main.launch {
             val player = connect()
-            val start = if (shuffle && startIndex == 0) {
-                entries.indices.random()
-            } else {
-                startIndex.coerceIn(entries.indices)
-            }
-            player.setMediaItems(entries.map { MediaItems.stream(it.song, it.videoId) }, start, C.TIME_UNSET)
+            val start = startIndex.coerceIn(entries.indices)
+            player.setMusicQueue(entries.map { MediaItems.stream(it.song, it.videoId) }, start)
             player.setPlaybackSpeed(1f)
-            player.repeatMode = Player.REPEAT_MODE_OFF
-            player.shuffleModeEnabled = shuffle
             player.playlistMetadata = MediaItems.contextMetadata(from)
             player.prepare()
             player.play()
@@ -474,6 +468,11 @@ class PlayerController @Inject constructor(
 
 /** One not-downloaded row with the video the server streams for it. */
 data class StreamEntry(val song: RemoteSong, val videoId: String)
+
+/** Let Media3 start at the head of the shuffled order unless the listener picked a song. */
+internal fun Player.setMusicQueue(items: List<MediaItem>, index: Int? = null) {
+    if (index == null) setMediaItems(items, true) else setMediaItems(items, index, C.TIME_UNSET)
+}
 
 /** Never leave shuffle and repeat active together, including after a remote mode change. */
 internal fun advanceMode(player: Player) {

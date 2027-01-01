@@ -9,6 +9,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.player.PlaybackMode
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -34,6 +35,7 @@ data class CollectionUiState(
     val playlist: Playlist? = null,
     val currentTrackId: String? = null,
     val isPlaying: Boolean = false,
+    val mode: PlaybackMode = PlaybackMode.Normal,
     /** This album/playlist is what's loaded in the player. */
     val isCurrentContext: Boolean = false,
     val likedIds: Set<String> = emptySet(),
@@ -91,6 +93,7 @@ class CollectionViewModel @Inject constructor(
             kind = kind,
             currentTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
+            mode = playing.mode,
             likedIds = liked.toSet(),
         )
         val state = when (kind) {
@@ -141,17 +144,17 @@ class CollectionViewModel @Inject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(kind = kind))
 
-    fun play(index: Int, shuffle: Boolean = false) {
+    fun play(index: Int?) {
         val state = uiState.value
-        player.play(state.tracks, index, context(state.title), shuffle)
+        player.play(state.tracks, index, context(state.title))
     }
 
     /** The big play button: pause/resume when this is what's playing, else play from the top. */
     fun playOrPause() {
-        if (uiState.value.isCurrentContext) player.togglePlayPause() else play(0)
+        if (uiState.value.isCurrentContext) player.togglePlayPause() else play(null)
     }
 
-    fun shuffle() = play(0, shuffle = true)
+    fun cycleMode() = player.cycleMode()
 
     fun addToQueue(track: Track) = player.addToQueue(track)
 

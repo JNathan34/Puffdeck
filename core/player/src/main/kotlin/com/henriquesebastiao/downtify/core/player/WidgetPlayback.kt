@@ -122,11 +122,8 @@ class WidgetPlayback @Inject constructor(
 }
 
 internal fun playWidgetAlbum(player: Player, album: Album, baseUrl: String) {
-    // Reset position explicitly. With shuffle active, resetPosition=true can select a random first item.
-    player.setMediaItems(album.tracks.map { MediaItems.from(it, baseUrl) }, 0, 0L)
+    player.setMusicQueue(album.tracks.map { MediaItems.from(it, baseUrl) })
     player.setPlaybackSpeed(1f)
-    player.repeatMode = Player.REPEAT_MODE_OFF
-    player.shuffleModeEnabled = false
     player.playlistMetadata = MediaItems.contextMetadata(PlaybackContext(PlaybackContextType.Album, album.id, album.title))
     player.prepare()
     player.play()

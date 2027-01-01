@@ -24,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.ui.common.PlaybackModeButton
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
@@ -81,7 +81,7 @@ fun ArtistRoute(
         onAlbum = onAlbum,
         onPlay = viewModel::play,
         onPlayOrPause = viewModel::playOrPause,
-        onShuffle = viewModel::shuffle,
+        onCycleMode = viewModel::cycleMode,
         trackActions = TrackActions(
             onToggleLike = viewModel::toggleLike,
             onAddToQueue = viewModel::addToQueue,
@@ -104,7 +104,7 @@ fun ArtistScreen(
     onAlbum: (String) -> Unit,
     onPlay: (Int) -> Unit,
     onPlayOrPause: () -> Unit,
-    onShuffle: () -> Unit,
+    onCycleMode: () -> Unit,
     modifier: Modifier = Modifier,
     trackActions: TrackActions = TrackActions(),
 ) {
@@ -171,7 +171,7 @@ fun ArtistScreen(
                         )
                     }
                 }
-                item(key = "actions") { Actions(state, artist.name, onPlayOrPause, onShuffle) }
+                item(key = "actions") { Actions(state, artist.name, onPlayOrPause, onCycleMode) }
                 if (artist.albums.isNotEmpty()) {
                     item(key = "albums-header") { SectionHeader(stringResource(R.string.artist_albums)) }
                     item(key = "albums") {
@@ -217,16 +217,14 @@ fun ArtistScreen(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Actions(state: ArtistUiState, name: String, onPlayOrPause: () -> Unit, onShuffle: () -> Unit) {
+private fun Actions(state: ArtistUiState, name: String, onPlayOrPause: () -> Unit, onCycleMode: () -> Unit) {
     val playing = state.isCurrentContext && state.isPlaying
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
     ) {
-        IconButton(onClick = onShuffle) {
-            Icon(painterResource(DowntifyIcons.Shuffle), stringResource(R.string.collection_shuffle), Modifier.size(22.dp))
-        }
+        PlaybackModeButton(state.mode, onCycleMode, enabled = state.songs.isNotEmpty())
         FilledIconButton(
             onClick = onPlayOrPause,
             shapes = IconButtonShapes(shape = CircleShape, pressedShape = RoundedCornerShape(16.dp)),
@@ -257,7 +255,7 @@ private fun ArtistPreview() {
             onAlbum = {},
             onPlay = {},
             onPlayOrPause = {},
-            onShuffle = {},
+            onCycleMode = {},
         )
     }
 }

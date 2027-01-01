@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.Playlist
+import com.henriquesebastiao.downtify.core.player.PlaybackMode
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import com.henriquesebastiao.downtify.ui.common.TrackActions
 import java.io.File
@@ -31,6 +32,8 @@ class CollectionLayoutTest {
 
     private fun layout(name: String, album: Boolean = false, light: Boolean = false) {
         val playing = mutableStateOf(true)
+        val modes = listOf(PlaybackMode.Normal, PlaybackMode.Shuffle, PlaybackMode.Loop)
+        val step = mutableStateOf(0)
         val title = if (album) "Glass Harbor" else "Watermelon"
         val state = CollectionUiState(
             loading = false, title = title,
@@ -45,9 +48,9 @@ class CollectionLayoutTest {
         compose.setContent {
             DowntifyTheme(groove = !light, darkTheme = !light) {
                 CollectionScreen(
-                    state = state.copy(isPlaying = playing.value),
+                    state = state.copy(isPlaying = playing.value, mode = modes[step.value]),
                     onBack = {}, onArtist = {}, onPlay = {}, onPlayOrPause = { playing.value = !playing.value },
-                    onShuffle = {}, trackActions = TrackActions(onAddToQueue = { queued = it.id }),
+                    onCycleMode = { step.value = (step.value + 1) % modes.size }, trackActions = TrackActions(onAddToQueue = { queued = it.id }),
                 )
             }
         }
@@ -56,7 +59,7 @@ class CollectionLayoutTest {
         fun centre(label: String) = button(label).fetchSemanticsNode().boundsInRoot.center.y
         val y = centre("Pause $title")
         assertEquals(y, centre("Download"), 1f)
-        assertEquals(y, centre("Shuffle"), 1f)
+        assertEquals(y, centre("Shuffle, off"), 1f)
         if (!album) assertEquals(y, centre("Share playlist"), 1f)
 
         fun checkRows() {
@@ -75,6 +78,20 @@ class CollectionLayoutTest {
                 image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
         }
+        button("Shuffle, off").assertIsNotSelected().performClick()
+        for (label in listOf("Shuffle, on", "Repeat one")) {
+            button(label).assertIsSelected()
+            assertEquals(y, centre(label), 1f)
+            button("Pause $title").assertExists()
+            System.getenv("SOUND_PREVIEWS")?.let { dir ->
+                val image = compose.onRoot().captureToImage().asAndroidBitmap()
+                File(dir, "mode-$name-" + step.value + ".png").outputStream().use {
+                    image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            button(label).performClick()
+        }
+        button("Shuffle, off").assertIsNotSelected()
         button("Pause $title").performClick()
         assertEquals(y, centre("Play $title"), 1f)
         checkRows()

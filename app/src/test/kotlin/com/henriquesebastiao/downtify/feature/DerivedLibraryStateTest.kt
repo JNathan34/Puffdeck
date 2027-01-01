@@ -19,6 +19,10 @@ import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.player.NowPlayingRef
 import com.henriquesebastiao.downtify.core.player.PlayerController
+import com.henriquesebastiao.downtify.core.player.PlaybackMode
+import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.feature.artist.ArtistViewModel
+import com.henriquesebastiao.downtify.feature.collection.CollectionViewModel
 import com.henriquesebastiao.downtify.core.player.RemotePlayback
 import com.henriquesebastiao.downtify.feature.library.LibraryViewModel
 import com.henriquesebastiao.downtify.feature.search.SearchViewModel
@@ -114,20 +118,49 @@ class DerivedLibraryStateTest {
     }
 
     @Test
+    fun artistAndPlaylistObserveTheSameModeEvenWhenPaused() = runTest(dispatcher) {
+        every { player.cycleMode() } just Runs
+        val offline = mockk<OfflineRepository>()
+        every { offline.state } returns MutableStateFlow(null)
+        playlists.value = listOf(Playlist("Mix", false, "", listOf("a", "b")))
+        val playlist = CollectionViewModel(SavedStateHandle(mapOf("name" to "Mix")), repository, player, offline)
+        val artist = ArtistViewModel(SavedStateHandle(mapOf("artistId" to "artist")), repository, player)
+        viewModels.put("playlist", playlist)
+        viewModels.put("artist", artist)
+        playlist.uiState.test {
+            val collection = this
+            assertEquals(2, matching { !it.loading }.tracks.size)
+            artist.uiState.test {
+                assertEquals(2, matching { !it.loading }.songs.size)
+                playlist.cycleMode()
+                playing.value = NowPlayingRef(trackId = "a", mode = PlaybackMode.Shuffle)
+                assertEquals(PlaybackMode.Shuffle, collection.awaitItem().mode)
+                assertEquals(PlaybackMode.Shuffle, awaitItem().mode)
+                artist.cycleMode()
+                playing.value = playing.value.copy(mode = PlaybackMode.Loop)
+                assertEquals(PlaybackMode.Loop, collection.awaitItem().mode)
+                assertEquals(PlaybackMode.Loop, awaitItem().mode)
+                verify(exactly = 2) { player.cycleMode() }
+                verify(exactly = 0) { player.play(any(), any(), any()) }
+            }
+        }
+    }
+
+    @Test
     fun likedTabKeepsLikeOrderAndPlaysOnlyAvailableLikes() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val model = LibraryViewModel(repository, settings, mockk<SyncCoordinator>(), player, saved)
         viewModels.put("subject", model)
         likes.value = listOf("b", "missing", "a")
         playlists.value = listOf(Playlist("Likes", true, "", likes.value), Playlist("Mix", false, "", listOf("a")))
-        every { player.play(any(), any(), any(), any()) } just Runs
+        every { player.play(any(), any(), any()) } just Runs
         model.selectTab(LibraryTab.Liked)
         model.uiState.test {
             val state = matching { !it.loading && it.tab == LibraryTab.Liked }
             assertEquals(listOf("b", "a"), state.likedSongs.map { it.id })
             assertEquals(listOf("Mix"), state.playlists.map { it.playlist.name })
             model.playSong(LibraryTab.Liked, 1)
-            verify { player.play(state.likedSongs, 1, PlaybackContext(PlaybackContextType.Liked, "", ""), false) }
+            verify { player.play(state.likedSongs, 1, PlaybackContext(PlaybackContextType.Liked, "", "")) }
             likes.value = emptyList()
             matching { it.likedSongs.isEmpty() }
             cancelAndIgnoreRemainingEvents()

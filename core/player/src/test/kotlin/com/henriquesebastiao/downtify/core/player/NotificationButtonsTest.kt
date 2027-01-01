@@ -187,6 +187,31 @@ class NotificationButtonsTest {
     }
 
     @Test
+    fun modeFollowsNotificationWidgetAndPlayerWithoutChangingTheQueue() = withPlayer { player, _ ->
+        val app = RuntimeEnvironment.getApplication()
+        player.setMediaItems(List(4, ::song), 1, 17_000L)
+        fun checkMode(shuffle: Boolean, repeat: Int, icon: Int) {
+            assertEquals(shuffle, player.shuffleModeEnabled)
+            assertEquals(repeat, player.repeatMode)
+            assertEquals("1", player.currentMediaItem?.mediaId)
+            assertEquals(17_000L, player.currentPosition)
+            assertFalse(player.playWhenReady)
+            assertEquals(List(4) { it.toString() }, List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId })
+            val buttons = notificationButtons(app, NotificationState.read(player), NotificationControls(), false)
+            assertEquals(icon, buttons.single { it.sessionCommand?.customAction == NOTIFICATION_SHUFFLE }.icon)
+        }
+        repeat(2) { round ->
+            checkMode(false, Player.REPEAT_MODE_OFF, CommandButton.ICON_SHUFFLE_OFF)
+            handleNotificationAction(player, NOTIFICATION_SHUFFLE)
+            checkMode(true, Player.REPEAT_MODE_OFF, CommandButton.ICON_SHUFFLE_ON)
+            if (round == 0) handleNotificationAction(player, NOTIFICATION_SHUFFLE) else WidgetAction.MODE.applyTo(player)
+            checkMode(false, Player.REPEAT_MODE_ONE, CommandButton.ICON_REPEAT_ONE)
+            if (round == 0) handleNotificationAction(player, NOTIFICATION_SHUFFLE) else advanceMode(player)
+            checkMode(false, Player.REPEAT_MODE_OFF, CommandButton.ICON_SHUFFLE_OFF)
+        }
+    }
+
+    @Test
     fun extrasFollowLikesAndPlaybackMode() = withPlayer { player, _ ->
         player.setMediaItem(song(1))
         val app = RuntimeEnvironment.getApplication()

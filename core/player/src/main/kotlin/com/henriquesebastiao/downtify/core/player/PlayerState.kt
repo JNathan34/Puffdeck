@@ -6,6 +6,9 @@ import com.henriquesebastiao.downtify.core.model.Track
 
 enum class RepeatMode { Off, All, One }
 
+/** Repeat all is also possible when a connected media controller sets it. */
+enum class PlaybackMode { Normal, Shuffle, Loop, RepeatAll }
+
 /**
  * One queue row. [index] is its place in the player's list (what skipping to
  * it or removing it takes); [queued] marks a song the user added to the queue.
@@ -74,6 +77,14 @@ data class PlayerState(
     /** The last playback error, for a message; cleared by the next track. */
     val error: PlaybackError? = null,
 ) {
+    val mode: PlaybackMode
+        get() = when {
+            repeat == RepeatMode.One -> PlaybackMode.Loop
+            repeat == RepeatMode.All -> PlaybackMode.RepeatAll
+            shuffle -> PlaybackMode.Shuffle
+            else -> PlaybackMode.Normal
+        }
+
     val hasMedia: Boolean get() = track != null || episode != null || stream != null
     val progress: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
 }
@@ -101,4 +112,5 @@ data class NowPlayingRef(
     val streamVideoId: String? = null,
     val isPlaying: Boolean = false,
     val context: PlaybackContext? = null,
+    val mode: PlaybackMode = PlaybackMode.Normal,
 )

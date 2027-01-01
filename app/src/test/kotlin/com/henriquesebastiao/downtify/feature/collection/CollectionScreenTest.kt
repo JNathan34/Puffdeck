@@ -34,7 +34,7 @@ class CollectionScreenTest {
         state: CollectionUiState,
         onPlay: (Int) -> Unit = {},
         onPlayOrPause: () -> Unit = {},
-        onShuffle: () -> Unit = {},
+        onCycleMode: () -> Unit = {},
         onToggleOffline: () -> Unit = {},
         onOptions: () -> Unit = {},
     ) {
@@ -46,7 +46,7 @@ class CollectionScreenTest {
                     onArtist = {},
                     onPlay = onPlay,
                     onPlayOrPause = onPlayOrPause,
-                    onShuffle = onShuffle,
+                    onCycleMode = onCycleMode,
                     onToggleOffline = onToggleOffline,
                     onOptions = onOptions,
                 )
@@ -59,9 +59,9 @@ class CollectionScreenTest {
         var played = 0
         var shuffled = 0
         var offline = 0
-        show(state, onPlayOrPause = { played++ }, onShuffle = { shuffled++ }, onToggleOffline = { offline++ })
+        show(state, onPlayOrPause = { played++ }, onCycleMode = { shuffled++ }, onToggleOffline = { offline++ })
         compose.onNodeWithContentDescription("Play ${album.title}").performClick()
-        compose.onNodeWithContentDescription("Shuffle").performClick()
+        compose.onNodeWithContentDescription("Shuffle, off").performClick()
         compose.onNodeWithContentDescription("Download").performClick()
         assertEquals(listOf(1, 1, 1), listOf(played, shuffled, offline))
     }

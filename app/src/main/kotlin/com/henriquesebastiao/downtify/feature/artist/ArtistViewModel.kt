@@ -8,6 +8,7 @@ import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.player.PlaybackMode
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -24,6 +25,7 @@ data class ArtistUiState(
     val songs: List<Track> = emptyList(),
     val currentTrackId: String? = null,
     val isPlaying: Boolean = false,
+    val mode: PlaybackMode = PlaybackMode.Normal,
     val isCurrentContext: Boolean = false,
     val likedIds: Set<String> = emptySet(),
 )
@@ -50,23 +52,24 @@ class ArtistViewModel @Inject constructor(
             songs = inAlbums + loose,
             currentTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
+            mode = playing.mode,
             isCurrentContext =
                 playing.context?.let { it.type == PlaybackContextType.Artist && it.refId == artistId } == true,
             likedIds = liked.toSet(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ArtistUiState())
 
-    fun play(index: Int, shuffle: Boolean = false) {
+    fun play(index: Int?) {
         val state = uiState.value
         val artist = state.artist ?: return
-        player.play(state.songs, index, PlaybackContext(PlaybackContextType.Artist, artist.id, artist.name), shuffle)
+        player.play(state.songs, index, PlaybackContext(PlaybackContextType.Artist, artist.id, artist.name))
     }
 
     fun playOrPause() {
-        if (uiState.value.isCurrentContext) player.togglePlayPause() else play(0)
+        if (uiState.value.isCurrentContext) player.togglePlayPause() else play(null)
     }
 
-    fun shuffle() = play(0, shuffle = true)
+    fun cycleMode() = player.cycleMode()
 
     fun addToQueue(track: Track) = player.addToQueue(track)
 

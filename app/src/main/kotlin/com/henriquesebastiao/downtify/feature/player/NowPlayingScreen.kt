@@ -66,7 +66,7 @@ import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.core.player.PlaybackError
 import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingEpisode
-import com.henriquesebastiao.downtify.core.player.RepeatMode
+import com.henriquesebastiao.downtify.ui.common.PlaybackModeButton
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 
 /** Everything Now Playing can ask for. */
@@ -333,25 +333,7 @@ internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, comp
                 Text(speed, style = MaterialTheme.typography.labelMedium)
             }
         } else {
-            val repeat = state.repeat
-            val label = when {
-                repeat == RepeatMode.One -> R.string.player_repeat_one
-                repeat == RepeatMode.All -> R.string.player_repeat_all
-                state.shuffle -> R.string.player_shuffle_on
-                else -> R.string.player_shuffle_off
-            }
-            val icon = when (repeat) {
-                RepeatMode.One -> DowntifyIcons.RepeatOne
-                RepeatMode.All -> DowntifyIcons.Repeat
-                else -> DowntifyIcons.Shuffle
-            }
-            IconButton(onClick = actions.onCycleMode) {
-                val active = state.shuffle || repeat != RepeatMode.Off
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(painterResource(icon), stringResource(label), tint = if (active) scheme.primary else playerContent())
-                    if (active) Surface(Modifier.size(5.dp), shape = CircleShape, color = scheme.primary) {}
-                }
-            }
+            PlaybackModeButton(state.mode, actions.onCycleMode)
         }
         IconButton(onClick = if (episode) actions.onSkipBack else actions.onPrevious) {
             Icon(painterResource(if (episode) DowntifyIcons.SkipBack else DowntifyIcons.Previous),
