@@ -19,6 +19,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +48,11 @@ sealed interface ConnectError {
     data class TooManyAttempts(val secondsLeft: Int) : ConnectError
 }
 
-enum class AccountPage { Login, Signup, VerifySignup, Pending, Forgot, Verify, Changed }
+enum class AccountPage { Login, Signup, SignupPassword, VerifySignup, Pending, Forgot, Verify, Changed }
+
+enum class UsernameCheck { Idle, Checking, Available, Taken, Unavailable }
+
+private val usernamePattern = Regex("[A-Za-z0-9._-]{3,32}")
 
 data class ConnectUiState(
     val page: AccountPage = AccountPage.Login,
@@ -60,6 +65,7 @@ data class ConnectUiState(
     val step: ConnectStep = ConnectStep.Address,
     val address: String = "",
     val username: String = "",
+    val usernameCheck: UsernameCheck = UsernameCheck.Idle,
     val password: String = "",
     val discovered: List<DiscoveredServer> = emptyList(),
     val searching: Boolean = true,
@@ -72,14 +78,19 @@ data class ConnectUiState(
     val clientCertificate: String? = null,
 ) {
     val canReset: Boolean get() = !busy && validEmail && !cleartextWarning &&
-        resetCode.matches(Regex("[0-9]{6}")) && password.length in 8..256 && password == confirmPassword
+        resetCode.matches(Regex("[0-9]{6}")) && passwordsMatch
     val canConnect: Boolean get() = address.isNotBlank() && !busy
     val validEmail: Boolean get() = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val canSignIn: Boolean get() = (if (legacyLogin && page == AccountPage.Login)
-        email.trim().matches(Regex("[A-Za-z0-9._-]{3,32}")) else validEmail) && password.isNotEmpty() && !busy &&
+        usernamePattern.matches(email.trim()) else validEmail) && password.isNotEmpty() && !busy &&
         error !is ConnectError.TooManyAttempts
-    val canRequest: Boolean get() = validEmail && canSignIn && !cleartextWarning &&
-        username.matches(Regex("[A-Za-z0-9._-]{3,32}")) && password.length in 8..256
+    val validUsername: Boolean get() = usernamePattern.matches(username)
+    val canContinueSignup: Boolean get() = !busy && !cleartextWarning && validEmail && validUsername &&
+        usernameCheck != UsernameCheck.Taken && usernameCheck != UsernameCheck.Checking &&
+        (step as? ConnectStep.SignIn)?.info?.capabilities?.accountRequests == true
+    val passwordsMatch: Boolean get() = password.codePointCount(0, password.length) in 8..256 && password == confirmPassword
+    val canRequest: Boolean get() = canContinueSignup && passwordsMatch &&
+        (page == AccountPage.SignupPassword || page == AccountPage.VerifySignup)
     val canVerifySignup: Boolean get() = page == AccountPage.VerifySignup && canRequest &&
         resetCode.matches(Regex("[0-9]{6}"))
 }
@@ -112,6 +123,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         private set
     private var resendTimer: Job? = null
     private var countdown: Job? = null
+    private var usernameLookup: Job? = null
 
     val uiState: StateFlow<ConnectUiState> = combine(
         form,
@@ -133,6 +145,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         // Drop the account details on sign-out, keeping the server address.
         viewModelScope.launch {
             server.signOutReason.filterNotNull().collect {
+                usernameLookup?.cancel()
                 username = ""
                 password = ""
                 email = ""
@@ -192,8 +205,35 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     }
 
     fun onUsernameChange(value: String) {
+        val state = form.value
+        val step = state.step as? ConnectStep.SignIn ?: return
+        if (state.page != AccountPage.Signup || state.busy || username == value) return
         username = value
-        form.update { it.copy(error = null) }
+        usernameLookup?.cancel()
+        val check = usernamePattern.matches(value) && step.info.capabilities.accountRequests && !state.cleartextWarning
+        form.update { it.copy(message = null, error = null,
+            usernameCheck = if (check) UsernameCheck.Checking else UsernameCheck.Idle) }
+        if (!check) return
+        usernameLookup = viewModelScope.launch {
+            delay(350)
+            val available = try {
+                withTimeoutOrNull(4_000) { server.signupUsernameAvailable(step.baseUrl, value) }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // Older servers can still validate the name when sending the code.
+                null
+            }
+            val result = when (available) {
+                true -> UsernameCheck.Available
+                false -> UsernameCheck.Taken
+                null -> UsernameCheck.Unavailable
+            }
+            form.update {
+                if (it.page == AccountPage.Signup && it.step == step && username == value)
+                    it.copy(usernameCheck = result) else it
+            }
+        }
     }
 
     fun onPasswordChange(value: String) {
@@ -209,17 +249,23 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     }
 
     fun changePage(page: AccountPage) {
-        if (form.value.busy) return
-        if (form.value.page == AccountPage.VerifySignup && page == AccountPage.Signup) {
-            clearReset()
-            form.update { it.copy(page = page, message = null, error = null, resendSeconds = 0) }
-            return
+        val current = form.value
+        if (current.busy || page == AccountPage.VerifySignup) return
+        if (page == AccountPage.SignupPassword) {
+            if (current.page != AccountPage.Signup && current.page != AccountPage.VerifySignup) return
+            if (!current.copy(email = email, username = username).canContinueSignup) return
         }
-        if (form.value.legacyLogin || page == AccountPage.Signup || form.value.page == AccountPage.Signup) email = ""
+        usernameLookup?.cancel()
+        val keepIdentity = page == AccountPage.SignupPassword ||
+            (page == AccountPage.Signup && (current.page == AccountPage.SignupPassword || current.page == AccountPage.VerifySignup))
+        if (!keepIdentity) {
+            if (current.legacyLogin || page == AccountPage.Signup || current.page == AccountPage.Signup) email = ""
+            username = ""
+        }
         password = ""
-        username = ""
         clearReset()
-        form.update { it.copy(page = page, legacyLogin = false, error = null, message = null, resendSeconds = 0) }
+        form.update { it.copy(page = page, legacyLogin = false, error = null, message = null, resendSeconds = 0,
+            usernameCheck = if (keepIdentity) current.usernameCheck else UsernameCheck.Idle) }
     }
 
     private fun clearReset() {
@@ -297,10 +343,10 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun request(resend: Boolean = false) {
         val step = form.value.step as? ConnectStep.SignIn ?: return
-        val fields = form.value.copy(email = email, username = username, password = password, resetCode = resetCode)
-        if (!step.info.capabilities.accountRequests || !fields.canRequest) return
-        if (fields.page != AccountPage.Signup && fields.page != AccountPage.VerifySignup) return
-        val sending = fields.page == AccountPage.Signup || resend
+        val fields = form.value.copy(email = email, username = username, password = password,
+            confirmPassword = confirmPassword, resetCode = resetCode)
+        if (!fields.canRequest || (resend && fields.page != AccountPage.VerifySignup)) return
+        val sending = fields.page == AccountPage.SignupPassword || resend
         if (sending && fields.resendSeconds > 0 || !sending && !fields.canVerifySignup) return
         form.update { it.copy(busy = true, message = null, error = null) }
         viewModelScope.launch {
@@ -315,7 +361,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
                 password = ""
                 username = ""
                 email = ""
-                form.update { it.copy(page = AccountPage.Pending, resendSeconds = 0) }
+                form.update { it.copy(page = AccountPage.Pending, resendSeconds = 0, usernameCheck = UsernameCheck.Idle) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -328,7 +374,13 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
                     503 -> "Couldn’t send the verification email. Check the address or contact the server owner."
                     else -> "Couldn't send your request. Check your connection and try again."
                 }
-                form.update { it.copy(message = message) }
+                if (e.httpStatus == 422) {
+                    clearReset()
+                    password = ""
+                    form.update { it.copy(page = AccountPage.Signup, usernameCheck = UsernameCheck.Idle, message = message) }
+                } else {
+                    form.update { it.copy(message = message) }
+                }
             } finally {
                 form.update { it.copy(busy = false) }
             }
@@ -344,7 +396,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun signIn() {
         val step = form.value.step as? ConnectStep.SignIn ?: return
-        if (!form.value.copy(email = email, password = password).canSignIn) return
+        if (form.value.page != AccountPage.Login || !form.value.copy(email = email, password = password).canSignIn) return
         form.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             val error = when (val result = server.signIn(step.baseUrl, step.info, email.trim(), password)) {

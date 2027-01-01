@@ -35,6 +35,8 @@ class SignupViewModelTest {
             every { signOutReason } returns MutableStateFlow(null)
             every { clientCertificate } returns MutableStateFlow(null)
             coEvery { probe(url) } returns ServerProbe.Result.Found(url, info)
+            coEvery { signupUsernameAvailable(url, "Lee") } returns true
+            coEvery { signupUsernameAvailable(url, "Taken") } returns false
             coEvery { sendSignupCode(url, "Lee", email) } returns true
             coEvery { requestAccess(url, "Lee", email, "example password", "001234") } returns true
         }
@@ -46,9 +48,39 @@ class SignupViewModelTest {
             model.connect()
             runCurrent()
             model.changePage(AccountPage.Signup)
-            model.onUsernameChange("Lee")
             model.onEmailChange(email)
+            model.onUsernameChange("Taken")
+            model.changePage(AccountPage.SignupPassword)
+            advanceTimeBy(351)
+            runCurrent()
+            assertEquals(UsernameCheck.Taken, model.uiState.value.usernameCheck)
+            model.changePage(AccountPage.SignupPassword)
+            assertEquals(AccountPage.Signup, model.uiState.value.page)
+            model.onUsernameChange("Lee1")
+            model.onUsernameChange("Lee")
+            advanceTimeBy(351)
+            runCurrent()
+            coVerify(exactly = 0) { server.signupUsernameAvailable(any(), "Lee1") }
+            assertEquals(UsernameCheck.Available, model.uiState.value.usernameCheck)
+            model.request()
+            model.changePage(AccountPage.SignupPassword)
+            runCurrent()
+            assertEquals(AccountPage.SignupPassword, model.uiState.value.page)
             model.onPasswordChange("example password")
+            model.request()
+            model.onConfirmPassword("example Password")
+            model.request()
+            runCurrent()
+            coVerify(exactly = 0) { server.sendSignupCode(any(), any(), any()) }
+            model.changePage(AccountPage.Signup)
+            assertEquals(email, model.email)
+            assertEquals("Lee", model.username)
+            assertEquals("", model.password)
+            assertEquals("", model.confirmPassword)
+            model.changePage(AccountPage.SignupPassword)
+            model.onPasswordChange("example password")
+            model.onConfirmPassword("example password")
+            model.request()
             model.request()
             runCurrent()
             assertEquals(AccountPage.VerifySignup, model.uiState.value.page)
@@ -70,6 +102,8 @@ class SignupViewModelTest {
             assertEquals(AccountPage.Pending, model.uiState.value.page)
             assertEquals("", model.resetCode)
             assertEquals("", model.password)
+            assertEquals("", model.confirmPassword)
+            assertEquals("", model.username)
         } finally {
             model.viewModelScope.cancel()
             Dispatchers.resetMain()

@@ -350,8 +350,12 @@ class SocialProfileTest {
                     { action, id -> if (action == "invite") invited = id })
             }
         }
-        compose.onNodeWithText("Username").performTextInput("@alex")
+        val field = compose.onNodeWithText("Username")
+        field.assert(!hasText("@"))
+        field.performTextInput("@alex")
+        field.assertTextContains("alex").assert(!hasText("@alex"))
         compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("@alex").assertIsDisplayed()
         compose.onNodeWithText("@alexandra").assertIsDisplayed()
         screenshot("addfriend")
         compose.onNodeWithText("Add").performClick()

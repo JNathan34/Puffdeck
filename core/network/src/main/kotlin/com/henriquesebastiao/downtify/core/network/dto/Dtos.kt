@@ -109,6 +109,10 @@ data class AccountRequest(
     val username: String, val email: String, val password: String, val code: String,
 )
 @Serializable
+data class SignupUsername(val username: String)
+@Serializable
+data class SignupAvailability(val available: Boolean)
+@Serializable
 data class SignupEmail(val username: String, val email: String)
 @Serializable
 data class SignupCodeResponse(val accepted: Boolean)

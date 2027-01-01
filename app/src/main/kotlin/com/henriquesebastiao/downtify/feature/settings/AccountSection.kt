@@ -21,7 +21,6 @@ import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.network.AccountDetails
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
-import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
 import com.henriquesebastiao.downtify.ui.common.bareUsername
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -226,7 +225,7 @@ internal fun AccountForm(
             OutlinedTextField(username, { value ->
                 val bare = value.bareUsername()
                 if (bare.length <= 32) username = bare
-            }, width, enabled = !busy, visualTransformation = UsernameTransformation,
+            }, width, enabled = !busy,
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false),
                 label = { Text("Username") }, isError = !validUser, singleLine = true, shape = shape)
             if (!validUser) Text("Use 3–32 letters, digits, dots, dashes or underscores.", color = MaterialTheme.colorScheme.error)

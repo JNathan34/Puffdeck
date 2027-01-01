@@ -28,7 +28,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.*
 import com.henriquesebastiao.downtify.core.network.*
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
-import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
 import com.henriquesebastiao.downtify.ui.common.asHandle
 import com.henriquesebastiao.downtify.ui.common.bareUsername
 import kotlinx.coroutines.CancellationException
@@ -207,7 +206,7 @@ internal fun AddFriendScreen(
     }) { insets ->
         Column(Modifier.padding(insets).padding(horizontal = 16.dp).imePadding()) {
             OutlinedTextField(query, { query = it.bareUsername().take(32) }, Modifier.fillMaxWidth().focusRequester(focus),
-                singleLine = true, shape = CircleShape, label = { Text("Username") }, visualTransformation = UsernameTransformation,
+                singleLine = true, shape = CircleShape, label = { Text("Username") },
                 leadingIcon = { Icon(painterResource(DowntifyIcons.Search), null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton(onClick = { query = "" }) {

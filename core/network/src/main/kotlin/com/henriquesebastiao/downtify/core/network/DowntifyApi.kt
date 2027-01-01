@@ -68,6 +68,10 @@ interface DowntifyApi {
     @POST("api/auth/password-reset/confirm")
     suspend fun confirmReset(@Body body: ResetConfirmation): ResetResponse
 
+    @POST("api/auth/signup/username")
+    suspend fun checkSignupUsername(@Body body: com.henriquesebastiao.downtify.core.network.dto.SignupUsername):
+        com.henriquesebastiao.downtify.core.network.dto.SignupAvailability
+
     @POST("api/auth/signup/code")
     suspend fun sendSignupCode(@Body body: com.henriquesebastiao.downtify.core.network.dto.SignupEmail):
         com.henriquesebastiao.downtify.core.network.dto.SignupCodeResponse

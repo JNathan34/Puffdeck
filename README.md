@@ -21,11 +21,11 @@ Stream music from your own server, download albums for offline listening and bui
 
 Enter your server address on first launch. **Connect** opens the email and password form directly. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
 
-**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password.
+**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose [**Sign up**](docs/images/signup.png), enter an email address and username, then tap **Next**. [Type your password twice](docs/images/signup-password.png) and choose **Send code**. Enter the [six-digit code](docs/images/signup-code.png) from your email. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password.
 
 ### Account details
 
-Open [**Settings → Account**](docs/images/account-details.png) to edit your display name, username, email and optional date of birth. Type eight digits in day, month, year order and the app adds the slashes. Usernames show an @ automatically. You can paste a username with or without it. Only your display name and username appear on your social profile. Adding or changing an email requires your current password.
+Open [**Settings → Account**](docs/images/account-details.png) to edit your display name, username, email and optional date of birth. Type eight digits in day, month, year order and the app adds the slashes. Username fields accept pasted handles and remove the leading @. Your profile still shows @ before your username. Only your display name and username appear on your social profile. Adding or changing an email requires your current password.
 
 Already have a username but no email? Select **No email yet? Use username** at login. Simply Sound prompts you to add an email for sign-in and password recovery. Tap **Later** to continue for this session. Account settings require Simply Sound Server 1bd8f6b6 or newer.
 

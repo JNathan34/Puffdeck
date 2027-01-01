@@ -66,6 +66,19 @@ class SignInClientTest {
     }
 
     @Test
+    fun `availability checks only send the username`() = runTest {
+        val api = ApiFactory(OkHttpClient()).create(base())
+        for (available in listOf(false, true)) {
+            server.enqueue(MockResponse.Builder().body("""{"available":$available}""").build())
+            val result = api.checkSignupUsername(com.henriquesebastiao.downtify.core.network.dto.SignupUsername("lee"))
+            assertEquals(available, result.available)
+            val check = server.takeRequest()
+            assertEquals("/api/auth/signup/username", check.url.encodedPath)
+            assertEquals("""{"username":"lee"}""", check.body?.utf8())
+        }
+    }
+
+    @Test
     fun `an access request returns only pending status`() = runTest {
         server.enqueue(MockResponse.Builder().code(202).body("""{"accepted":true}""").build())
         server.enqueue(MockResponse.Builder().code(202).body("""{"pending":true}""").build())

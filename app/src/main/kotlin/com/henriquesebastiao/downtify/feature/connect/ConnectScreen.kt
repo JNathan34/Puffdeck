@@ -45,7 +45,6 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.ServerAddress
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
-import com.henriquesebastiao.downtify.ui.common.UsernameTransformation
 import com.henriquesebastiao.downtify.ui.common.bareUsername
 
 @Composable
@@ -159,7 +158,11 @@ fun ConnectScreen(
     val scheme = MaterialTheme.colorScheme
     val back: () -> Unit = {
         if (login) onBackToAddress()
-        else onPage(if (page == AccountPage.VerifySignup) AccountPage.Signup else AccountPage.Login)
+        else onPage(when (page) {
+            AccountPage.VerifySignup -> AccountPage.SignupPassword
+            AccountPage.SignupPassword -> AccountPage.Signup
+            else -> AccountPage.Login
+        })
     }
     BackHandler(enabled = !address) { if (!busy) back() }
     Surface(modifier.fillMaxSize(), color = scheme.background) {
@@ -183,6 +186,16 @@ fun ConnectScreen(
                                 Icon(painterResource(DowntifyIcons.Back), "Back")
                             }
                             Text("Simply Sound", fontWeight = FontWeight.Bold)
+                            val number = when (page) {
+                                AccountPage.Signup -> 1
+                                AccountPage.SignupPassword -> 2
+                                AccountPage.VerifySignup -> 3
+                                else -> null
+                            }
+                            if (number != null) {
+                                Spacer(Modifier.weight(1f))
+                                Text("Step $number of 3", color = scheme.primary, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
                     if (address || login) SoundMark(login)
@@ -210,7 +223,6 @@ fun ConnectScreen(
                         }
                         is ConnectStep.SignIn -> {
                             val capabilities = step.info.capabilities
-                            val signup = page == AccountPage.Signup
                             val canRequest = capabilities.accountRequests && !state.cleartextWarning
                             when (page) {
                                 AccountPage.Forgot -> {
@@ -233,7 +245,7 @@ fun ConnectScreen(
                                         Entry(state.confirmPassword, onConfirmPassword, "Confirm password", KeyboardType.Password,
                                             !busy, autofill = ContentType.NewPassword, submit = { if (state.canReset) onReset(false) })
                                     }
-                                    if (state.password.length !in 8..256) Hint("Use 8 to 256 characters.")
+                                    if (state.password.codePointCount(0, state.password.length) !in 8..256) Hint("Use 8 to 256 characters.")
                                     else if (state.confirmPassword.isNotEmpty() && state.confirmPassword != state.password) {
                                         Hint("Passwords do not match.", true)
                                     }
@@ -268,44 +280,63 @@ fun ConnectScreen(
                                     Hint("Your request is waiting for the server owner’s approval. Once approved, log in again to start listening.")
                                     MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
-                                AccountPage.Login, AccountPage.Signup -> {
-                                    if (signup) {
-                                        Headline("Sign up")
-                                        Hint("Verify your email before the server owner reviews your request.")
+                                AccountPage.Signup -> {
+                                    Headline("Sign up")
+                                    Hint("Enter your email and choose a username.")
+                                    val next = { if (state.canContinueSignup) onPage(AccountPage.SignupPassword) }
+                                    CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
+                                        Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
+                                            KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
+                                        Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
+                                            KeyboardType.Text, !busy, autofill = ContentType.NewUsername,
+                                            nameCheck = state.usernameCheck, submit = next)
                                     }
-                                    val valid = if (signup) canRequest && state.canRequest else state.canSignIn
-                                    val submit = if (signup) onRequest else onSignIn
+                                    when {
+                                        state.username.isNotEmpty() && !state.validUsername ->
+                                            Hint("Use 3 to 32 letters, numbers, dots, underscores or dashes.")
+                                        state.usernameCheck == UsernameCheck.Taken -> Hint("That username is taken.", true)
+                                        state.usernameCheck == UsernameCheck.Unavailable -> Hint("We’ll check your username when you request the code.")
+                                    }
+                                    Feedback(state)
+                                    MainAction("Next", state.canContinueSignup, busy, next)
+                                }
+                                AccountPage.SignupPassword -> {
+                                    Headline("Create a password")
+                                    Hint("Use 8 to 256 characters. We’ll send a code to ${state.email.trim()}.")
+                                    CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
+                                        Entry(state.password, onPasswordChange, stringResource(R.string.sign_in_password),
+                                            KeyboardType.Password, !busy, autofill = ContentType.NewPassword)
+                                        Entry(state.confirmPassword, onConfirmPassword, "Confirm password",
+                                            KeyboardType.Password, !busy, autofill = ContentType.NewPassword,
+                                            submit = { if (state.canRequest) onRequest() })
+                                    }
+                                    if (state.confirmPassword.isNotEmpty() && state.confirmPassword != state.password) {
+                                        Hint("Passwords do not match.", true)
+                                    }
+                                    Feedback(state)
+                                    MainAction("Send code", state.canRequest, busy, onRequest)
+                                }
+                                AccountPage.Login -> {
                                     // Keep password manager support without Compose's yellow fill.
                                     CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
-                                        if (!signup && state.legacyLogin) {
+                                        if (state.legacyLogin) {
                                             Entry(state.email, onEmail, stringResource(R.string.sign_in_username),
                                                 KeyboardType.Text, !busy, autofill = ContentType.Username)
                                         } else Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
                                             KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
-                                        if (signup) {
-                                            Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
-                                                KeyboardType.Text, !busy, autofill = ContentType.NewUsername)
-                                        }
                                         Entry(state.password, onPasswordChange, stringResource(R.string.sign_in_password),
-                                            KeyboardType.Password, !busy, autofill = if (signup) ContentType.NewPassword else ContentType.Password,
-                                            submit = { if (valid) submit() })
+                                            KeyboardType.Password, !busy, autofill = ContentType.Password,
+                                            submit = { if (state.canSignIn) onSignIn() })
                                     }
-                                    if (signup) Hint(when {
-                                        state.username.isNotEmpty() && !state.username.matches(Regex("[A-Za-z0-9._-]{3,32}")) ->
-                                            "Use 3 to 32 letters, numbers, dots, underscores or dashes."
-                                        state.password.length > 256 -> "Use up to 256 characters for your password."
-                                        else -> "Use at least 8 characters for your password."
-                                    })
                                     Feedback(state)
-                                    MainAction(if (signup) "Send code" else "Log in",
-                                        valid, busy, submit, if (signup) "Send code" else stringResource(R.string.sign_in_action))
-                                    if (!signup) TextButton(onToggleLegacy, enabled = !busy) {
+                                    MainAction("Log in", state.canSignIn, busy, onSignIn, stringResource(R.string.sign_in_action))
+                                    TextButton(onToggleLegacy, enabled = !busy) {
                                         Text(if (state.legacyLogin) "Log in with email" else "No email yet? Use username")
                                     }
-                                    if (!signup && capabilities.passwordReset && !state.cleartextWarning) {
+                                    if (capabilities.passwordReset && !state.cleartextWarning) {
                                         TextButton({ onPage(AccountPage.Forgot) }, enabled = !busy) { Text("Forgot password?") }
                                     }
-                                    if (!signup && canRequest) {
+                                    if (canRequest) {
                                         OutlinedButton(
                                             onClick = { onPage(AccountPage.Signup) },
                                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -346,7 +377,7 @@ private fun SoundMark(large: Boolean) {
 @Composable
 private fun Entry(
     value: String, change: (String) -> Unit, label: String, type: KeyboardType, enabled: Boolean,
-    autofill: ContentType? = null, submit: (() -> Unit)? = null,
+    autofill: ContentType? = null, nameCheck: UsernameCheck? = null, submit: (() -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
     val password = type == KeyboardType.Password
@@ -365,17 +396,20 @@ private fun Entry(
         keyboardOptions = KeyboardOptions(keyboardType = type, autoCorrectEnabled = false,
             imeAction = if (submit == null) ImeAction.Next else ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { submit?.invoke() }),
-        visualTransformation = when {
-            username -> UsernameTransformation
-            password && !visible -> PasswordVisualTransformation()
-            else -> VisualTransformation.None
+        visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
+        trailingIcon = when {
+            password -> ({
+                IconButton({ visible = !visible }) {
+                    Icon(painterResource(if (visible) DowntifyIcons.VisibilityOff else DowntifyIcons.Visibility),
+                        stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
+                }
+            })
+            nameCheck == UsernameCheck.Checking -> ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) })
+            nameCheck == UsernameCheck.Available -> ({
+                Icon(painterResource(DowntifyIcons.CheckCircle), "Username available", tint = MaterialTheme.colorScheme.primary)
+            })
+            else -> null
         },
-        trailingIcon = if (!password) null else ({
-            IconButton({ visible = !visible }) {
-                Icon(painterResource(if (visible) DowntifyIcons.VisibilityOff else DowntifyIcons.Visibility),
-                    stringResource(if (visible) R.string.sign_in_hide_password else R.string.sign_in_show_password))
-            }
-        }),
     )
 }
 

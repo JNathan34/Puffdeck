@@ -105,6 +105,11 @@ class ServerRepository @Inject constructor(
             com.henriquesebastiao.downtify.core.network.dto.ResetConfirmation(email.trim(), code, password),
         ).reset
 
+    suspend fun signupUsernameAvailable(url: String, username: String) =
+        apis.create(url).checkSignupUsername(
+            com.henriquesebastiao.downtify.core.network.dto.SignupUsername(username),
+        ).available
+
     suspend fun sendSignupCode(url: String, username: String, email: String) =
         apis.create(url).sendSignupCode(
             com.henriquesebastiao.downtify.core.network.dto.SignupEmail(username.trim(), email.trim()),

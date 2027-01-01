@@ -27,7 +27,7 @@ class AccountFormTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun eightDigitsAndPastedHandleAreFormattedOnlyForDisplay() {
+    fun birthdayAddsSeparatorsAndUsernameStripsPastedPrefix() {
         var submitted = emptyMap<String, String>()
         compose.setContent {
             DowntifyTheme(groove = true, darkTheme = true) {
@@ -39,8 +39,11 @@ class AccountFormTest {
             }
         }
         val date = compose.onNodeWithText("Date of birth (optional)")
-        compose.onNodeWithText("Username").performTextReplacement("@sam_w")
-        compose.onNodeWithText("@sam_w").assertIsDisplayed()
+        val username = compose.onNodeWithText("Username")
+        username.assertTextContains("listener")
+        username.performTextReplacement("@sam_w")
+        username.assertTextContains("sam_w")
+        compose.onNodeWithText("@sam_w").assertDoesNotExist()
         val save = compose.onNodeWithText("Save details")
         date.performTextInput("23")
         date.assertTextContains("23/")

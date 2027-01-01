@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.feature.connect
 
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -12,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Dp
@@ -242,31 +246,83 @@ class ConnectScreenTest {
         var submitted = ""
         show(ConnectUiState(step = accounts, legacyLogin = true, email = "listener"),
             onEmail = { submitted = it })
-        compose.onNodeWithText("@listener").assertIsDisplayed()
+        compose.onNodeWithText("listener").assertIsDisplayed()
+        compose.onNodeWithText("@listener").assertDoesNotExist()
         compose.onNodeWithText("Username").performTextReplacement("@lee")
         assertEquals("lee", submitted)
     }
 
-    @Test
-    fun aValidSignupRequestsAccessInsteadOfSigningIn() {
+    private val details = ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee",
+        email = "lee@example.com", usernameCheck = UsernameCheck.Available)
+
+    private fun preview(name: String) {
+        val dir = System.getenv("SOUND_PREVIEWS") ?: return
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(dir, "$name.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+    }
+
+    @Test fun signupStartsWithOnlyEmailAndBareUsername() {
+        var next: AccountPage? = null
+        show(details, onPage = { next = it }, onRequest = { error("no email before confirmation") })
+        compose.onNodeWithText("Lee").assertIsDisplayed()
+        compose.onNodeWithText("@Lee").assertDoesNotExist()
+        compose.onNodeWithText("Email address").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Username available").assertIsDisplayed()
+        compose.onNodeWithText("Password").assertDoesNotExist()
+        compose.onNodeWithText("Send code").assertDoesNotExist()
+        preview("signup-details")
+        compose.onNodeWithText("Next").assertIsEnabled().performClick()
+        assertEquals(AccountPage.SignupPassword, next)
+    }
+
+    @Test fun unavailableNamesAndInvalidEmailsCannotAdvance() {
+        assertTrue(!details.copy(email = "not an email").canContinueSignup)
+        assertTrue(!details.copy(username = "ab").canContinueSignup)
+        assertTrue(!details.copy(usernameCheck = UsernameCheck.Checking).canContinueSignup)
+        assertTrue(!details.copy(cleartextWarning = true).canContinueSignup)
+        show(details.copy(usernameCheck = UsernameCheck.Taken))
+        compose.onNodeWithText("Next").assertIsNotEnabled()
+        compose.onNodeWithText("That username is taken.").assertIsDisplayed()
+    }
+
+    private val passwords = details.copy(page = AccountPage.SignupPassword, password = "long enough",
+        confirmPassword = "long enough")
+
+    @Test fun matchingPasswordsAreRequiredForBothSubmitPaths() {
+        assertTrue(!passwords.copy(password = "short", confirmPassword = "short").canRequest)
+        assertTrue(!passwords.copy(confirmPassword = "").canRequest)
+        assertTrue(!passwords.copy(password = "x".repeat(257), confirmPassword = "x".repeat(257)).canRequest)
+        assertTrue(!passwords.copy(busy = true).canRequest)
         var requests = 0
-        show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee",
-            email = "lee@example.com", password = "long enough"),
-            onSignIn = { error("must not sign in") }, onRequest = { requests++ })
-        compose.onNodeWithText("@Lee").assertIsDisplayed()
+        var next: AccountPage? = null
+        show(passwords.copy(confirmPassword = "does not match"), onRequest = { requests++ }, onPage = { next = it })
+        compose.onNodeWithText("Passwords do not match.").assertIsDisplayed()
+        compose.onNodeWithText("Confirm password").performImeAction()
+        compose.onNodeWithText("Send code").assertIsNotEnabled().performClick()
+        assertEquals(0, requests)
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(AccountPage.Signup, next)
+    }
+
+    @Test fun passwordsAreSeparateFromIdentityFieldsAndCodeEntry() {
+        var requests = 0
+        show(passwords, onRequest = { requests++ }, onSignIn = { error("must not sign in") })
+        compose.onNodeWithText("Email address").assertDoesNotExist()
+        compose.onNodeWithText("Username").assertDoesNotExist()
+        compose.onNodeWithText("Password").assertIsDisplayed()
+        compose.onNodeWithText("Confirm password").assertIsDisplayed()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password)).assertCountEquals(2)
+        compose.onNodeWithText("Six-digit code").assertDoesNotExist()
+        preview("signup-password")
         compose.onNodeWithText("Send code").assertIsEnabled().performClick()
         assertEquals(1, requests)
     }
 
-    @Test
-    fun invalidSignupDoesNotSubmit() {
-        show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee", email = "lee@example.com", password = "short"))
-        compose.onNodeWithText("Send code").assertIsNotEnabled()
-    }
-
     @Test fun signupRequiresSixDigitsAndKeepsResendSeparateFromApproval() {
         val state = ConnectUiState(step = accounts, page = AccountPage.VerifySignup, username = "Lee",
-            email = "lee@example.com", password = "long enough", resetCode = "001234", resendSeconds = 42)
+            email = "lee@example.com", password = "long enough", confirmPassword = "long enough", resetCode = "001234", resendSeconds = 42)
         assertTrue(state.canVerifySignup)
         assertTrue(!state.copy(resetCode = "01234").canVerifySignup)
         assertTrue(!state.copy(resetCode = "00123a").canVerifySignup)
@@ -284,6 +340,8 @@ class ConnectScreenTest {
                 bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
         }
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(AccountPage.SignupPassword, next)
         compose.onNodeWithText("Change email").performClick()
         assertEquals(AccountPage.Signup, next)
     }
@@ -291,7 +349,7 @@ class ConnectScreenTest {
     @Test fun signupCanResendWithAnEmptyCode() {
         var sent = 0
         show(ConnectUiState(step = accounts, page = AccountPage.VerifySignup, username = "Lee",
-            email = "lee@example.com", password = "long enough"), onResendSignup = { sent++ })
+            email = "lee@example.com", password = "long enough", confirmPassword = "long enough"), onResendSignup = { sent++ })
         compose.onNodeWithText("Verify and request approval").assertIsNotEnabled()
         compose.onNodeWithText("Resend code").assertIsEnabled().performClick()
         assertEquals(1, sent)

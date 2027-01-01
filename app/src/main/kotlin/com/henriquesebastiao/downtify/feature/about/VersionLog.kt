@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.17", "Simpler sign-up",
+        added = "Choose an email and username, then enter your password twice before we send your verification code.",
+        improved = "Username fields stay clear of the @ symbol. You can still paste a full handle, and profiles keep the @.",
+    ),
+    VersionEntry(
         "0.11.16", "Ask for music",
         added = "Connect your glasses in Devices and try a spoken request for a song, artist, album or playlist from your library. You choose when the glasses listen.",
         improved = "Add friend shows a small spinner in the middle while results load.",
