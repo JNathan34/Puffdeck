@@ -524,7 +524,14 @@ private fun NowPlayingOverlay(
             },
             onOpenQueue = { queueOpen = true },
             onOpenContext = { routeFor(it)?.let(onNavigate) },
-            onGoToArtist = { onNavigate(ArtistDestination(it)) },
+            onGoToArtist = { credit ->
+                onNavigate(
+                    CatalogArtistRoute(
+                        id = credit.catalogId, name = credit.name,
+                        libraryId = credit.libraryId, songTitle = credit.songTitle,
+                    ),
+                )
+            },
             onSkipBack = player::skipBack,
             onSkipForward = player::skipForward,
             onCycleSpeed = player::cycleSpeed,

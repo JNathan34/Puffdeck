@@ -127,6 +127,8 @@
     <string name="search_not_in_library">Not in your library yet</string>
     <string name="catalog_finding_artists">Finding artists&#8230;</string>
     <string name="catalog_artist_error">Couldn&#8217;t load artists.</string>
+    <string name="catalog_choose_artist">Choose an artist</string>
+    <string name="catalog_no_artist">No artist profile found.</string>
     <string name="catalog_releases">Releases</string>
     <string name="catalog_related">Similar artists</string>
     <string name="catalog_load">Loading&#8230;</string>

@@ -112,9 +112,45 @@ class NowPlayingStreamTest {
     }
 
     @Test
+    fun unsavedStreamOpensProfileByNameWithoutDownloading() {
+        var opened: ArtistCredit? = null
+        compose.setContent {
+            DowntifyTheme {
+                NowPlayingScreen(
+                    state.copy(stream = stream.copy(artist = "Sabrina Carpenter")),
+                    false, NowPlayingActions(onGoToArtist = { opened = it }),
+                )
+            }
+        }
+        compose.onNodeWithText("Sabrina Carpenter").performClick()
+        assertEquals(ArtistCredit("Sabrina Carpenter", songTitle = stream.title), opened)
+    }
+
+    @Test
+    fun creditsKeepPrimaryIdAndDoNotSplitArtistNamesOnPunctuation() {
+        val duo = stream.copy(
+            artist = "Sky & Sea, Kai",
+            raw = """{"artists":["Sky & Sea","Kai"],"deezer_artist_id":"43"}""",
+        )
+        assertEquals(
+            listOf(ArtistCredit("Sky & Sea", "43", songTitle = stream.title), ArtistCredit("Kai", songTitle = stream.title)),
+            artistCredits(null, duo, null),
+        )
+        var opened: ArtistCredit? = null
+        compose.setContent {
+            DowntifyTheme {
+                NowPlayingScreen(state.copy(stream = duo), false, NowPlayingActions(onGoToArtist = { opened = it }))
+            }
+        }
+        compose.onNodeWithText(duo.artist).performClick()
+        compose.onNodeWithText("Kai").performClick()
+        assertEquals(ArtistCredit("Kai", songTitle = stream.title), opened)
+    }
+
+    @Test
     fun aStreamWithALibraryCopyOpensItsArtist() {
         val copy = com.henriquesebastiao.downtify.ui.common.PreviewData.tracks[0]
-        var artist: String? = null
+        var artist: ArtistCredit? = null
         compose.setContent {
             DowntifyTheme {
                 NowPlayingScreen(
@@ -127,7 +163,7 @@ class NowPlayingStreamTest {
             }
         }
         compose.onNodeWithText("Cher").performClick()
-        assertEquals(copy.artistId, artist)
+        assertEquals(ArtistCredit("Cher", libraryId = copy.artistId, songTitle = stream.title), artist)
     }
 
     @Test

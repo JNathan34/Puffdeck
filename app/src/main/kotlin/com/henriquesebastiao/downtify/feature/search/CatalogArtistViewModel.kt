@@ -10,6 +10,7 @@ import com.henriquesebastiao.downtify.core.model.ArtistProfile
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.model.RemoteSong
+import com.henriquesebastiao.downtify.core.model.TextSearch
 import com.henriquesebastiao.downtify.ui.navigation.CatalogArtistRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -26,10 +27,20 @@ internal data class ArtistCatalog(
     val releases: ServerResult<List<RemoteAlbum>>? = null,
     val album: RemoteAlbum? = null,
     val tracks: ServerResult<List<RemoteSong>>? = null,
+    val libraryId: String = "",
+    val candidates: ServerResult<List<RemoteArtist>>? = null,
 ) {
     val details get() = (profile as? ServerResult.Ok)?.value
     val songList get() = (details?.topSongs.orEmpty() + (songs as? ServerResult.Ok)?.value.orEmpty())
         .distinctBy { it.id }
+}
+
+// Don't guess between artists who share a name or substitute the first fuzzy search hit.
+internal fun List<RemoteArtist>.matchingCredit(name: String): RemoteArtist? {
+    val exact = filter { it.name.equals(name, ignoreCase = true) }
+    if (exact.isNotEmpty()) return exact.singleOrNull()
+    val normalized = TextSearch.normalize(name)
+    return singleOrNull { TextSearch.normalize(it.name) == normalized }
 }
 
 @HiltViewModel
@@ -38,12 +49,36 @@ internal class CatalogArtistViewModel @Inject constructor(
     private val catalog: CatalogRepository,
 ) : ViewModel() {
     private val route = savedState.toRoute<CatalogArtistRoute>()
-    private val artist = RemoteArtist(route.id, route.name, route.coverUrl)
-    private val current = MutableStateFlow(ArtistCatalog(artist))
+    private val initial = RemoteArtist(route.id, route.name, route.coverUrl)
+    private val current = MutableStateFlow(ArtistCatalog(initial, libraryId = route.libraryId))
+    private val artist get() = current.value.artist
     val state = current.asStateFlow()
     private var trackJob: Job? = null
 
     init {
+        if (initial.id.isBlank()) resolveCredit() else loadArtist(initial)
+    }
+
+    fun resolveCredit() {
+        current.update { it.copy(candidates = null) }
+        viewModelScope.launch {
+            val result = catalog.artists(initial.name)
+            val options = (result as? ServerResult.Ok)?.value.orEmpty()
+            val match = options.matchingCredit(initial.name) ?: matchByRecording(options)
+            if (match == null) current.update { it.copy(candidates = result) } else loadArtist(match)
+        }
+    }
+
+    private suspend fun matchByRecording(options: List<RemoteArtist>): RemoteArtist? {
+        if (route.songTitle.isBlank() || options.isEmpty()) return null
+        val namesakes = options.filter { TextSearch.normalize(it.name) == TextSearch.normalize(initial.name) }
+        if (namesakes.size < 2) return null
+        val credit = catalog.creditedArtistId(initial.name, route.songTitle)
+        return namesakes.firstOrNull { it.id == (credit as? ServerResult.Ok)?.value }
+    }
+
+    private fun loadArtist(match: RemoteArtist) {
+        current.update { it.copy(artist = match) }
         loadProfile()
         loadSongs()
         loadReleases()
@@ -54,7 +89,10 @@ internal class CatalogArtistViewModel @Inject constructor(
         current.update { it.copy(profile = null) }
         viewModelScope.launch {
             val result = catalog.profile(artist.id)
-            current.update { it.copy(profile = result) }
+            val photo = (result as? ServerResult.Ok)?.value?.coverUrl.orEmpty()
+            current.update {
+                it.copy(profile = result, artist = it.artist.copy(coverUrl = it.artist.coverUrl.ifBlank { photo }))
+            }
         }
     }
 

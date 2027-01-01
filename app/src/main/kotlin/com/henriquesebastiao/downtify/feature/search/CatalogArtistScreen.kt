@@ -49,6 +49,7 @@ internal fun CatalogArtistPage(
         retrySongs = viewModel::loadSongs,
         retryProfile = viewModel::loadProfile,
         retryReleases = viewModel::loadReleases,
+        retryLookup = viewModel::resolveCredit,
     )
 }
 
@@ -83,11 +84,13 @@ internal fun CatalogArtistScreen(
     retrySongs: () -> Unit,
     retryProfile: () -> Unit,
     retryReleases: () -> Unit,
+    retryLookup: () -> Unit = {},
 ) {
     val artist = catalog.artist
     val album = catalog.album
-    val saved = remember(search.library, artist) {
-        search.library?.artists?.firstOrNull { it.name.equals(artist.name, ignoreCase = true) }
+    val saved = remember(search.library, artist, catalog.libraryId) {
+        search.library?.artistsById?.get(catalog.libraryId)
+            ?: search.library?.artists?.firstOrNull { it.name.equals(artist.name, ignoreCase = true) }
     }
     var tab by rememberSaveable { mutableStateOf(ArtistTab.Songs) }
     val list = rememberLazyListState()
@@ -118,6 +121,23 @@ internal fun CatalogArtistScreen(
         ) {
             item(key = album?.let { "release:${it.id}" } ?: "artist") {
                 ArtistHeading(artist, album, catalog.details?.bio.orEmpty(), saved?.id, navigation)
+            }
+            if (artist.id.isBlank()) {
+                when (val matches = catalog.candidates) {
+                    null -> item { StatusLine(stringResource(R.string.catalog_finding_artists), loading = true) }
+                    is ServerResult.Ok -> {
+                        item {
+                            StatusLine(stringResource(
+                                if (matches.value.isEmpty()) R.string.catalog_no_artist else R.string.catalog_choose_artist,
+                            ))
+                        }
+                        items(matches.value, key = { "candidate:${it.id}" }) {
+                            CatalogArtistRow(it, navigation.onCatalogArtist)
+                        }
+                    }
+                    else -> item { StatusLine(stringResource(R.string.catalog_artist_error), onRetry = retryLookup) }
+                }
+                return@LazyColumn
             }
             if (album != null) {
                 sectionStatus(catalog.tracks, retry = { selectRelease(album) })

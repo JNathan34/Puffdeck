@@ -64,6 +64,7 @@ data class ArtistProfile(
     val bio: String,
     val topSongs: List<RemoteSong>,
     val related: List<RemoteArtist>,
+    val coverUrl: String = "",
 )
 
 enum class LinkKind { Track, Album, Playlist, Artist }

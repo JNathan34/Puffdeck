@@ -36,10 +36,18 @@ object CatalogJson {
             RemoteArtist(id, name, row.string("cover_url"))
         }.distinctBy { it.id }
 
+    /** Only an unambiguous recording can distinguish artists with the same name. */
+    fun creditedArtistId(obj: JsonObject, title: String): String? =
+        obj.rows("songs").mapNotNull { row ->
+            if (row !is JsonObject || !row.string("name").trim().equals(title.trim(), true)) return@mapNotNull null
+            row.string("deezer_artist_id").takeIf { it.isNotBlank() }
+        }.distinct().singleOrNull()
+
     fun artistProfile(obj: JsonObject) = ArtistProfile(
         bio = obj.string("bio").trim(),
         topSongs = songs(obj.rows("top_songs")),
         related = artists(obj, "related"),
+        coverUrl = obj.string("cover_url"),
     )
 
     fun artistSongs(obj: JsonObject) = songs(obj.rows("songs")).distinctBy { it.id }

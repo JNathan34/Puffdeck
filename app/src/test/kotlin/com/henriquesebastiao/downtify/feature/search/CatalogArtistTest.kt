@@ -1,6 +1,22 @@
 package com.henriquesebastiao.downtify.feature.search
 
 import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
+import com.henriquesebastiao.downtify.core.player.PlayerState
+import com.henriquesebastiao.downtify.core.player.PlayingStream
+import com.henriquesebastiao.downtify.feature.player.NowPlayingActions
+import com.henriquesebastiao.downtify.feature.player.NowPlayingScreen
+import com.henriquesebastiao.downtify.ui.navigation.CatalogArtistRoute
+import com.henriquesebastiao.downtify.ui.navigation.HomeRoute
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -30,6 +46,57 @@ class CatalogArtistTest {
     private fun song(title: String) = RemoteSong(
         title, title, listOf(artist.name), release.title, "", 210, "", CatalogSource.Other, "", "2026", "{}",
     )
+
+    @Test
+    fun nowPlayingOpensCatalogueThroughTypedNavigation() {
+        val repository = mockk<CatalogRepository>()
+        val playing = PlayingStream("id", "Deep Cut", artist.name, "", "{}")
+        coEvery { repository.artists(artist.name) } returns Ok(listOf(artist.copy(id = "404"), artist))
+        coEvery { repository.creditedArtistId(artist.name, playing.title) } returns Ok(artist.id)
+        coEvery { repository.profile(artist.id) } returns Ok(ArtistProfile("On tour", emptyList(), emptyList()))
+        coEvery { repository.songsBy(artist) } returns Ok(listOf(song("Seabird")))
+        coEvery { repository.releases(artist.id) } returns Ok(listOf(release))
+
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                val controller = rememberNavController()
+                NavHost(controller, startDestination = HomeRoute) {
+                    composable<HomeRoute> {
+                        NowPlayingScreen(
+                            PlayerState(stream = playing, isPlaying = true), false,
+                            NowPlayingActions(onGoToArtist = { credit ->
+                                controller.navigate(
+                                    CatalogArtistRoute(
+                                        credit.catalogId, credit.name,
+                                        libraryId = credit.libraryId, songTitle = credit.songTitle,
+                                    ),
+                                )
+                            }),
+                        )
+                    }
+                    composable<CatalogArtistRoute> {
+                        val artistModel = viewModel { CatalogArtistViewModel(createSavedStateHandle(), repository) }
+                        CatalogArtistPage(
+                            SearchUiState(), SearchNavigation(), RemoteActions(), remember { SnackbarHostState() },
+                            Modifier, artistModel,
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText(artist.name).performClick()
+        compose.onNodeWithText("Seabird").assertIsDisplayed()
+        compose.onNodeWithText("Releases").performClick()
+        compose.onNodeWithText(release.title).assertIsDisplayed()
+        coVerify(exactly = 1) { repository.artists(artist.name) }
+    }
+
+    @Test
+    fun nameLookupIgnoresCaseAndDoesNotGuessBetweenNamesakes() {
+        assertEquals(artist, listOf(other, artist).matchingCredit("nora vale"))
+        assertEquals(null, listOf(other, artist).matchingCredit("Nora"))
+        assertEquals(null, listOf(artist, artist.copy(id = "404")).matchingCredit(artist.name))
+    }
 
     @Test
     fun artistOutsideLibraryOpensBeforeSongSearchFinishes() {

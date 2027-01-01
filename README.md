@@ -44,6 +44,8 @@ Enter your server address on first launch. **Connect** opens the email and passw
 
 Search shows library matches first. Open **Artists** for more results, then tap a profile to browse songs, releases and similar artists. Tap a release for its tracklist, including songs outside the provider's main artist results. For a matching saved artist, **View in your library** takes you to your local collection.
 
+In **Now Playing**, tap the artist under the song title to open their profile, even for songs you haven't saved. When a song lists several artists, choose one from the menu.
+
 Discovery uses the server's existing Finder endpoints and depends on catalogue availability. Your synced library remains searchable offline.
 
 ## Playlists

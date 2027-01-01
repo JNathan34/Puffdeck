@@ -32,12 +32,23 @@ class CatalogJsonTest {
     }
 
     @Test
+    fun recordingDisambiguationRequiresOneArtistAcrossMatchingTracks() {
+        val track = """{"name":"Deep Cut","deezer_artist_id":"123"}"""
+        val duplicate = obj("""{"songs":[$track,$track,{"name":"B Side","deezer_artist_id":"2"}]}""")
+        assertEquals("123", CatalogJson.creditedArtistId(duplicate, "deep cut"))
+        assertNull(CatalogJson.creditedArtistId(duplicate, "Deep"))
+        val conflict = obj("""{"songs":[$track,{"name":"Deep Cut","deezer_artist_id":"999"}]}""")
+        assertNull(CatalogJson.creditedArtistId(conflict, "Deep Cut"))
+    }
+
+    @Test
     fun finderProfileAndTracklistUseServerShapes() {
         val rows = """[{"song_id":"deezer-17","name":"Tides","artists":["Rio"]}]"""
         val profile = CatalogJson.artistProfile(obj("""
-            {"bio":" Singer ","top_songs":$rows,"related":[{"artist_id":46,"name":"Sky"}]}
+            {"cover_url":"artist-image","bio":" Singer ","top_songs":$rows,"related":[{"artist_id":46,"name":"Sky"}]}
         """))
         assertEquals("Singer", profile.bio)
+        assertEquals("artist-image", profile.coverUrl)
         assertEquals("Sky", profile.related.single().name)
         assertEquals("Tides", profile.topSongs.single().title)
         assertEquals(profile.topSongs, CatalogJson.artistSongs(obj("""{"songs":$rows}""")))

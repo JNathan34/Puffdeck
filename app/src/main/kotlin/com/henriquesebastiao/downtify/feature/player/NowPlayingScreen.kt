@@ -86,7 +86,7 @@ data class NowPlayingActions(
     val onSkipForward: () -> Unit = {},
     val onCycleSpeed: () -> Unit = {},
     val onGoToShow: (Long) -> Unit = {},
-    val onGoToArtist: (String) -> Unit = {},
+    val onGoToArtist: (ArtistCredit) -> Unit = {},
     val onDownloadStream: () -> Unit = {},
     /** Moves the synced lyrics this many ms later (earlier when negative). */
     val onShiftLyrics: (Long) -> Unit = {},
@@ -101,7 +101,7 @@ data class NowPlayingActions(
  *
  * [hasLibraryCopy] is true when the playing stream has since been downloaded (a library track
  * matches it, passed as [libraryTrack]): the stream keeps playing, but the buttons switch to
- * the library set (like, lyrics, the artist link) and the download button goes away. A finished
+ * the library set (like and lyrics) and the download button goes away. A finished
  * server job ([ServerJobStatus.Done]) hides the download button at once; like and lyrics appear
  * with the library sync, when there is a track id behind them to act on. [coverModifier] goes on
  * the cover (it flies from and to the mini player's).
@@ -123,8 +123,9 @@ fun NowPlayingScreen(
     val stream = state.stream
     if (track == null && episode == null && stream == null) return
     val downloaded = hasLibraryCopy || downloadJob?.status == ServerJobStatus.Done
-    // Where the artist tap goes: the track's artist, or that of the library copy behind a stream.
-    val artistId = (track ?: libraryTrack.takeIf { stream != null })?.artistId.orEmpty()
+    val credits = androidx.compose.runtime.remember(track, stream, libraryTrack) {
+        artistCredits(track, stream, libraryTrack)
+    }
     val coverUrl = playingCoverUrl(state, ServerUrls.COVER_LARGE)
 
     CoverTheme(playingCoverUrl(state)) {
@@ -139,6 +140,7 @@ fun NowPlayingScreen(
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var timerOpen by rememberSaveable { mutableStateOf(false) }
                 var devices by rememberSaveable { mutableStateOf(false) }
+                var choosingArtist by rememberSaveable(track?.id, stream?.videoId) { mutableStateOf(false) }
                 var menu by rememberSaveable { mutableStateOf(false) }
                 val title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty()
                 val artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty()
@@ -172,7 +174,8 @@ fun NowPlayingScreen(
                         Box(Modifier.weight(1f)) {
                             TitleBlock(title, artist, when {
                                 episode != null -> ({ actions.onGoToShow(episode.showId) })
-                                artistId.isNotEmpty() -> ({ actions.onGoToArtist(artistId) })
+                                credits.size == 1 -> ({ actions.onGoToArtist(credits.single()) })
+                                credits.isNotEmpty() -> ({ choosingArtist = true })
                                 else -> null
                             })
                         }
@@ -200,6 +203,9 @@ fun NowPlayingScreen(
                         jam = track != null, seconds = sleepSeconds, actions = actions,
                         dismiss = { menu = false }, timer = { timerOpen = true }, devices = { devices = true },
                     )
+                }
+                if (choosingArtist && credits.isNotEmpty()) {
+                    ArtistPicker(credits, dismiss = { choosingArtist = false }, open = actions.onGoToArtist)
                 }
                 if (devices) OutputPicker { devices = false }
                 if (timerOpen) {

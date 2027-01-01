@@ -50,7 +50,13 @@ import kotlinx.serialization.Serializable
 /** Search with something typed in: a suggestion from Discover, or a link to open. */
 @Serializable data class SearchQueryRoute(val query: String)
 
-@Serializable data class CatalogArtistRoute(val id: String, val name: String, val coverUrl: String = "")
+@Serializable data class CatalogArtistRoute(
+    val id: String = "",
+    val name: String,
+    val coverUrl: String = "",
+    val libraryId: String = "",
+    val songTitle: String = "",
+)
 
 /** Tracks like one track, from YouTube Music's radio mix; blank until something is named. */
 @Serializable data class SimilarRoute(val artist: String = "", val track: String = "")

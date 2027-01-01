@@ -55,6 +55,13 @@ class NowPlayingTrackTest {
             context = context,
         )
 
+    @Test fun artistNameOpensCatalogueWithLocalFallback() {
+        var selected: ArtistCredit? = null
+        show(playing(), NowPlayingActions(onGoToArtist = { selected = it }))
+        compose.onNodeWithText(track.displayArtist).performClick()
+        assertEquals(ArtistCredit(track.displayArtist, libraryId = track.artistId, songTitle = track.displayTitle), selected)
+    }
+
     @Test fun overflowOpensJamAndExposesPlayerActions() {
         var started = false
         show(playing(), NowPlayingActions(onJam = { started = true }))
