@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.core.designsystem.component
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +28,7 @@ import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
@@ -39,7 +43,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
  * that must be read whole may take [titleLines] or [subtitleLines]. [extra] goes under them (a
  * progress bar). [leading] is optional: an episode has no cover of its own.
  * [shape] comes from the list's [ListStyle]; the row looks the same pressed or not, but ripples.
- * [compact] tightens it for long lists (the library's songs, with a 56 dp cover). [titleColor] and
+ * [compact] tightens it for long lists (the library's songs, with a 48 dp cover). [titleColor] and
  * [subtitleColor] override the colors above, for a row on a container of its own (what's playing).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -68,67 +72,12 @@ fun MediaListItem(
 ) {
     val scheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    SegmentedListItem(
-        onClick = onClick,
-        onLongClick = onLongClick,
-        onLongClickLabel = onLongClickLabel,
-        shapes = ListItemShapes(shape, shape, shape, shape, shape, shape),
-        colors = ListItemDefaults.segmentedColors(containerColor = containerColor),
-        contentPadding = PaddingValues(
-            start = if (compact) 12.dp else 14.dp,
-            end = 10.dp,
-            top = if (compact) 12.dp else 14.dp,
-            bottom = if (compact) 12.dp else 14.dp,
-        ),
-        leadingContent = leading,
-        supportingContent = if (subtitle != null || meta != null || extra != null) {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (subtitle != null) {
-                        // On a status of two lines the mark (a check, a badge) stays with the first.
-                        val multiline = subtitleLines > 1
-                        Row(verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically) {
-                            if (supportingLeading != null) {
-                                Box(if (multiline) Modifier.padding(top = 4.dp) else Modifier) { supportingLeading() }
-                            }
-                            Text(
-                                subtitle,
-                                style = typography.bodyLarge,
-                                color = subtitleColor.takeOrElse { scheme.onSurfaceVariant },
-                                maxLines = subtitleLines,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (meta != null) {
-                        Text(
-                            meta,
-                            style = DowntifyType.dataSmall,
-                            color = subtitleColor.takeOrElse { scheme.onSurfaceVariant },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    extra?.invoke()
-                }
-            }
-        } else {
-            null
-        },
-        trailingContent = trailing?.let { controls ->
-            {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    content = controls,
-                )
-            }
-        },
-        modifier = modifier,
-    ) {
+    val headline: @Composable () -> Unit = {
         Text(
             title,
-            style = if (active) typography.titleMediumEmphasized else typography.titleMedium,
+            style = (if (active) typography.titleMediumEmphasized else typography.titleMedium).let {
+                if (compact) it.copy(fontSize = 15.sp, lineHeight = 20.sp) else it
+            },
             color = when {
                 titleColor.isSpecified -> titleColor
                 active -> scheme.primary
@@ -139,6 +88,81 @@ fun MediaListItem(
             overflow = TextOverflow.Ellipsis,
         )
     }
+    val supporting: (@Composable () -> Unit)? = if (subtitle != null || meta != null || extra != null) {
+        {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (subtitle != null) {
+                    // On a status of two lines the mark (a check, a badge) stays with the first.
+                    val multiline = subtitleLines > 1
+                    Row(verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically) {
+                        if (supportingLeading != null) {
+                            Box(if (multiline) Modifier.padding(top = 4.dp) else Modifier) { supportingLeading() }
+                        }
+                        Text(
+                            subtitle,
+                            style = if (compact) typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp) else typography.bodyLarge,
+                            color = subtitleColor.takeOrElse { scheme.onSurfaceVariant },
+                            maxLines = subtitleLines,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (meta != null) {
+                    Text(
+                        meta,
+                        style = DowntifyType.dataSmall,
+                        color = subtitleColor.takeOrElse { scheme.onSurfaceVariant },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                extra?.invoke()
+            }
+        }
+    } else {
+        null
+    }
+    val controls: (@Composable () -> Unit)? = trailing?.let { controls ->
+        {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                content = controls,
+            )
+        }
+    }
+    if (compact) {
+        Surface(color = containerColor, shape = shape, modifier = modifier) {
+            Row(
+                Modifier.fillMaxWidth().combinedClickable(
+                    onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel,
+                ).heightIn(min = 60.dp).padding(start = Spacing.sm, top = 6.dp, bottom = 6.dp,
+                    end = if (controls == null) Spacing.md else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                Column(Modifier.weight(1f)) {
+                    headline()
+                    supporting?.invoke()
+                }
+                controls?.invoke()
+            }
+        }
+        return
+    }
+    SegmentedListItem(
+        onClick = onClick,
+        onLongClick = onLongClick,
+        onLongClickLabel = onLongClickLabel,
+        shapes = ListItemShapes(shape, shape, shape, shape, shape, shape),
+        colors = ListItemDefaults.segmentedColors(containerColor = containerColor),
+        contentPadding = PaddingValues(start = 14.dp, end = 10.dp, top = 14.dp, bottom = 14.dp),
+        leadingContent = leading,
+        supportingContent = supporting,
+        trailingContent = controls,
+        modifier = modifier,
+    ) { headline() }
 }
 
 @PhonePreviews

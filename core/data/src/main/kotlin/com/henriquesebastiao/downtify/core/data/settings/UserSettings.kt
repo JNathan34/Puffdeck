@@ -32,7 +32,7 @@ data class UserSettings(
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,
     val normalizationLevel: NormalizationLevel = NormalizationLevel.Normal,
-    val libraryLayout: LibraryLayout = LibraryLayout.Grid,
+    val libraryLayout: LibraryLayout = LibraryLayout.List,
     val librarySort: LibrarySort = LibrarySort.RecentlyAdded,
     /** Z to A, oldest first: the reverse of the sort's own order is up to the user. */
     val librarySortDescending: Boolean = librarySort.descendingByDefault,

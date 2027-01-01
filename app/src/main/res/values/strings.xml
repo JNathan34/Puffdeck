@@ -609,5 +609,6 @@
     <string name="player_options">More options</string>
     <string name="start_jam">Start a Jam</string>
     <string name="open_jam">Open Jam</string>
-    <string name="your_library">Your Library</string>
+    <string name="create_playlist">Create playlist</string>
+    <string name="track_add_to_playlist">Add to playlist</string>
 </resources>

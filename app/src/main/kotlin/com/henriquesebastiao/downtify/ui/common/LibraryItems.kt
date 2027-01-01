@@ -125,7 +125,7 @@ fun CoverCard(
  * title over the artist and the duration in tabular figures, the bars while it plays and a round "more"
  * button with its menu. What's playing looks as in PixelPlayer: the row rounds into a pill in
  * primaryContainer and its cover into a circle (spatial spring), its text, bars and "more" turn
- * onPrimaryContainer (effects spring). [compact] is for the library's long list: a 56 dp cover,
+ * onPrimaryContainer (effects spring). [compact] is for the library's long list: a 48 dp cover,
  * tighter padding and no duration line.
  * Swipes right to queue when [actions] can. [shape] comes from the list's [ListStyle].
  */
@@ -161,10 +161,10 @@ fun TrackItem(
     )
     val more = TrackMenuColors(
         container = color(
-            if (isCurrent) scheme.onPrimaryContainer else scheme.surfaceContainerHigh,
+            if (compact) Color.Transparent else if (isCurrent) scheme.onPrimaryContainer else scheme.surfaceContainerHigh,
             "moreContainer",
         ).value,
-        content = color(if (isCurrent) scheme.primaryContainer else scheme.onSurface, "moreContent").value,
+        content = color(if (compact) content else if (isCurrent) scheme.primaryContainer else scheme.onSurface, "moreContent").value,
     )
     val rowShape = morphShape(shape, DowntifyShape.PlayingRow, playing)
     val item: @Composable (Modifier) -> Unit = { itemModifier ->
@@ -241,6 +241,7 @@ fun CoverItem(
     active: Boolean = false,
     meta: String? = null,
     subtitleLines: Int = 1,
+    compact: Boolean = false,
     shape: Shape = ListStyle.Separated.shapeOf(0, 1),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -249,6 +250,7 @@ fun CoverItem(
         title = title,
         subtitle = subtitle,
         subtitleLines = subtitleLines,
+        compact = compact,
         meta = meta,
         onClick = onClick,
         active = active,
@@ -261,7 +263,7 @@ fun CoverItem(
                 contentDescription = null,
                 shape = if (round) CircleShape else DowntifyShape.ArtworkThumb,
                 placeholderIcon = placeholderIcon,
-                modifier = Modifier.size(ITEM_COVER),
+                modifier = Modifier.size(if (compact) COMPACT_COVER else ITEM_COVER),
             )
         },
         trailing = trailing,
@@ -269,11 +271,12 @@ fun CoverItem(
 }
 
 private val ITEM_COVER = 64.dp
-private val COMPACT_COVER = 56.dp
+private val COMPACT_COVER = 48.dp
 private const val PLAYING_SUBTITLE_ALPHA = 0.8f
 
 /** What a track row's menu can do. */
 data class TrackActions(
+    val onAddToPlaylist: ((Track) -> Unit)? = null,
     val onToggleLike: ((Track) -> Unit)? = null,
     /** Also turns on swipe-right-to-queue on the row. */
     val onAddToQueue: ((Track) -> Unit)? = null,
@@ -310,6 +313,16 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.track_add_to_queue)) },
                     leadingIcon = { Icon(painterResource(DowntifyIcons.AddToQueue), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        add(track)
+                    },
+                )
+            }
+            actions.onAddToPlaylist?.let { add ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.track_add_to_playlist)) },
+                    leadingIcon = { Icon(painterResource(DowntifyIcons.Playlist), contentDescription = null) },
                     onClick = {
                         open = false
                         add(track)

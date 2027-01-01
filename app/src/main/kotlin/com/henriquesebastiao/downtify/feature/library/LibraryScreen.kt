@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -43,7 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -67,14 +68,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.settings.LibraryLayout
-import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
+import com.henriquesebastiao.downtify.ui.navigation.ProfileButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.ScrollbarTouchWidth
 import com.henriquesebastiao.downtify.core.designsystem.component.VerticalScrollbar
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
-import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ServerUrls
@@ -94,6 +94,8 @@ import com.henriquesebastiao.downtify.ui.common.songsCount
 
 /** Where the library can navigate to. */
 data class LibraryNavigation(
+    val onOpenMenu: () -> Unit = {},
+    val onDownloads: () -> Unit = {},
     val onSearch: () -> Unit = {},
     val onAlbum: (String) -> Unit = {},
     val onArtist: (String) -> Unit = {},
@@ -114,7 +116,9 @@ fun LibraryRoute(
         onSelectTab = viewModel::selectTab,
         onRefresh = viewModel::refresh,
         onPlaySong = viewModel::playSong,
+        onCreatePlaylist = viewModel.playlistEditor::start,
         trackActions = TrackActions(
+            onAddToPlaylist = viewModel.playlistEditor::pick,
             onToggleLike = viewModel::toggleLike,
             onAddToQueue = viewModel::addToQueue,
             onGoToAlbum = { navigation.onAlbum(it.albumId) },
@@ -124,6 +128,7 @@ fun LibraryRoute(
         ),
         modifier = modifier,
     )
+    PlaylistSheet(viewModel.playlistEditor, state.songs)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -136,6 +141,7 @@ fun LibraryScreen(
     onPlaySong: (LibraryTab, Int) -> Unit,
     modifier: Modifier = Modifier,
     trackActions: TrackActions = TrackActions(),
+    onCreatePlaylist: () -> Unit = {},
 ) {
     val scrollStates = rememberSaveableStateHolder()
     Scaffold(
@@ -143,7 +149,7 @@ fun LibraryScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
-                Header(onSearch = navigation.onSearch)
+                Header(navigation, onCreatePlaylist)
                 LibraryTabs(state.tab, onSelectTab)
             }
         },
@@ -185,26 +191,28 @@ fun LibraryScreen(
 
 @Composable
 private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
+    val narrow = LocalConfiguration.current.screenWidthDp < 350
+    val gap = if (narrow) Spacing.xs else Spacing.sm
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.xs).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Keep the heart visible when a translation or a large font makes the labels scroll.
         LazyRow(
             Modifier.weight(1f, fill = false),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             items(LibraryTab.entries.filterNot { it == LibraryTab.Liked }) { tab ->
-                LibraryPill(tab, selected == tab, onSelect)
+                LibraryPill(tab, selected == tab, narrow, onSelect)
             }
         }
-        LibraryPill(LibraryTab.Liked, selected == LibraryTab.Liked, onSelect)
+        LibraryPill(LibraryTab.Liked, selected == LibraryTab.Liked, narrow, onSelect)
     }
 }
 
 @Composable
-private fun LibraryPill(tab: LibraryTab, selected: Boolean, onSelect: (LibraryTab) -> Unit) {
+private fun LibraryPill(tab: LibraryTab, selected: Boolean, narrow: Boolean, onSelect: (LibraryTab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val heart = tab == LibraryTab.Liked
     val background by animateColorAsState(
@@ -221,7 +229,7 @@ private fun LibraryPill(tab: LibraryTab, selected: Boolean, onSelect: (LibraryTa
     Surface(shape = CircleShape, color = background, contentColor = foreground) {
         Box(
             Modifier.selectable(selected = selected, role = Role.Tab) { onSelect(tab) }
-                .then(if (heart) Modifier.size(40.dp) else Modifier.heightIn(min = 40.dp).padding(horizontal = 10.dp)),
+                .then(if (heart) Modifier.size(40.dp) else Modifier.heightIn(min = 40.dp).padding(horizontal = if (narrow) 6.dp else Spacing.sm)),
             contentAlignment = Alignment.Center,
         ) {
             if (heart) {
@@ -232,41 +240,40 @@ private fun LibraryPill(tab: LibraryTab, selected: Boolean, onSelect: (LibraryTa
                     Modifier.size(20.dp).graphicsLayer { translationY = size.height * 20.5f / 960f },
                 )
             } else {
-                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
+                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, fontSize = if (narrow) 12.sp else MaterialTheme.typography.labelMedium.fontSize, letterSpacing = 0.sp)
             }
         }
     }
 }
 
 @Composable
-private fun Header(onSearch: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+private fun Header(navigation: LibraryNavigation, onCreatePlaylist: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
-            .padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.screen).heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
+        ProfileButton(navigation.onOpenMenu, Modifier.size(40.dp))
         Text(
-            stringResource(R.string.your_library),
+            stringResource(R.string.nav_library),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = scheme.onSurface, maxLines = 1,
+            maxLines = 1,
             autoSize = TextAutoSize.StepBased(16.sp, 24.sp, 1.sp),
-            modifier = Modifier.weight(1f).semantics { heading() },
+            modifier = Modifier.weight(1f).padding(start = Spacing.lg).semantics { heading() },
         )
-        CircleButton(
-            DowntifyIcons.Search, stringResource(R.string.library_search), onSearch,
-            containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onSurface,
-        )
+        IconButton(onClick = navigation.onDownloads) {
+            Icon(painterResource(DowntifyIcons.Downloads), stringResource(R.string.nav_downloads))
+        }
+        IconButton(onClick = navigation.onSearch) {
+            Icon(painterResource(DowntifyIcons.Search), stringResource(R.string.library_search))
+        }
+        IconButton(onClick = onCreatePlaylist) {
+            Icon(painterResource(DowntifyIcons.Add), stringResource(R.string.create_playlist), Modifier.size(28.dp))
+        }
     }
 }
 
-/**
- * Album and playlist covers: as many columns as fit [CoverGridMinSize] each, but never fewer than two.
- * `Adaptive(160.dp)` alone gave one huge cover on a 360 dp phone (360 - 2 x 16 padding leaves room for
- * 1.9 columns once the 16 dp gap is counted).
- */
+/** Keep two columns on narrow phones and fit more as space permits. */
 internal class AtLeastTwoColumns(private val minSize: Dp) : GridCells {
     override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
         val count = ((availableSize + spacing) / (minSize.roundToPx() + spacing)).coerceAtLeast(MIN_COLUMNS)
@@ -280,7 +287,7 @@ internal class AtLeastTwoColumns(private val minSize: Dp) : GridCells {
     }
 }
 
-private val CoverGridMinSize = 160.dp
+private val CoverGridMinSize = 96.dp
 private val gridCells = AtLeastTwoColumns(CoverGridMinSize)
 
 // The end leaves room for the scrollbar; the bottom clears the mini player and the bar.
@@ -290,10 +297,8 @@ private val gridPadding: PaddingValues
             .plusBottomBars()
 private val listPadding: PaddingValues
     @Composable get() = gridPadding
-private val listGap = Arrangement.spacedBy(ListStyle.Separated.gap)
+private val listGap = Arrangement.spacedBy(Spacing.xs)
 
-/** Songs are a long list: closer together, as PixelPlayer's. */
-private val songsGap = Arrangement.spacedBy(Spacing.xs)
 /** The scrollbar along the panel's end, from the first row to just above the mini player and the bar. */
 @Composable
 private fun BoxScope.Scrollbar(state: LazyListState) {
@@ -321,8 +326,8 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
                 columns = gridCells,
                 state = grid,
                 contentPadding = gridPadding,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.albums, key = { it.id }) { album ->
@@ -341,6 +346,8 @@ private fun Albums(state: LibraryUiState, navigation: LibraryNavigation) {
                         albumSubtitle(album),
                         covers.track(album.coverTrackId, ServerUrls.COVER_SMALL),
                         { navigation.onAlbum(album.id) },
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        compact = true,
                     )
                 }
             }
@@ -357,17 +364,17 @@ private fun Artists(state: LibraryUiState, navigation: LibraryNavigation) {
         if (state.layout == LibraryLayout.Grid) {
             val grid = rememberLazyGridState()
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 104.dp),
+                columns = gridCells,
                 state = grid,
                 contentPadding = gridPadding,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.artists, key = { it.id }) { artist ->
                     ArtistCard(artist.name, covers.track(artist.coverTrackId), {
                         navigation.onArtist(artist.id)
-                    }, size = 104.dp)
+                    }, size = 88.dp)
                 }
             }
             Scrollbar(grid)
@@ -381,6 +388,8 @@ private fun Artists(state: LibraryUiState, navigation: LibraryNavigation) {
                         covers.track(artist.coverTrackId, ServerUrls.COVER_SMALL),
                         { navigation.onArtist(artist.id) },
                         round = true,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        compact = true,
                         placeholderIcon = DowntifyIcons.Artist,
                     )
                 }
@@ -401,8 +410,8 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                 columns = gridCells,
                 state = grid,
                 contentPadding = gridPadding,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(state.playlists, key = { it.playlist.name }) { item ->
@@ -424,6 +433,8 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                         title = item.playlist.title,
                         subtitle = songsCount(item.playlist.trackIds.size),
                         coverUrl = covers.playlist(item.playlist, item.coverTrackId, 150),
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        compact = true,
                         onClick = { navigation.onPlaylist(item.playlist.name) },
                         placeholderIcon = DowntifyIcons.Playlist,
                     )
@@ -439,7 +450,7 @@ private fun Songs(state: LibraryUiState, tab: LibraryTab, onPlay: (Int) -> Unit,
     val covers = LocalCoverUrls.current
     Box(Modifier.fillMaxSize()) {
         val list = rememberLazyListState()
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = songsGap) {
+        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = listGap) {
             val liked = tab == LibraryTab.Liked
             val tracks = if (liked) state.likedSongs else state.songs
             if (tracks.isEmpty()) item {
@@ -519,7 +530,7 @@ private fun LibrarySongsPreview() {
             onSelectTab = {},
             onRefresh = {},
             onPlaySong = { _, _ -> },
-            trackActions = TrackActions(onAddToQueue = {}),
+            trackActions = TrackActions(onAddToQueue = {}, onAddToPlaylist = {}),
         )
     }
 }

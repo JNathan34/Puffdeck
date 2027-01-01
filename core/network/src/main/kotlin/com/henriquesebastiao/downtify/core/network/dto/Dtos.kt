@@ -230,6 +230,12 @@ data class TrackDto(
 }
 
 @Serializable
+data class CreatePlaylistRequest(val name: String)
+
+@Serializable
+data class AddPlaylistTracksRequest(val name: String, val add: List<String>)
+
+@Serializable
 data class PlaylistDto(
     val name: String,
     val liked: Boolean = false,
@@ -238,6 +244,9 @@ data class PlaylistDto(
     @SerialName("track_ids") val trackIds: List<String> = emptyList(),
     val favorite: Boolean? = null,
     @SerialName("display_name") val displayName: String = "",
+    @SerialName("can_edit_tracks") val canEditTracks: Boolean = false,
+    val manual: Boolean = false,
+    val mine: Boolean = false,
 ) {
     fun toModel() = Playlist(name, liked, cover, trackIds, favorite == true, displayName, favorite != null)
 }

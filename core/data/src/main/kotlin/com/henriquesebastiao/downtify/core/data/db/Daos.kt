@@ -43,6 +43,9 @@ interface TrackDao {
 
 @Dao
 interface PlaylistDao {
+    @Query("SELECT * FROM playlists WHERE name = :name")
+    suspend fun findByName(name: String): PlaylistEntity?
+
     @Query("SELECT * FROM playlists ORDER BY position")
     fun observeAll(): Flow<List<PlaylistEntity>>
 

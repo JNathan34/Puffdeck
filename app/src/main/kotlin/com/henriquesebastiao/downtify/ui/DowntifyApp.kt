@@ -373,6 +373,8 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         composable<LibraryDestination> {
             LibraryRoute(
                 LibraryNavigation(
+                    onOpenMenu = onOpenMenu,
+                    onDownloads = { navController.navigate(DownloadsDestination) },
                     onSearch = { navController.navigateTopLevel(TopLevelDestination.Search) },
                     onAlbum = toAlbum,
                     onArtist = toArtist,

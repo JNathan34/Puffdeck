@@ -18,6 +18,8 @@ import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DowntifyApi
 import com.henriquesebastiao.downtify.core.network.dto.LikeRequest
+import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
+import com.henriquesebastiao.downtify.core.network.dto.AddPlaylistTracksRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
@@ -111,6 +113,35 @@ class LibraryRepository @Inject constructor(
 
     suspend fun refreshLikes() {
         api()?.let { runCatching { refreshLikes(it) }.onFailure { if (it is CancellationException) throw it } }
+    }
+
+    /** Permissions can change between two visits to the picker. Never offer an imported list. */
+    suspend fun editablePlaylists(): List<Playlist> {
+        val session = checkNotNull(sessions.current)
+        val lists = apis.create(session.baseUrl).playlists()
+        check(sessions.current == session)
+        return lists.filter { !it.liked && it.manual && (it.mine || it.canEditTracks) }.map { it.toModel() }
+    }
+
+    suspend fun createPlaylist(title: String): String {
+        val session = checkNotNull(sessions.current)
+        val result = apis.create(session.baseUrl).createPlaylist(CreatePlaylistRequest(title.trim()))
+        check(sessions.current == session && result.name.isNotBlank())
+        // Use the canonical name returned by the server, including any filename sanitisation.
+        db.playlists().upsert(listOf(PlaylistEntity(result.name, false, result.cover, -1, result.trackIds)))
+        return result.name
+    }
+
+    suspend fun addPlaylistTracks(name: String, ids: List<String>) {
+        val session = checkNotNull(sessions.current)
+        val request = AddPlaylistTracksRequest(name, ids.distinct())
+        val result = apis.create(session.baseUrl).addPlaylistTracks(request)
+        check(sessions.current == session)
+        db.withTransaction {
+            val dao = db.playlists()
+            val original = dao.findByName(name) ?: PlaylistEntity(name, false, "", -1, emptyList())
+            dao.upsert(listOf(original.copy(trackIds = result.trackIds)))
+        }
     }
 
     suspend fun setPlaylistFavorite(name: String, favorite: Boolean): Boolean {

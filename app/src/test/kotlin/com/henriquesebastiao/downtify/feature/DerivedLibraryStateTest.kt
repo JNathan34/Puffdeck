@@ -97,8 +97,9 @@ class DerivedLibraryStateTest {
             assertSame(original.artists, liked.artists)
             assertEquals(listOf("b"), liked.likedSongs.map { it.id })
             assertEquals(0, liked.playlists.size)
-            preferences.value = preferences.value.copy(libraryLayout = LibraryLayout.List, amoled = true)
-            val layout = matching { it.layout == LibraryLayout.List }
+            assertEquals(LibraryLayout.List, original.layout)
+            preferences.value = preferences.value.copy(libraryLayout = LibraryLayout.Grid, amoled = true)
+            val layout = matching { it.layout == LibraryLayout.Grid }
             assertSame(original.songs, layout.songs)
             playing.value = NowPlayingRef(trackId = "b", isPlaying = true)
             val active = matching { it.isPlaying }

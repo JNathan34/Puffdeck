@@ -1,0 +1,35 @@
+package com.henriquesebastiao.downtify.core.network
+
+import com.henriquesebastiao.downtify.core.network.dto.AddPlaylistTracksRequest
+import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.junit.Assert.*
+import org.junit.Test
+
+class PlaylistWriteTest {
+    @Test
+    fun serverNameAndTrackIdsSurviveRoundTrip() = runTest {
+        MockWebServer().use { server ->
+            server.start()
+            val api = ApiFactory(OkHttpClient()).create(server.url("/music/").toString())
+            server.enqueue(MockResponse.Builder().body("""{"name":"My mix","manual":true,"count":0,"track_ids":[]}""").build())
+            val list = api.createPlaylist(CreatePlaylistRequest("My mix"))
+            val first = server.takeRequest()
+            assertEquals("POST", first.method)
+            assertEquals("/music/api/v1/playlists", first.url.encodedPath)
+            assertEquals("""{"name":"My mix"}""", first.body?.utf8())
+            server.enqueue(MockResponse.Builder().body("""{"name":"My mix","manual":true,"added":2,"track_ids":["b","a"]}""").build())
+            val updated = api.addPlaylistTracks(AddPlaylistTracksRequest(list.name, listOf("b", "a")))
+            assertEquals(listOf("b", "a"), updated.trackIds)
+            val second = server.takeRequest()
+            assertEquals("POST", second.method)
+            assertEquals("/music/api/v1/playlists/tracks", second.url.encodedPath)
+            assertEquals("""{"name":"My mix","add":["b","a"]}""", second.body?.utf8())
+            server.enqueue(MockResponse.Builder().body("""[{"name":"Shared","manual":true,"can_edit_tracks":true}]""").build())
+            assertTrue(api.playlists().single().canEditTracks)
+        }
+    }
+}

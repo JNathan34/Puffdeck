@@ -4,6 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertIsNotEnabled
+import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasAnyDescendant
@@ -149,6 +158,66 @@ class LibraryScreenTest {
         val track = PreviewData.tracks.first()
         compose.onNodeWithText(track.displayTitle).assertExists()
         compose.onNodeWithText(formatDuration(track.duration), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun profileAndLibraryActionsStayAvailableOnEveryTab() {
+        var state by mutableStateOf(songsState())
+        var opened = ""
+        compose.setContent {
+            DowntifyTheme {
+                LibraryScreen(state, LibraryNavigation(
+                    onOpenMenu = { opened = "menu" },
+                    onDownloads = { opened = "downloads" },
+                    onSearch = { opened = "search" },
+                ), { state = state.copy(tab = it) }, {}, { _, _ -> },
+                    onCreatePlaylist = { opened = "new" })
+            }
+        }
+        compose.onNodeWithText("Library").assertIsDisplayed()
+        val avatar = compose.onNodeWithContentDescription("Open menu")
+        val bounds = avatar.getBoundsInRoot()
+        assertEquals(16f, bounds.left.value, 1f)
+        assertEquals(8f, bounds.top.value, 1f)
+        for (label in listOf("Songs", "Albums", "Artists", "Playlists")) {
+            compose.onNodeWithText(label).performClick()
+            assertEquals(bounds, avatar.assertIsDisplayed().getBoundsInRoot())
+        }
+        compose.onNodeWithContentDescription("Liked songs").performClick()
+        avatar.performClick()
+        assertEquals("menu", opened)
+        compose.onNodeWithContentDescription("Downloads").performClick()
+        assertEquals("downloads", opened)
+        compose.onNodeWithContentDescription("Search your library").performClick()
+        assertEquals("search", opened)
+        compose.onNodeWithContentDescription("Create playlist").performClick()
+        assertEquals("new", opened)
+    }
+
+    @Test
+    fun createPlaylistAndKeepSongSelectionAcrossSearch() {
+        val library = mockk<LibraryRepository>()
+        coEvery { library.createPlaylist("Road trip") } returns "Road trip"
+        coEvery { library.addPlaylistTracks(any(), any()) } returns Unit
+        compose.setContent {
+            DowntifyTheme {
+                val scope = rememberCoroutineScope()
+                val editor = remember { PlaylistEditor(library, scope) {} }
+                LibraryScreen(songsState().copy(songs = emptyList()), LibraryNavigation(), {}, {}, { _, _ -> },
+                    onCreatePlaylist = editor::start)
+                PlaylistSheet(editor, PreviewData.tracks)
+            }
+        }
+        compose.onNodeWithContentDescription("Create playlist").performClick()
+        compose.onNodeWithText("Create").assertIsNotEnabled()
+        compose.onNode(hasSetTextAction()).performTextInput("  Road trip  ")
+        compose.onNodeWithText("Create").performClick()
+        compose.onNodeWithText("Low Tide").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Dani")
+        compose.onNodeWithText("Afterglow").performClick()
+        compose.onNodeWithText("Add 2 songs").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Add songs").assertDoesNotExist()
+        coVerify(exactly = 1) { library.addPlaylistTracks("Road trip", listOf("t1", "t6")) }
     }
 
     @Test

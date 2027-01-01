@@ -36,7 +36,7 @@ data class PlaylistItem(val playlist: Playlist, val coverTrackId: String?)
 data class LibraryUiState(
     val loading: Boolean = true,
     val tab: LibraryTab = LibraryTab.Songs,
-    val layout: LibraryLayout = LibraryLayout.Grid,
+    val layout: LibraryLayout = LibraryLayout.List,
     val sort: LibrarySort = LibrarySort.RecentlyAdded,
     val sortDescending: Boolean = sort.descendingByDefault,
     val albums: List<Album> = emptyList(),
@@ -58,6 +58,11 @@ class LibraryViewModel @Inject constructor(
     private val player: PlayerController,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
+
+    internal val playlistEditor = PlaylistEditor(library, viewModelScope) { created ->
+        if (created) selectTab(LibraryTab.Playlists)
+        sync.requestSync(refresh = false)
+    }
 
     private val tab = savedState.getStateFlow(KEY_TAB, LibraryTab.Songs.name)
 

@@ -17,6 +17,8 @@ import com.henriquesebastiao.downtify.core.network.dto.PairRequest
 import com.henriquesebastiao.downtify.core.network.dto.PairResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
+import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
+import com.henriquesebastiao.downtify.core.network.dto.AddPlaylistTracksRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteResponse
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto
@@ -67,6 +69,12 @@ interface DowntifyApi {
 
     @GET("api/v1/playlists")
     suspend fun playlists(): List<PlaylistDto>
+
+    @POST("api/v1/playlists")
+    suspend fun createPlaylist(@Body body: CreatePlaylistRequest): PlaylistDto
+
+    @POST("api/v1/playlists/tracks")
+    suspend fun addPlaylistTracks(@Body body: AddPlaylistTracksRequest): PlaylistDto
 
     @PUT("api/v1/playlists/favorite")
     suspend fun setPlaylistFavorite(@Body body: PlaylistFavoriteRequest): PlaylistFavoriteResponse
