@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.28", "Now Playing gestures",
+        improved = "Swipe up from the mini player to expand the artwork and pull down to bring it back. The profile drawer no longer interrupts the swipe.",
+    ),
+    VersionEntry(
         "0.11.27", "Mini player",
         improved = "Messages and Undo now appear above the mini player or keyboard. Search and Similar results scroll clear of the controls.",
     ),

@@ -34,11 +34,11 @@ import androidx.compose.ui.unit.dp
  * drag that starts on one carries on in the other.
  */
 @Stable
-class PlayerExpansion internal constructor(expanded: Boolean) {
-    var fraction by mutableFloatStateOf(if (expanded) 1f else 0f)
+class PlayerExpansion internal constructor(initiallyExpanded: Boolean) {
+    var fraction by mutableFloatStateOf(if (initiallyExpanded) 1f else 0f)
         private set
 
-    var expanded by mutableStateOf(expanded)
+    var expanded by mutableStateOf(initiallyExpanded)
         private set
 
     private var animating by mutableStateOf(false)
@@ -126,7 +126,7 @@ class PlayerExpansion internal constructor(expanded: Boolean) {
 /** A [PlayerExpansion] that remembers whether Now Playing was open across configuration changes. */
 @Composable
 fun rememberPlayerExpansion(): PlayerExpansion {
-    val expansion = rememberSaveable(saver = PlayerExpansion.Saver) { PlayerExpansion(expanded = false) }
+    val expansion = rememberSaveable(saver = PlayerExpansion.Saver) { PlayerExpansion(initiallyExpanded = false) }
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val fling = with(LocalDensity.current) { FLING_VELOCITY.toPx() }
     SideEffect {

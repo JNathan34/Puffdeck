@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +87,9 @@ internal val LocalDrawerEdge = compositionLocalOf<Modifier> { Modifier }
 @Composable
 private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): Modifier {
     val scope = rememberCoroutineScope()
-    if (!enabled) return this
+    // Removing a parent pointer handler cancels the child's in-flight drag. Keep it
+    // attached as Now Playing starts to expand, and only gate the drawer's own input.
+    val edgeEnabled = rememberUpdatedState(enabled)
     val gestures = WindowInsets.systemGestures
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
@@ -94,7 +97,7 @@ private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): M
     return pointerInput(state, gestures, rtl, density) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            if (!state.isClosed || state.isAnimationRunning) return@awaitEachGesture
+            if (!edgeEnabled.value || !state.isClosed || state.isAnimationRunning) return@awaitEachGesture
             val start = if (rtl) size.width - down.position.x else down.position.x
             val inset = if (rtl) gestures.getRight(density, direction) else gestures.getLeft(density, direction)
             // Keep a thumb-width band beyond Android Back, including at smaller app scales.
@@ -105,7 +108,7 @@ private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): M
             var opened = false
             while (true) {
                 val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                if (change.id != down.id || change.isConsumed) break
+                if (!edgeEnabled.value || change.id != down.id || change.isConsumed) break
                 val delta = change.position - down.position
                 val travel = if (rtl) -delta.x else delta.x
                 if (!claimed) {
