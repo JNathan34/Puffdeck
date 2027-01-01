@@ -12,8 +12,6 @@ import com.henriquesebastiao.downtify.core.network.dto.LikesDto
 import com.henriquesebastiao.downtify.core.network.dto.ListenRequest
 import com.henriquesebastiao.downtify.core.network.dto.LyricsDto
 import com.henriquesebastiao.downtify.core.network.dto.MeResponse
-import com.henriquesebastiao.downtify.core.network.dto.PairRequest
-import com.henriquesebastiao.downtify.core.network.dto.PairResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto

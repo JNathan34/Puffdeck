@@ -24,7 +24,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Свързване</string>
     <string name="connect_step">Стъпка %1$d от %2$d</string>
-    <string name="connect_scan">Сканирай QR за сдвояване</string>
     <string name="connect_cleartext_warning">Извън домашната ти мрежа и без HTTPS: ключът на телефона би пътувал некриптиран.</string>
     <string name="connect_revoked">Този телефон беше изписан от сървъра. Влез отново, за да продължиш да слушаш.</string>
     <string name="connect_error_invalid">Това не прилича на адрес. Опитай с http://192.168.1.20:8000.</string>
@@ -34,37 +33,21 @@
 
     <string name="sign_in_title">Вход в %1$s</string>
     <string name="sign_in_body">Акаунтът ти от уеб страницата.</string>
+    <string name="sign_in_email">Имейл адрес</string>
     <string name="sign_in_username">Потребителско име</string>
     <string name="sign_in_password">Парола</string>
     <string name="sign_in_show_password">Покажи паролата</string>
     <string name="sign_in_hide_password">Скрий паролата</string>
     <string name="sign_in_action">Вход</string>
-    <string name="sign_in_use_code">Сдвояване с код</string>
-    <string name="sign_in_use_password">Влез с паролата си</string>
-    <string name="sign_in_error_wrong">Грешно потребителско име или парола.</string>
-    <string name="sign_in_error_off">Входът е изключен на този сървър. Използвай код за сдвояване.</string>
+    <string name="sign_in_error_wrong">Грешен имейл или парола.</string>
+    <string name="sign_in_error_off">Входът с имейл и парола не е достъпен на този сървър. Свържете се със собственика или изберете друг сървър.</string>
     <string name="sign_in_error_failed">Сървърът не успя да впише този телефон (грешка %1$d).</string>
     <string name="sign_in_cleartext_warning">Извън домашната ти мрежа и без HTTPS: паролата ти би пътувала некриптирана.</string>
 
-    <string name="pair_title">Сдвояване с %1$s</string>
-    <string name="pair_body">От Настройки › Приложения в уеб страницата.</string>
-    <string name="pair_code_label">Код за сдвояване</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Сдвои</string>
-    <string name="pair_scan">Сканирай QR кода</string>
-    <string name="pair_other_server">Използвай друг сървър</string>
-    <string name="pair_error_wrong_code">Този код е грешен, изтекъл или вече използван. Кодовете работят веднъж и за пет минути.</string>
-    <string name="pair_error_too_many">Твърде много опити. Опитай отново след %1$d\u00A0с.</string>
-    <string name="pair_error_unreachable">Няма достъп до сървъра. Провери връзката и опитай отново.</string>
-    <string name="pair_error_failed">Сървърът не успя да сдвои този телефон (грешка %1$d).</string>
-    <string name="pair_error_other_server">Този код е за друг сървър, а не за този на въпросния адрес.</string>
+    <string name="connect_other_server">Използвай друг сървър</string>
+    <string name="sign_in_error_too_many">Твърде много опити. Опитай отново след %1$d\u00A0с.</string>
 
-    <string name="scan_title">Сканиране на кода за сдвояване</string>
-    <string name="scan_hint">Насочи камерата към QR кода в Настройки › Приложения › Сдвояване на телефон.</string>
-    <string name="scan_close">Затвори скенера</string>
     <string name="connect_local_network_denied">Достъпът до локалната мрежа е изключен. За да въведеш адрес, разреши го в настройките на приложението.</string>
-    <string name="scan_permission_denied">Достъпът до камерата е изключен. Въведи кода или разреши камерата в настройките на телефона.</string>
-    <string name="scan_not_downtify">Този QR код не е код за сдвояване на Downtify.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Възпроизвеждане от %1$s</string>

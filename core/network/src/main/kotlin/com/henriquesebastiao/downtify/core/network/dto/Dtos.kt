@@ -94,14 +94,6 @@ data class TranscodingDto(
 }
 
 @Serializable
-data class PairRequest(
-    val code: String,
-    @SerialName("device_name") val deviceName: String,
-    val platform: String = "android",
-)
-
-/** `POST /api/auth/token`: sign in with the account's password instead of a pairing code. */
-@Serializable
 data class SignInRequest(
     val username: String,
     val password: String,
@@ -116,9 +108,8 @@ data class AccountRequest(
 @Serializable
 data class Approval(val pending: Boolean)
 
-/** `POST /api/auth/pair` and `POST /api/auth/token`. */
 @Serializable
-data class PairResponse(
+data class SignInResponse(
     val token: String,
     val device: DeviceDto,
     val server: PairedServerDto = PairedServerDto(),

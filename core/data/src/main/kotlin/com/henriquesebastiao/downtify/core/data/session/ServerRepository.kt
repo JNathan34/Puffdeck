@@ -12,7 +12,7 @@ import com.henriquesebastiao.downtify.core.data.sync.RoomLibraryStore
 import com.henriquesebastiao.downtify.core.model.ServerInfo
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.NetworkJson
-import com.henriquesebastiao.downtify.core.network.PairingClient
+import com.henriquesebastiao.downtify.core.network.SignInClient
 import com.henriquesebastiao.downtify.core.network.ServerProbe
 import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import com.henriquesebastiao.downtify.core.network.session.Session
@@ -47,13 +47,13 @@ enum class ConnectionState {
     DifferentServer,
 }
 
-/** The paired server: signing in or pairing, forgetting it, and what it currently says about itself. */
+/** The paired server: signing in, forgetting it, and what it currently says about itself. */
 @Singleton
 class ServerRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sessions: SessionStore,
     private val probe: ServerProbe,
-    private val pairing: PairingClient,
+    private val auth: SignInClient,
     private val apis: ApiFactory,
     private val library: RoomLibraryStore,
     private val prefs: DataStore<Preferences>,
@@ -85,25 +85,19 @@ class ServerRepository @Inject constructor(
     /** Checks what the user typed or picked. */
     suspend fun probe(input: String): ServerProbe.Result = probe.probe(input)
 
-    suspend fun check(baseUrl: String): ServerProbe.Result = probe.check(baseUrl)
-
     /** Signs in to the server at [baseUrl] (already checked: [info]) with the account's password. */
-    suspend fun signIn(baseUrl: String, info: ServerInfo, username: String, password: String): PairingClient.Result =
-        adopt(info, pairing.signIn(baseUrl, username, password, deviceName()))
+    suspend fun signIn(baseUrl: String, info: ServerInfo, email: String, password: String): SignInClient.Result =
+        adopt(info, auth.signIn(baseUrl, email, password, deviceName()))
 
     suspend fun requestAccess(url: String, username: String, email: String, password: String) =
         apis.create(url).signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(username.trim(), email.trim(), password)).pending
 
-    /** Pairs with the server at [baseUrl] (already checked: [info]) with a code from its web page. */
-    suspend fun pair(baseUrl: String, info: ServerInfo, code: String): PairingClient.Result =
-        adopt(info, pairing.pair(baseUrl, code, deviceName()))
-
     /**
-     * Keeps the token a sign-in or a pairing got. Starting over with a different
+     * Keeps the sign-in token. Starting over with a different
      * server than the local library came from clears the library first.
      */
-    private suspend fun adopt(info: ServerInfo, result: PairingClient.Result): PairingClient.Result {
-        if (result is PairingClient.Result.Paired) {
+    private suspend fun adopt(info: ServerInfo, result: SignInClient.Result): SignInClient.Result {
+        if (result is SignInClient.Result.SignedIn) {
             val session = result.session.copy(
                 serverId = result.session.serverId.ifEmpty { info.serverId },
                 serverName = result.session.serverName.ifEmpty { info.name },

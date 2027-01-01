@@ -66,7 +66,6 @@ object DowntifyIcons {
 
     @DrawableRes val DragHandle = R.drawable.ic_drag_handle
 
-    @DrawableRes val QrCode = R.drawable.ic_qr_code_scanner
 
     @DrawableRes val Server = R.drawable.ic_dns
 

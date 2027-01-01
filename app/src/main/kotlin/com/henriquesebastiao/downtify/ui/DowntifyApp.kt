@@ -134,23 +134,17 @@ import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestinati
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
-/** The app: the connect screen until the phone is paired, then the main shell. */
+/** The app: the connect screen until the user signs in, then the main shell. */
 @Composable
 fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val appState by viewModel.appState.collectAsStateWithLifecycle()
-    val pairingRequest by viewModel.pairingRequest.collectAsStateWithLifecycle()
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         when (val state = appState) {
             AppState.Loading -> Unit
 
-            AppState.NeedsPairing -> ConnectRoute(
-                pairingRequest = pairingRequest,
-                onPairingRequestHandled = viewModel::consumePairingRequest,
-            )
+            AppState.SignedOut -> ConnectRoute()
 
-            is AppState.Paired -> {
-                // Opening a pairing link while paired does nothing: unpair in Settings first.
-                LaunchedEffect(pairingRequest) { if (pairingRequest != null) viewModel.consumePairingRequest() }
+            is AppState.SignedIn -> {
                 CompositionLocalProvider(LocalCoverUrls provides remember(state.baseUrl) { CoverUrls(state.baseUrl) }) {
                     MainShell()
                 }

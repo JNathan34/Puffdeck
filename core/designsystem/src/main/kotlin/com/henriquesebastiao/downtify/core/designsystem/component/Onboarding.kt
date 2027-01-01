@@ -253,7 +253,7 @@ private fun OnboardingPreview() {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 var step by remember { mutableIntStateOf(1) }
                 ShapeIllustration(
-                    satellites = listOf(DowntifyIcons.Wifi, DowntifyIcons.QrCode, DowntifyIcons.Server),
+                    satellites = listOf(DowntifyIcons.Wifi, DowntifyIcons.Person, DowntifyIcons.Server),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) { DowntifyLogo(size = 80.dp) }
                 OnboardingFooter(step = step, label = "Step $step of 2", nextLabel = "Next", onNext = { step++ })

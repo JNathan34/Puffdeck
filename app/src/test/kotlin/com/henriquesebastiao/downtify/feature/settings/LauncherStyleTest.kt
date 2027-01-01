@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [32, 34])
 class LauncherStyleTest {
     @Test
-    fun switchingKeepsOneLauncherAndPreservesOtherIntents() {
+    fun switchingKeepsMediaSearchWithoutRegisteringPairingLinks() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val pm = context.packageManager
         fun verify(expected: LauncherStyle) {
@@ -28,9 +28,8 @@ class LauncherStyleTest {
             assertEquals(expected.icon, launcher.iconResource)
             val pair = Intent(Intent.ACTION_VIEW, Uri.parse("downtify://pair")).setPackage(context.packageName)
             val media = Intent("android.media.action.MEDIA_PLAY_FROM_SEARCH").setPackage(context.packageName)
-            for (request in listOf(pair, media)) {
-                assertEquals(MainActivity::class.java.name, pm.queryIntentActivities(request, 0).single().activityInfo.name)
-            }
+            assertEquals(0, pm.queryIntentActivities(pair, 0).size)
+            assertEquals(MainActivity::class.java.name, pm.queryIntentActivities(media, 0).single().activityInfo.name)
         }
         verify(LauncherStyle.SimplySound)
         LauncherStyle.Spotify.activate(context)

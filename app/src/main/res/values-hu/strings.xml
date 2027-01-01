@@ -24,7 +24,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Csatlakozás</string>
     <string name="connect_step">%1$d/%2$d. lépés</string>
-    <string name="connect_scan">Párosító QR-kód beolvasása</string>
     <string name="connect_cleartext_warning">Nem az otthoni hálózaton van, és nincs HTTPS: a telefon kulcsa titkosítatlanul utazna.</string>
     <string name="connect_revoked">Ezt a telefont kijelentkeztették a szerverről. Jelentkezz be újra, hogy tovább hallgathass zenét.</string>
     <string name="connect_error_invalid">Ez nem úgy néz ki, mint egy cím. Próbáld így: http://192.168.1.20:8000.</string>
@@ -34,37 +33,21 @@
 
     <string name="sign_in_title">Bejelentkezés ide: %1$s</string>
     <string name="sign_in_body">Használd a weboldalon használt fiókodat.</string>
+    <string name="sign_in_email">E-mail-cím</string>
     <string name="sign_in_username">Felhasználónév</string>
     <string name="sign_in_password">Jelszó</string>
     <string name="sign_in_show_password">Jelszó megjelenítése</string>
     <string name="sign_in_hide_password">Jelszó elrejtése</string>
     <string name="sign_in_action">Bejelentkezés</string>
-    <string name="sign_in_use_code">Párosítás kóddal</string>
-    <string name="sign_in_use_password">Bejelentkezés jelszóval</string>
-    <string name="sign_in_error_wrong">Hibás felhasználónév vagy jelszó.</string>
-    <string name="sign_in_error_off">Ezen a szerveren ki van kapcsolva a bejelentkezés. Használj párosítókódot.</string>
+    <string name="sign_in_error_wrong">Hibás e-mail-cím vagy jelszó.</string>
+    <string name="sign_in_error_off">Ezen a szerveren nem érhető el az e-mailes és jelszavas belépés. Keresd a tulajdonost, vagy válassz másik szervert.</string>
     <string name="sign_in_error_failed">A szerver nem tudta bejelentkeztetni a telefont (hiba: %1$d).</string>
     <string name="sign_in_cleartext_warning">Nem az otthoni hálózaton van, és nincs HTTPS: a jelszavad titkosítatlanul utazna.</string>
 
-    <string name="pair_title">Párosítás: %1$s</string>
-    <string name="pair_body">A weboldal Beállítások › Alkalmazások részéből.</string>
-    <string name="pair_code_label">Párosítókód</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Párosítás</string>
-    <string name="pair_scan">QR-kód beolvasása</string>
-    <string name="pair_other_server">Másik szerver használata</string>
-    <string name="pair_error_wrong_code">Ez a kód hibás, lejárt vagy már felhasználták. A kódok öt percig érvényesek, és csak egyszer használhatók.</string>
-    <string name="pair_error_too_many">Túl sok próbálkozás. Próbáld újra %1$d\u00A0mp múlva.</string>
-    <string name="pair_error_unreachable">A szerver nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.</string>
-    <string name="pair_error_failed">A szerver nem tudta párosítani a telefont (hiba: %1$d).</string>
-    <string name="pair_error_other_server">Ez a kód nem az ezen a címen lévő szerverhez tartozik.</string>
+    <string name="connect_other_server">Másik szerver használata</string>
+    <string name="sign_in_error_too_many">Túl sok próbálkozás. Próbáld újra %1$d\u00A0mp múlva.</string>
 
-    <string name="scan_title">Párosítókód beolvasása</string>
-    <string name="scan_hint">Irányítsd a kamerát a Beállítások › Alkalmazások › Telefon párosítása oldalon látható QR-kódra.</string>
-    <string name="scan_close">Olvasó bezárása</string>
     <string name="connect_local_network_denied">A helyi hálózati hozzáférés ki van kapcsolva. Cím beírásához engedélyezd az alkalmazás beállításaiban.</string>
-    <string name="scan_permission_denied">A kamerahozzáférés ki van kapcsolva. Írd be a kódot, vagy engedélyezd a kamerát a telefon beállításaiban.</string>
-    <string name="scan_not_downtify">Ez a QR-kód nem Downtify párosítókód.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Streamelés innen: %1$s</string>

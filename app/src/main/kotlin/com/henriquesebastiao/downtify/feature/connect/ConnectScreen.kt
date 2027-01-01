@@ -1,6 +1,5 @@
 package com.henriquesebastiao.downtify.feature.connect
 
-import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -29,13 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,22 +43,18 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.R as DesignR
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
-import com.henriquesebastiao.downtify.core.model.PairingPayload
 import com.henriquesebastiao.downtify.core.model.ServerAddress
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.ui.common.chooseClientCertificate
 
 @Composable
 fun ConnectRoute(
-    pairingRequest: PairingPayload?,
-    onPairingRequestHandled: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ConnectViewModel = hiltViewModel(),
 ) {
     val flowState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = flowState.copy(
         address = viewModel.address,
-        code = viewModel.code,
         username = viewModel.username,
         password = viewModel.password,
         email = viewModel.email,
@@ -74,14 +65,13 @@ fun ConnectRoute(
         val url = (state.step as? ConnectStep.SignIn)?.baseUrl
         if (url != null && url.startsWith("https://")) prefs.edit().putString("server", url).apply()
     }
-    var permissionDenied by remember { mutableStateOf(false) }
     var localNetworkDenied by remember { mutableStateOf(false) }
     val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         localNetworkDenied = !granted
         viewModel.startDiscovery()
     }
     LaunchedEffect(Unit) {
-        if (pairingRequest == null && state.step == ConnectStep.Address && !state.busy && state.address.isBlank()) {
+        if (state.step == ConnectStep.Address && !state.busy && state.address.isBlank()) {
             prefs.getString("server", null)?.let {
                 viewModel.onAddressChange(it)
                 viewModel.connect()
@@ -91,7 +81,7 @@ fun ConnectRoute(
     }
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(state.step, state.busy) {
-        if (state.step != ConnectStep.Address || state.busy || pairingRequest != null) return@LaunchedEffect
+        if (state.step != ConnectStep.Address || state.busy) return@LaunchedEffect
         // Android 17+ keeps apps off the home network without this; a typed
         // 192.168.x.x address, the stream and the WebSocket all need it.
         val needed = Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK &&
@@ -101,30 +91,11 @@ fun ConnectRoute(
             localNetwork.launch(ACCESS_LOCAL_NETWORK)
         } else viewModel.startDiscovery()
     }
-    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionDenied = !granted
-        if (granted) viewModel.startScan()
-    }
-
-    LaunchedEffect(pairingRequest) {
-        if (pairingRequest != null) {
-            viewModel.onPairingPayload(pairingRequest)
-            onPairingRequestHandled()
-        }
-    }
-
-    if (state.scanning) {
-        BackHandler { viewModel.stopScan() }
-        QrScanner(onResult = viewModel::onScannedText, onClose = viewModel::stopScan, modifier = modifier)
-        return
-    }
-
     ConnectScreen(
         state = state,
         onPage = viewModel::changePage,
         onRequest = viewModel::request,
         onEmail = viewModel::onEmailChange,
-        permissionDenied = permissionDenied,
         localNetworkDenied = localNetworkDenied,
         onAddressChange = viewModel::onAddressChange,
         onPickDiscovered = viewModel::onPickDiscovered,
@@ -132,22 +103,9 @@ fun ConnectRoute(
         onUsernameChange = viewModel::onUsernameChange,
         onPasswordChange = viewModel::onPasswordChange,
         onSignIn = viewModel::signIn,
-        onUsePairingCode = viewModel::usePairingCode,
-        onUsePassword = viewModel::usePassword,
-        onCodeChange = viewModel::onCodeChange,
-        onPair = viewModel::pair,
         onBackToAddress = {
             prefs.edit().remove("server").apply()
             viewModel.backToAddress()
-        },
-        onScan = {
-            permissionDenied = false
-            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
-            if (granted == PackageManager.PERMISSION_GRANTED) {
-                viewModel.startScan()
-            } else {
-                cameraPermission.launch(Manifest.permission.CAMERA)
-            }
         },
         onSelectClientCertificate = {
             chooseClientCertificate(
@@ -171,14 +129,8 @@ fun ConnectScreen(
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
     onSignIn: () -> Unit,
-    onUsePairingCode: () -> Unit,
-    onUsePassword: () -> Unit,
-    onCodeChange: (String) -> Unit,
-    onPair: () -> Unit,
     onBackToAddress: () -> Unit,
-    onScan: () -> Unit,
     modifier: Modifier = Modifier,
-    permissionDenied: Boolean = false,
     localNetworkDenied: Boolean = false,
     onSelectClientCertificate: () -> Unit = {},
     onClearClientCertificate: () -> Unit = {},
@@ -193,10 +145,8 @@ fun ConnectScreen(
     val address = step == ConnectStep.Address
     val busy = state.busy
     val scheme = MaterialTheme.colorScheme
-    val back = when {
-        sign != null && !welcome -> { { onPage(AccountPage.Welcome) } }
-        step is ConnectStep.Pair && step.info.capabilities.passwordSignIn -> onUsePassword
-        else -> onBackToAddress
+    val back: () -> Unit = {
+        if (sign != null && !welcome) onPage(AccountPage.Welcome) else onBackToAddress()
     }
     BackHandler(enabled = !address) { if (!busy) back() }
     Surface(modifier.fillMaxSize(), color = scheme.background) {
@@ -225,7 +175,6 @@ fun ConnectScreen(
                     if (address || welcome) SoundMark(welcome)
                     if (state.revoked && (address || welcome)) Hint(stringResource(R.string.connect_revoked))
                     if (state.cleartextWarning) Hint(stringResource(if (address) R.string.connect_cleartext_warning else R.string.sign_in_cleartext_warning), true)
-                    if (permissionDenied) Hint(stringResource(R.string.scan_permission_denied), true)
                     when (step) {
                         ConnectStep.Address -> {
                             Headline("Connect your server")
@@ -241,23 +190,10 @@ fun ConnectScreen(
                                 KeyboardType.Uri, !busy, submit = { if (state.canConnect) onConnect() })
                             Feedback(state)
                             MainAction(stringResource(R.string.connect_action), state.canConnect, busy, onConnect)
-                            ScanAction(stringResource(R.string.connect_scan), !busy, onScan)
                             var advanced by rememberSaveable { mutableStateOf(false) }
                             if (advanced || state.clientCertificate != null) {
                                 ClientCertificateOption(state.clientCertificate, onSelectClientCertificate, onClearClientCertificate)
                             } else TextButton({ advanced = true }) { Text("Advanced settings") }
-                        }
-                        is ConnectStep.Pair -> {
-                            Headline(stringResource(R.string.pair_title, step.info.name))
-                            Hint(stringResource(R.string.pair_body))
-                            Entry(state.code, onCodeChange, stringResource(R.string.pair_code_label), KeyboardType.Ascii,
-                                !busy, code = true, submit = { if (state.canPair) onPair() })
-                            Feedback(state)
-                            MainAction(stringResource(R.string.pair_action), state.canPair, busy, onPair)
-                            ScanAction(stringResource(R.string.pair_scan), !busy, onScan)
-                            if (step.info.capabilities.passwordSignIn) TextButton({ onUsePassword(); onPage(AccountPage.Login) }, enabled = !busy) {
-                                Text(stringResource(R.string.sign_in_use_password), textAlign = TextAlign.Center)
-                            }
                         }
                         is ConnectStep.SignIn -> {
                             val capabilities = step.info.capabilities
@@ -277,13 +213,12 @@ fun ConnectScreen(
                                         Text("Log in", color = scheme.onSurface, fontWeight = FontWeight.Bold)
                                     } else MainAction("Log in", !busy, busy) { onPage(AccountPage.Login) }
                                     if (busy && canRequest) CircularProgressIndicator(Modifier.size(24.dp))
-                                    TextButton(onUsePairingCode, enabled = !busy) { Text(stringResource(R.string.sign_in_use_code)) }
                                 }
                                 AccountPage.Pending -> {
                                     Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.size(56.dp), tint = scheme.primary)
                                     Headline("Request sent")
                                     Hint("The server owner needs to approve your account. Once approved, come back here to log in.")
-                                    MainAction("Back to login", true, false) { onPage(AccountPage.Welcome) }
+                                    MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
                                 AccountPage.Login, AccountPage.Signup -> {
                                     Headline(if (signup) "Sign up" else "Log in")
@@ -291,13 +226,13 @@ fun ConnectScreen(
                                         signup -> "Your account needs approval from the server owner."
                                         else -> step.baseUrl.substringAfter("://")
                                     })
-                                    if (signup) Entry(state.email, onEmail, "Email address", KeyboardType.Email,
-                                        !busy, autofill = ContentType.EmailAddress)
-                                    Entry(state.username, onUsernameChange,
-                                        if (signup || !capabilities.accountRequests) stringResource(R.string.sign_in_username) else "Email or username",
-                                        KeyboardType.Email, !busy, autofill = if (signup) ContentType.NewUsername else ContentType.Username)
-                                    val valid = state.canSignIn && (!signup || (state.username.matches(Regex("[A-Za-z0-9._-]{3,32}")) &&
-                                        state.password.length in 8..256 && android.util.Patterns.EMAIL_ADDRESS.matcher(state.email.trim()).matches()))
+                                    Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
+                                        KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
+                                    if (signup) {
+                                        Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
+                                            KeyboardType.Text, !busy, autofill = ContentType.NewUsername)
+                                    }
+                                    val valid = if (signup) canRequest && state.canRequest else state.canSignIn
                                     val submit = if (signup) onRequest else onSignIn
                                     Entry(state.password, onPasswordChange, stringResource(R.string.sign_in_password),
                                         KeyboardType.Password, !busy, autofill = if (signup) ContentType.NewPassword else ContentType.Password,
@@ -311,16 +246,13 @@ fun ConnectScreen(
                                     Feedback(state)
                                     MainAction(if (signup) "Request approval" else "Log in",
                                         valid, busy, submit, if (signup) "Request approval" else stringResource(R.string.sign_in_action))
-                                    if (!signup) TextButton(onUsePairingCode, enabled = !busy) {
-                                        Text(stringResource(R.string.sign_in_use_code))
-                                    }
                                 }
                             }
                         }
                     }
-                    if (!address && (welcome || step is ConnectStep.Pair || page == AccountPage.Login)) {
+                    if (!address && (welcome || page == AccountPage.Login)) {
                         TextButton(onBackToAddress, enabled = !busy) {
-                            Text(stringResource(R.string.pair_other_server), color = scheme.onSurfaceVariant)
+                            Text(stringResource(R.string.connect_other_server), color = scheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -351,7 +283,7 @@ private fun SoundMark(large: Boolean) {
 @Composable
 private fun Entry(
     value: String, change: (String) -> Unit, label: String, type: KeyboardType, enabled: Boolean,
-    autofill: ContentType? = null, code: Boolean = false, submit: (() -> Unit)? = null,
+    autofill: ContentType? = null, submit: (() -> Unit)? = null,
 ) {
     var visible by remember { mutableStateOf(false) }
     val password = type == KeyboardType.Password
@@ -370,7 +302,6 @@ private fun Entry(
         keyboardActions = KeyboardActions(onDone = { submit?.invoke() }),
         visualTransformation = when {
             password && !visible -> PasswordVisualTransformation()
-            code -> UppercaseTransformation
             else -> VisualTransformation.None
         },
         trailingIcon = if (!password) null else ({
@@ -413,40 +344,20 @@ private fun MainAction(label: String, enabled: Boolean, busy: Boolean, action: (
     MainAction(label, enabled, busy, action, label)
 
 @Composable
-private fun ScanAction(label: String, enabled: Boolean, action: () -> Unit) {
-    OutlinedButton(action, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled) {
-        Icon(painterResource(DowntifyIcons.QrCode), null, Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
 private fun errorText(error: ConnectError?): String? = when (error) {
     null -> null
     ConnectError.InvalidAddress -> stringResource(R.string.connect_error_invalid)
     ConnectError.Unreachable -> stringResource(R.string.connect_error_unreachable)
     ConnectError.NotDowntify -> stringResource(R.string.connect_error_not_downtify)
     is ConnectError.TooNew -> stringResource(R.string.connect_error_too_new, error.version)
-    ConnectError.WrongCode -> stringResource(R.string.pair_error_wrong_code)
     ConnectError.WrongPassword -> stringResource(R.string.sign_in_error_wrong)
     ConnectError.SignInOff -> stringResource(R.string.sign_in_error_off)
     is ConnectError.SignInFailed -> stringResource(R.string.sign_in_error_failed, error.status)
-    is ConnectError.TooManyAttempts -> stringResource(R.string.pair_error_too_many, error.secondsLeft)
-    is ConnectError.PairFailed -> stringResource(R.string.pair_error_failed, error.status)
-    ConnectError.OtherServer -> stringResource(R.string.pair_error_other_server)
-    ConnectError.NotAPairingCode -> stringResource(R.string.scan_not_downtify)
+    is ConnectError.TooManyAttempts -> stringResource(R.string.sign_in_error_too_many, error.secondsLeft)
 }
 
 private const val LOCAL_NETWORK_SDK = 37
 private const val ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
-
-/** Shows the pairing code uppercase without changing what the keyboard is composing. */
-private val UppercaseTransformation = VisualTransformation { text ->
-    // Identity offsets need the same length; a few letters (ß → SS) grow when uppercased.
-    val upper = text.text.uppercase().takeIf { it.length == text.text.length } ?: text.text
-    TransformedText(AnnotatedString(upper), OffsetMapping.Identity)
-}
 
 @Composable
 private fun ClientCertificateOption(

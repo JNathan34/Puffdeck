@@ -64,12 +64,7 @@ class ConnectScreenFitTest {
                     onUsernameChange = {},
                     onPasswordChange = {},
                     onSignIn = {},
-                    onUsePairingCode = {},
-                    onUsePassword = {},
-                    onCodeChange = {},
-                    onPair = {},
                     onBackToAddress = {},
-                    onScan = {},
                 )
             }
         }
@@ -78,18 +73,15 @@ class ConnectScreenFitTest {
 
         state = ConnectUiState(
             page = AccountPage.Login, step = ConnectStep.SignIn(base, info),
-            username = "maria",
+            email = "maria@example.com",
             password = "nope",
             error = ConnectError.WrongPassword,
         )
         assertFits(
             R.string.sign_in_action,
             R.string.sign_in_error_wrong,
-            R.string.pair_other_server,
+            R.string.connect_other_server,
         )
-
-        state = ConnectUiState(step = ConnectStep.Pair(base, info), code = "K7QM", error = ConnectError.WrongCode)
-        assertFits(R.string.pair_action, R.string.pair_body, R.string.sign_in_use_password, R.string.pair_other_server)
     }
 
     private fun assertFits(@StringRes next: Int, @StringRes vararg texts: Int) {

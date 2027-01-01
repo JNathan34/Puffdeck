@@ -13,8 +13,7 @@ import com.henriquesebastiao.downtify.core.network.dto.ListenRequest
 import com.henriquesebastiao.downtify.core.network.dto.LoudnessDto
 import com.henriquesebastiao.downtify.core.network.dto.LyricsDto
 import com.henriquesebastiao.downtify.core.network.dto.MeResponse
-import com.henriquesebastiao.downtify.core.network.dto.PairRequest
-import com.henriquesebastiao.downtify.core.network.dto.PairResponse
+import com.henriquesebastiao.downtify.core.network.dto.SignInResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
 import com.henriquesebastiao.downtify.core.network.dto.CreatePlaylistRequest
@@ -52,14 +51,11 @@ interface DowntifyApi {
     @GET("api/auth/status")
     suspend fun authStatus(): AuthStatusDto
 
-    @POST("api/auth/pair")
-    suspend fun pair(@Body body: PairRequest): PairResponse
-
     @POST("api/auth/signup")
     suspend fun signup(@Body body: AccountRequest): Approval
 
     @POST("api/auth/token")
-    suspend fun signIn(@Body body: SignInRequest): PairResponse
+    suspend fun signIn(@Body body: SignInRequest): SignInResponse
 
     @GET("api/v1/library")
     suspend fun library(

@@ -8,10 +8,9 @@ import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
-import com.henriquesebastiao.downtify.core.model.PairingPayload
 import com.henriquesebastiao.downtify.core.model.ServerAddress
 import com.henriquesebastiao.downtify.core.model.ServerInfo
-import com.henriquesebastiao.downtify.core.network.PairingClient
+import com.henriquesebastiao.downtify.core.network.SignInClient
 import com.henriquesebastiao.downtify.core.network.ServerProbe
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.core.network.discovery.ServerDiscovery
@@ -32,15 +31,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * The connect screen's steps: an address, then the account's username and password —
- * or a pairing code (typed or scanned), the way in when the server can't take a password
- * (sign-in turned off, or a server from before app sign-in) or the user prefers it.
- */
 sealed interface ConnectStep {
     data object Address : ConnectStep
     data class SignIn(val baseUrl: String, val info: ServerInfo) : ConnectStep
-    data class Pair(val baseUrl: String, val info: ServerInfo) : ConnectStep
 }
 
 sealed interface ConnectError {
@@ -48,14 +41,10 @@ sealed interface ConnectError {
     data object Unreachable : ConnectError
     data object NotDowntify : ConnectError
     data class TooNew(val version: String) : ConnectError
-    data object WrongCode : ConnectError
     data object WrongPassword : ConnectError
     data object SignInOff : ConnectError
     data class SignInFailed(val status: Int) : ConnectError
     data class TooManyAttempts(val secondsLeft: Int) : ConnectError
-    data class PairFailed(val status: Int) : ConnectError
-    data object OtherServer : ConnectError
-    data object NotAPairingCode : ConnectError
 }
 
 enum class AccountPage { Welcome, Login, Signup, Pending }
@@ -66,13 +55,11 @@ data class ConnectUiState(
     val message: String? = null,
     val step: ConnectStep = ConnectStep.Address,
     val address: String = "",
-    val code: String = "",
     val username: String = "",
     val password: String = "",
     val discovered: List<DiscoveredServer> = emptyList(),
     val searching: Boolean = true,
     val busy: Boolean = false,
-    val scanning: Boolean = false,
     val error: ConnectError? = null,
     /** Plain http to an address beyond the home network: the token would travel unencrypted. */
     val cleartextWarning: Boolean = false,
@@ -81,14 +68,11 @@ data class ConnectUiState(
     val clientCertificate: String? = null,
 ) {
     val canConnect: Boolean get() = address.isNotBlank() && !busy
-    val canPair: Boolean get() = code.count { it.isLetterOrDigit() } >= PAIR_CODE_LENGTH && !busy &&
+    private val validEmail: Boolean get() = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val canSignIn: Boolean get() = validEmail && password.isNotEmpty() && !busy &&
         error !is ConnectError.TooManyAttempts
-    val canSignIn: Boolean get() = username.isNotBlank() && password.isNotEmpty() && !busy &&
-        error !is ConnectError.TooManyAttempts
-
-    companion object {
-        const val PAIR_CODE_LENGTH = 8
-    }
+    val canRequest: Boolean get() = canSignIn && !cleartextWarning &&
+        username.matches(Regex("[A-Za-z0-9._-]{3,32}")) && password.length in 8..256
 }
 
 @HiltViewModel
@@ -106,8 +90,6 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     var address by mutableStateOf("")
         private set
     var email by mutableStateOf("")
-        private set
-    var code by mutableStateOf("")
         private set
     var username by mutableStateOf("")
         private set
@@ -134,11 +116,10 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ConnectUiState())
 
     init {
-        // This view model outlives a sign-in (it's scoped to the activity): after a
-        // sign-out, start over from the address and username — kept — instead of the old code.
+        // Drop the account details on sign-out, keeping the server address.
         viewModelScope.launch {
             server.signOutReason.filterNotNull().collect {
-                code = ""
+                username = ""
                 password = ""
                 email = ""
                 form.value = ConnectUiState()
@@ -166,7 +147,6 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         viewModelScope.launch { server.setClientCertificate(alias) }
     }
 
-    /** Checks the address with `GET /api/server/info`, then asks for a password, or a code when it can't take one. */
     fun connect() {
         if (form.value.busy) return
         val input = address
@@ -174,15 +154,14 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         viewModelScope.launch {
             val error = when (val result = server.probe(input)) {
                 is ServerProbe.Result.Found -> {
-                    code = ""
                     password = ""
-                    val next = if (result.info.capabilities.passwordSignIn) {
-                        ConnectStep.SignIn(result.baseUrl, result.info)
+                    if (!result.info.capabilities.passwordSignIn) {
+                        ConnectError.SignInOff
                     } else {
-                        ConnectStep.Pair(result.baseUrl, result.info)
+                        val next = ConnectStep.SignIn(result.baseUrl, result.info)
+                        form.update { it.copy(busy = false, step = next) }
+                        return@launch
                     }
-                    form.update { it.copy(busy = false, step = next) }
-                    return@launch
                 }
 
                 ServerProbe.Result.InvalidAddress -> ConnectError.InvalidAddress
@@ -197,18 +176,6 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         }
     }
 
-    fun onCodeChange(value: String) {
-        // Kept as typed: rewriting it (e.g. uppercasing) fights the keyboard's composing
-        // text and drops keystrokes. The field shows it uppercase; the server normalises it.
-        code = value.take(MAX_CODE_INPUT)
-        form.update { it.copy(error = null) }
-    }
-
-    fun pair() {
-        val step = form.value.step as? ConnectStep.Pair ?: return
-        pairWith(step.baseUrl, step.info, code)
-    }
-
     fun onUsernameChange(value: String) {
         username = value
         form.update { it.copy(error = null) }
@@ -216,13 +183,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun onPasswordChange(value: String) {
         password = value
-        form.update { it.copy(error = null) }
-    }
-
-    fun signIn() {
-        val step = form.value.step as? ConnectStep.SignIn ?: return
-        if (form.value.busy || username.isBlank() || password.isEmpty()) return
-        obtainToken { server.signIn(step.baseUrl, step.info, username, password) }
+        clearCredentialError()
     }
 
     fun changePage(page: AccountPage) {
@@ -233,11 +194,19 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         form.update { it.copy(page = page, error = null, message = null) }
     }
 
-    fun onEmailChange(value: String) { email = value }
+    fun onEmailChange(value: String) {
+        email = value
+        clearCredentialError()
+    }
+
+    private fun clearCredentialError() = form.update {
+        if (it.error is ConnectError.TooManyAttempts) it else it.copy(error = null, message = null)
+    }
 
     fun request() {
         val step = form.value.step as? ConnectStep.SignIn ?: return
-        if (!step.info.capabilities.accountRequests || form.value.busy) return
+        val fields = form.value.copy(email = email, username = username, password = password)
+        if (!step.info.capabilities.accountRequests || !fields.canRequest) return
         form.update { it.copy(busy = true, message = null, error = null) }
         viewModelScope.launch {
             try {
@@ -262,103 +231,37 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         }
     }
 
-    fun usePairingCode() {
-        val step = form.value.step as? ConnectStep.SignIn ?: return
-        changePage(AccountPage.Welcome)
-        code = ""
-        // The server limits wrong passwords and wrong codes apart: a wait for one isn't one for the other.
-        form.update { it.copy(step = ConnectStep.Pair(step.baseUrl, step.info), error = null) }
-    }
-
-    /** From the pairing code back to the password, when the server takes one. */
-    fun usePassword() {
-        val step = form.value.step as? ConnectStep.Pair ?: return
-        if (!step.info.capabilities.passwordSignIn) return
-        form.update { it.copy(step = ConnectStep.SignIn(step.baseUrl, step.info), error = null) }
-    }
-
     fun backToAddress() {
+        if (form.value.busy) return
         changePage(AccountPage.Welcome)
-        code = ""
-        password = ""
         form.update { it.copy(step = ConnectStep.Address, error = null) }
     }
 
-    fun startScan() = form.update { it.copy(scanning = true, error = null) }
-
-    fun stopScan() = form.update { it.copy(scanning = false) }
-
-    /**
-     * A scanned (or opened) `downtify://pair?url=&sid=&code=`: check the server
-     * is the one the code is for, then pair.
-     */
-    fun onPairingPayload(payload: PairingPayload) {
-        address = payload.baseUrl
-        code = payload.code
-        form.update { it.copy(scanning = false, busy = true, error = null) }
-        viewModelScope.launch {
-            when (val result = server.check(payload.baseUrl)) {
-                is ServerProbe.Result.Found -> {
-                    if (result.info.serverId != payload.serverId) {
-                        form.update { it.copy(busy = false, error = ConnectError.OtherServer) }
-                    } else {
-                        form.update { it.copy(step = ConnectStep.Pair(result.baseUrl, result.info)) }
-                        pairWith(result.baseUrl, result.info, payload.code)
-                    }
-                }
-
-                ServerProbe.Result.NotDowntify -> form.update {
-                    it.copy(busy = false, error = ConnectError.NotDowntify)
-                }
-
-                is ServerProbe.Result.TooNew -> form.update {
-                    it.copy(busy = false, error = ConnectError.TooNew(result.info.version))
-                }
-
-                else -> form.update { it.copy(busy = false, error = ConnectError.Unreachable) }
-            }
-        }
-    }
-
-    fun onScannedText(text: String) {
-        val payload = PairingPayload.parse(text)
-        if (payload == null) {
-            form.update { it.copy(scanning = false, error = ConnectError.NotAPairingCode) }
-        } else {
-            onPairingPayload(payload)
-        }
-    }
-
-    private fun pairWith(baseUrl: String, info: ServerInfo, code: String) =
-        obtainToken { server.pair(baseUrl, info, code) }
-
-    /** Runs a sign-in or a pairing and shows how it went. */
-    private fun obtainToken(call: suspend () -> PairingClient.Result) {
-        val signingIn = form.value.step is ConnectStep.SignIn
+    fun signIn() {
+        val step = form.value.step as? ConnectStep.SignIn ?: return
+        if (!form.value.copy(email = email, password = password).canSignIn) return
         form.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            val error = when (val result = call()) {
+            val error = when (val result = server.signIn(step.baseUrl, step.info, email.trim(), password)) {
                 // The app switches to Home as soon as the session is saved.
-                is PairingClient.Result.Paired -> {
+                is SignInClient.Result.SignedIn -> {
                     password = ""
                     null
                 }
 
-                PairingClient.Result.WrongCode -> ConnectError.WrongCode
+                SignInClient.Result.WrongPassword -> ConnectError.WrongPassword
 
-                PairingClient.Result.WrongPassword -> ConnectError.WrongPassword
+                SignInClient.Result.SignInOff -> ConnectError.SignInOff
 
-                PairingClient.Result.SignInOff -> ConnectError.SignInOff
-
-                is PairingClient.Result.TooManyAttempts -> {
+                is SignInClient.Result.TooManyAttempts -> {
                     startCountdown(result.retryAfterSeconds.toInt())
                     ConnectError.TooManyAttempts(result.retryAfterSeconds.toInt())
                 }
 
-                PairingClient.Result.Unreachable -> ConnectError.Unreachable
+                SignInClient.Result.Unreachable -> ConnectError.Unreachable
 
-                is PairingClient.Result.Failed ->
-                    if (signingIn) ConnectError.SignInFailed(result.status) else ConnectError.PairFailed(result.status)
+                is SignInClient.Result.Failed ->
+                    ConnectError.SignInFailed(result.status)
             }
             form.update { it.copy(busy = false, error = error) }
         }
@@ -387,6 +290,5 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
         const val ONE_SECOND_MS = 1_000L
-        const val MAX_CODE_INPUT = 12
     }
 }

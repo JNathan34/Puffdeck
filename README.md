@@ -15,30 +15,30 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 ## Connect your server
 
-Enter your server address on first launch or scan a pairing QR code. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
+Enter your server address on first launch, then log in with your email address and password. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
 
-**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email or username. Existing Downtify servers still support their usual password or pairing flow.
+**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password. Your username is your public profile name. Older accounts need an email address on file before signing out. The server must support email and password login.
 
 <p align="center">
-  <img src="docs/images/address.png" width="23%" alt="Server address and QR pairing">
+  <img src="docs/images/address.png" width="23%" alt="Server address">
   <img src="docs/images/welcome.png" width="23%" alt="Simply Sound welcome screen">
   <img src="docs/images/signup.png" width="23%" alt="Account request form">
-  <img src="docs/images/pending.png" width="23%" alt="Pending approval">
+  <img src="docs/images/login.png" width="23%" alt="Email and password login">
 </p>
 
 ## On your phone
 
-- **Home** opens on All. Jump back in ranks two albums and four songs by counted plays on this pairing, filling any gaps with recent additions. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
+- **Home** opens on All. Jump back in ranks two albums and four songs by counted plays on this device, filling any gaps with recent additions. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
 - **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
 - **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. Use + to create a playlist and choose songs, or open a song’s menu to add it to a playlist you can edit. Albums, artists and playlists use compact rows by default and keep your saved layout and sort order.
 - **Side menu** opens from your profile picture or with a swipe in from the left edge. On phones with gesture navigation, start just inside the Back gesture area. Recently Added and other horizontal controls keep their own swipes.
-- **[App name and icon](docs/images/launcher.png)** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, pairing and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
+- **[App name and icon](docs/images/launcher.png)** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, sign-in and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
 - **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the device icon to choose an output, or tap the title to open Now Playing. After a restart the player restores the saved queue paused. If the queue is missing, it looks for the last counted song in this pairing’s local library.
 - **Now Playing** cycles through normal playback, shuffle and repeat one on the left. The three-dot menu includes a sleep timer, sharing the title and artist, lyrics, queue, audio output and Start a Jam for library songs. Scroll the hours, minutes and seconds wheels to choose when playback pauses.
 - **[Audio output](docs/images/output.png)** opens from either player. Choose a connected device or use Automatic to follow Android. The sheet shows where audio is playing when Android confirms a route. Icons use the device type and model name. If Android declines an app-only switch, Android 15+ can offer a second transfer for Bluetooth and phone audio. This changes system media output and only asks for Nearby devices when you choose that option. Android 14+ also provides a system picker fallback. Simply Sound does not discover separate Wi-Fi players or control Spotify Connect sessions.
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
-- **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this pairing. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
+- **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
 
 ## Listen together
 
@@ -58,7 +58,7 @@ Enter your server address on first launch or scan a pairing QR code. The app rem
 
 ## Install and update
 
-[Get the latest signed Simply Sound APK](https://github.com/JNathan34/Simply-Sound/releases/latest). If you have Puffdeck, install this APK over it once. Keep the existing installation to retain your data. The original package ID and signing certificate are unchanged. New users can pair with their Downtify server after installing.
+[Get the latest signed Simply Sound APK](https://github.com/JNathan34/Simply-Sound/releases/latest). If you have Puffdeck, install this APK over it once. Keep the existing installation to retain your data. The original package ID and signing certificate are unchanged. New users can sign in to Simply Sound Server after installing.
 
 Open **Settings → About Simply Sound → Version log** for short release notes. Your installed version opens first. Tap any older version to see its changes and fixes. The log is available offline.
 
@@ -66,13 +66,13 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.8 uses `v0.10.8` and `Simply-Sound-27.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.9 uses `v0.10.9` and `Simply-Sound-28.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 
 Use JDK 17 and Android SDK platform 37. Run `./gradlew :app:assembleDebug` or `gradlew.bat :app:assembleDebug` on Windows. The APK lands in `app/build/outputs/apk/debug/`. Debug builds use a separate application ID and skip the release updater.
 
-Open the app, select your server and sign in or pair with a code. See the [original project notes](docs/UPSTREAM.md) for server compatibility and Android Auto.
+Open the app, select your server and sign in with email and password. See the [original project notes](docs/UPSTREAM.md) for server compatibility and Android Auto.
 
 ## Origin and licence
 

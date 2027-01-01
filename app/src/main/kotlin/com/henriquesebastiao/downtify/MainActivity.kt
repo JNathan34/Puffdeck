@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 try {
                     viewModel.appState.collectLatest { state ->
-                        if (state !is AppState.Paired) return@collectLatest
+                        if (state !is AppState.SignedIn) return@collectLatest
                         while (isActive) {
                             try {
                                 player.connectActivity()
@@ -133,9 +133,6 @@ class MainActivity : ComponentActivity() {
                     Log.w("PlaybackConnection", "Could not start library search playback")
                 }
             }
-            return
         }
-        val data = intent?.data ?: return
-        if (intent.action == Intent.ACTION_VIEW && data.scheme == "downtify") viewModel.onPairingLink(data.toString())
     }
 }

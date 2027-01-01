@@ -24,7 +24,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Se connecter</string>
     <string name="connect_step">Étape %1$d sur %2$d</string>
-    <string name="connect_scan">Scanner un QR d’association</string>
     <string name="connect_cleartext_warning">Hors de votre réseau local et sans HTTPS : la clé du téléphone circulerait en clair.</string>
     <string name="connect_revoked">Ce téléphone a été déconnecté du serveur. Reconnectez-vous pour continuer à écouter.</string>
     <string name="connect_error_invalid">Ça ne ressemble pas à une adresse. Essayez http://192.168.1.20:8000.</string>
@@ -34,37 +33,21 @@
 
     <string name="sign_in_title">Se connecter à %1$s</string>
     <string name="sign_in_body">Utilisez votre compte de la page web.</string>
+    <string name="sign_in_email">Adresse e-mail</string>
     <string name="sign_in_username">Nom d’utilisateur</string>
     <string name="sign_in_password">Mot de passe</string>
     <string name="sign_in_show_password">Afficher le mot de passe</string>
     <string name="sign_in_hide_password">Masquer le mot de passe</string>
     <string name="sign_in_action">Se connecter</string>
-    <string name="sign_in_use_code">Associer avec un code</string>
-    <string name="sign_in_use_password">Se connecter avec votre mot de passe</string>
-    <string name="sign_in_error_wrong">Nom d’utilisateur ou mot de passe incorrect.</string>
-    <string name="sign_in_error_off">La connexion est désactivée sur ce serveur. Utilisez un code d’association.</string>
+    <string name="sign_in_error_wrong">Adresse e-mail ou mot de passe incorrect.</string>
+    <string name="sign_in_error_off">Ce serveur ne permet pas la connexion par e-mail et mot de passe. Contactez son propriétaire ou changez de serveur.</string>
     <string name="sign_in_error_failed">Le serveur n’a pas pu connecter ce téléphone (erreur %1$d).</string>
     <string name="sign_in_cleartext_warning">Hors de votre réseau local et sans HTTPS : votre mot de passe circulerait en clair.</string>
 
-    <string name="pair_title">Associer à %1$s</string>
-    <string name="pair_body">Depuis Paramètres › Apps sur la page web.</string>
-    <string name="pair_code_label">Code d’association</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Associer</string>
-    <string name="pair_scan">Scanner le code QR</string>
-    <string name="pair_other_server">Utiliser un autre serveur</string>
-    <string name="pair_error_wrong_code">Ce code est incorrect, expiré ou déjà utilisé. Un code ne fonctionne qu’une fois, pendant cinq minutes.</string>
-    <string name="pair_error_too_many">Trop de tentatives. Réessayez dans %1$d\u00A0s.</string>
-    <string name="pair_error_unreachable">Impossible de joindre le serveur. Vérifiez la connexion et réessayez.</string>
-    <string name="pair_error_failed">Le serveur n’a pas pu associer ce téléphone (erreur %1$d).</string>
-    <string name="pair_error_other_server">Ce code correspond à un autre serveur que celui de cette adresse.</string>
+    <string name="connect_other_server">Utiliser un autre serveur</string>
+    <string name="sign_in_error_too_many">Trop de tentatives. Réessayez dans %1$d\u00A0s.</string>
 
-    <string name="scan_title">Scanner le code d’association</string>
-    <string name="scan_hint">Pointez la caméra vers le code QR dans Paramètres › Apps › Associer un téléphone.</string>
-    <string name="scan_close">Fermer le scanner</string>
     <string name="connect_local_network_denied">L’accès au réseau local est désactivé. Pour saisir une adresse, autorisez-le dans les paramètres de l’app.</string>
-    <string name="scan_permission_denied">L’accès à la caméra est désactivé. Saisissez le code, ou autorisez la caméra dans les paramètres du téléphone.</string>
-    <string name="scan_not_downtify">Ce code QR n’est pas un code d’association Downtify.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Diffusion depuis %1$s</string>

@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.9", "Email sign-in",
+        improved = "Log in with your email address and password. QR codes, pairing links and the camera permission have been removed. Existing sessions stay signed in.",
+    ),
+    VersionEntry(
         "0.10.8", "Simply Sound icon",
         improved = "The Simply Sound icon uses the same green as the Spotify style, with a black play symbol for clearer contrast.",
     ),

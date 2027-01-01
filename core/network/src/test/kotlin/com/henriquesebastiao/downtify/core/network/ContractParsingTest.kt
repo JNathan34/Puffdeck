@@ -3,7 +3,7 @@ package com.henriquesebastiao.downtify.core.network
 import com.henriquesebastiao.downtify.core.model.ServerInfo
 import com.henriquesebastiao.downtify.core.network.dto.ActivityTrackDto
 import com.henriquesebastiao.downtify.core.network.dto.LibraryPageDto
-import com.henriquesebastiao.downtify.core.network.dto.PairResponse
+import com.henriquesebastiao.downtify.core.network.dto.SignInResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
 import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import com.henriquesebastiao.downtify.core.network.live.LiveEvent
@@ -18,8 +18,8 @@ import org.junit.Test
 class ContractParsingTest {
 
     @Test
-    fun `pair response names the user the device belongs to`() {
-        val response = NetworkJson.decodeFromString<PairResponse>(
+    fun `sign-in response names the user the device belongs to`() {
+        val response = NetworkJson.decodeFromString<SignInResponse>(
             """
             {"token":"dtfy_x","device":{"id":"8uz4","name":"Pixel 8"},
              "server":{"server_id":"cf12","name":"nas"},"user":{"username":"maria","role":"user"}}
@@ -27,7 +27,7 @@ class ContractParsingTest {
         )
         assertEquals("maria", response.user?.username)
         // Servers before 3.2 send no user.
-        assertNull(NetworkJson.decodeFromString<PairResponse>("""{"token":"t","device":{}}""").user)
+        assertNull(NetworkJson.decodeFromString<SignInResponse>("""{"token":"t","device":{}}""").user)
     }
 
     @Test

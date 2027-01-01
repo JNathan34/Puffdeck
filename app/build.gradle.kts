@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 27
-        versionName = "0.10.8"
+        versionCode = 28
+        versionName = "0.10.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -77,11 +77,6 @@ dependencies {
     implementation(libs.compose.material3.navigation.suite)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.camera.camera2)
-    implementation(libs.camera.lifecycle)
-    implementation(libs.camera.view)
-    implementation(libs.camera.mlkit.vision)
-    implementation(libs.mlkit.barcode)
     implementation(libs.kotlinx.coroutines.guava)
 
     testImplementation(libs.junit)

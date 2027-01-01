@@ -24,7 +24,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Conectar</string>
     <string name="connect_step">Etapa %1$d de %2$d</string>
-    <string name="connect_scan">Ler QR de emparelhamento</string>
     <string name="connect_cleartext_warning">Fora da sua rede local e sem HTTPS: a chave do celular trafegaria sem criptografia.</string>
     <string name="connect_revoked">Este celular foi desconectado do servidor. Entre de novo para continuar ouvindo.</string>
     <string name="connect_error_invalid">Isso não parece um endereço. Tente http://192.168.1.20:8000.</string>
@@ -34,37 +33,21 @@
 
     <string name="sign_in_title">Entrar em %1$s</string>
     <string name="sign_in_body">Use sua conta da página web.</string>
+    <string name="sign_in_email">E-mail</string>
     <string name="sign_in_username">Usuário</string>
     <string name="sign_in_password">Senha</string>
     <string name="sign_in_show_password">Mostrar senha</string>
     <string name="sign_in_hide_password">Ocultar senha</string>
     <string name="sign_in_action">Entrar</string>
-    <string name="sign_in_use_code">Emparelhar com um código</string>
-    <string name="sign_in_use_password">Entrar com sua senha</string>
-    <string name="sign_in_error_wrong">Usuário ou senha incorretos.</string>
-    <string name="sign_in_error_off">Este servidor está com o login desligado. Use um código de emparelhamento.</string>
+    <string name="sign_in_error_wrong">E-mail ou senha incorretos.</string>
+    <string name="sign_in_error_off">Este servidor não permite entrar com e-mail e senha. Fale com o administrador ou escolha outro servidor.</string>
     <string name="sign_in_error_failed">O servidor não conseguiu conectar este celular (erro %1$d).</string>
     <string name="sign_in_cleartext_warning">Fora da sua rede local e sem HTTPS: sua senha trafegaria sem criptografia.</string>
 
-    <string name="pair_title">Emparelhar com %1$s</string>
-    <string name="pair_body">Em Configurações › Apps na página web.</string>
-    <string name="pair_code_label">Código de emparelhamento</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Emparelhar</string>
-    <string name="pair_scan">Escanear o código QR</string>
-    <string name="pair_other_server">Usar outro servidor</string>
-    <string name="pair_error_wrong_code">Esse código está errado, expirou ou já foi usado. Os códigos funcionam uma vez, por cinco minutos.</string>
-    <string name="pair_error_too_many">Muitas tentativas. Tente de novo em %1$d\u00A0s.</string>
-    <string name="pair_error_unreachable">Não foi possível alcançar o servidor. Verifique a conexão e tente novamente.</string>
-    <string name="pair_error_failed">O servidor não conseguiu emparelhar este celular (erro %1$d).</string>
-    <string name="pair_error_other_server">Este código é de um servidor diferente do que está nesse endereço.</string>
+    <string name="connect_other_server">Usar outro servidor</string>
+    <string name="sign_in_error_too_many">Muitas tentativas. Tente de novo em %1$d\u00A0s.</string>
 
-    <string name="scan_title">Escanear o código de emparelhamento</string>
-    <string name="scan_hint">Aponte a câmera para o código QR em Configurações › Apps › Emparelhar um celular.</string>
-    <string name="scan_close">Fechar o leitor</string>
     <string name="connect_local_network_denied">O acesso à rede local está desativado. Para digitar um endereço, permita nas configurações do app.</string>
-    <string name="scan_permission_denied">O acesso à câmera está desativado. Digite o código ou permita a câmera nas configurações do celular.</string>
-    <string name="scan_not_downtify">Esse código QR não é um código de emparelhamento do Downtify.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Transmitindo de %1$s</string>

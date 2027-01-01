@@ -25,7 +25,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Connect</string>
     <string name="connect_step">Step %1$d of %2$d</string>
-    <string name="connect_scan">Scan a pairing QR code</string>
     <string name="connect_cleartext_warning">Not on your home network and not HTTPS: the phone\'s key would travel unencrypted.</string>
     <string name="connect_revoked">This phone was signed out of the server. Sign in again to keep listening.</string>
     <string name="connect_error_invalid">That doesn\'t look like an address. Try http://192.168.1.20:8000.</string>
@@ -35,37 +34,21 @@
 
     <string name="sign_in_title">Sign in to %1$s</string>
     <string name="sign_in_body">Use your account from the web page.</string>
+    <string name="sign_in_email">Email address</string>
     <string name="sign_in_username">Username</string>
     <string name="sign_in_password">Password</string>
     <string name="sign_in_show_password">Show password</string>
     <string name="sign_in_hide_password">Hide password</string>
     <string name="sign_in_action">Sign in</string>
-    <string name="sign_in_use_code">Pair with a code</string>
-    <string name="sign_in_use_password">Sign in with your password instead</string>
-    <string name="sign_in_error_wrong">Wrong username or password.</string>
-    <string name="sign_in_error_off">This server has sign-in turned off. Use a pairing code instead.</string>
+    <string name="sign_in_error_wrong">Wrong email or password.</string>
+    <string name="sign_in_error_off">Email and password login is unavailable on this server. Contact the server owner or use another server.</string>
     <string name="sign_in_error_failed">The server couldn\'t sign this phone in (error %1$d).</string>
     <string name="sign_in_cleartext_warning">Not on your home network and not HTTPS: your password would travel unencrypted.</string>
 
-    <string name="pair_title">Pair with %1$s</string>
-    <string name="pair_body">From Settings › Apps on the web page.</string>
-    <string name="pair_code_label">Pairing code</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Pair</string>
-    <string name="pair_scan">Scan the QR code</string>
-    <string name="pair_other_server">Use another server</string>
-    <string name="pair_error_wrong_code">That code is wrong, expired or already used. Codes work once, for five minutes.</string>
-    <string name="pair_error_too_many">Too many attempts. Try again in %1$d\u00A0s.</string>
-    <string name="pair_error_unreachable">Can\'t reach the server. Check the connection and try again.</string>
-    <string name="pair_error_failed">The server couldn\'t pair this phone (error %1$d).</string>
-    <string name="pair_error_other_server">This code is for a different server than the one at that address.</string>
+    <string name="connect_other_server">Use another server</string>
+    <string name="sign_in_error_too_many">Too many attempts. Try again in %1$d\u00A0s.</string>
 
-    <string name="scan_title">Scan the pairing code</string>
-    <string name="scan_hint">Point the camera at the QR code in Settings › Apps › Pair a phone.</string>
-    <string name="scan_close">Close the scanner</string>
     <string name="connect_local_network_denied">Local network access is off. To type an address, allow it in the app\'s settings.</string>
-    <string name="scan_permission_denied">Camera access is off. Type the code instead, or allow the camera in the phone\'s settings.</string>
-    <string name="scan_not_downtify">That QR code isn\'t a Downtify pairing code.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Streaming from %1$s</string>

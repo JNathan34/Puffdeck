@@ -24,7 +24,6 @@
     <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
     <string name="connect_action">Bağlan</string>
     <string name="connect_step">Adım %1$d/%2$d</string>
-    <string name="connect_scan">Eşleştirme QR kodunu tara</string>
     <string name="connect_cleartext_warning">Ev ağında değil ve HTTPS yok: telefonun anahtarı şifresiz iletilir.</string>
     <string name="connect_revoked">Bu telefonun sunucudaki oturumu kapatıldı. Dinlemeye devam etmek için yeniden giriş yap.</string>
     <string name="connect_error_invalid">Bu bir adrese benzemiyor. http://192.168.1.20:8000 gibi dene.</string>
@@ -34,37 +33,21 @@
 
     <string name="sign_in_title">%1$s sunucusuna giriş yap</string>
     <string name="sign_in_body">Web sayfasındaki hesabını kullan.</string>
+    <string name="sign_in_email">E-posta adresi</string>
     <string name="sign_in_username">Kullanıcı adı</string>
     <string name="sign_in_password">Parola</string>
     <string name="sign_in_show_password">Parolayı göster</string>
     <string name="sign_in_hide_password">Parolayı gizle</string>
     <string name="sign_in_action">Giriş yap</string>
-    <string name="sign_in_use_code">Kodla eşleştir</string>
-    <string name="sign_in_use_password">Parolanla giriş yap</string>
-    <string name="sign_in_error_wrong">Kullanıcı adı veya parola yanlış.</string>
-    <string name="sign_in_error_off">Bu sunucuda giriş kapalı. Eşleştirme kodu kullan.</string>
+    <string name="sign_in_error_wrong">E-posta veya parola yanlış.</string>
+    <string name="sign_in_error_off">Bu sunucu e-posta ve parola ile girişe izin vermiyor. Yöneticiden yardım isteyin veya başka bir sunucu seçin.</string>
     <string name="sign_in_error_failed">Sunucu bu telefonla giriş yapamadı (hata %1$d).</string>
     <string name="sign_in_cleartext_warning">Ev ağında değil ve HTTPS yok: parolan şifresiz iletilir.</string>
 
-    <string name="pair_title">%1$s ile eşleştir</string>
-    <string name="pair_body">Web sayfasında Ayarlar › Uygulamalar\'dan.</string>
-    <string name="pair_code_label">Eşleştirme kodu</string>
-    <string name="pair_code_placeholder">XXXX-XXXX</string>
-    <string name="pair_action">Eşleştir</string>
-    <string name="pair_scan">QR kodunu tara</string>
-    <string name="pair_other_server">Başka bir sunucu kullan</string>
-    <string name="pair_error_wrong_code">Bu kod yanlış, süresi dolmuş ya da zaten kullanılmış. Kodlar beş dakika boyunca yalnızca bir kez çalışır.</string>
-    <string name="pair_error_too_many">Çok fazla deneme. %1$d\u00A0sn sonra tekrar dene.</string>
-    <string name="pair_error_unreachable">Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.</string>
-    <string name="pair_error_failed">Sunucu bu telefonu eşleştiremedi (hata %1$d).</string>
-    <string name="pair_error_other_server">Bu kod, o adresteki sunucudan farklı bir sunucuya ait.</string>
+    <string name="connect_other_server">Başka bir sunucu kullan</string>
+    <string name="sign_in_error_too_many">Çok fazla deneme. %1$d\u00A0sn sonra tekrar dene.</string>
 
-    <string name="scan_title">Eşleştirme kodunu tara</string>
-    <string name="scan_hint">Kamerayı Ayarlar › Uygulamalar › Telefon eşleştir\'deki QR koduna doğrult.</string>
-    <string name="scan_close">Tarayıcıyı kapat</string>
     <string name="connect_local_network_denied">Yerel ağ erişimi kapalı. Adres yazmak için uygulamanın ayarlarından izin ver.</string>
-    <string name="scan_permission_denied">Kamera erişimi kapalı. Kodu yaz ya da telefonun ayarlarından kameraya izin ver.</string>
-    <string name="scan_not_downtify">Bu QR kodu bir Downtify eşleştirme kodu değil.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">%1$s üzerinden akıyor</string>

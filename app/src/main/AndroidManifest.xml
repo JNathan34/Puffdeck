@@ -4,16 +4,11 @@
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <uses-permission android:name="android.permission.CAMERA" />
     <!-- Optional, requested only for an explicit Android media transfer. No location use. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Android 17+: reaching the server on the home network (runtime permission). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
 
     <!-- Read just the optional local icon source. No installed-app inventory. -->
     <queries>
@@ -44,18 +39,9 @@
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- The QR code on the web page's Settings › Apps: downtify://pair?url=&sid=&code= -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:host="pair"
-                    android:scheme="downtify" />
-            </intent-filter>
         </activity>
 
-        <!-- Only launcher entry points change. Pairing and media actions stay on MainActivity. -->
+        <!-- Only launcher entry points change. Media actions stay on MainActivity. -->
         <activity-alias
             android:name="${applicationId}.launcher.SimplySound"
             android:enabled="true"

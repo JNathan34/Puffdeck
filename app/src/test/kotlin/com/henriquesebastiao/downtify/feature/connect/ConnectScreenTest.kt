@@ -46,11 +46,8 @@ class ConnectScreenTest {
         onSelectClientCertificate: () -> Unit = {},
         onClearClientCertificate: () -> Unit = {},
         onConnect: () -> Unit = {},
-        onUsernameChange: (String) -> Unit = {},
+        onEmail: (String) -> Unit = {},
         onSignIn: () -> Unit = {},
-        onUsePairingCode: () -> Unit = {},
-        onUsePassword: () -> Unit = {},
-        onPair: () -> Unit = {},
         onRequest: () -> Unit = {},
     ) = compose.setContent {
         DowntifyTheme {
@@ -61,16 +58,12 @@ class ConnectScreenTest {
                 onClearClientCertificate = onClearClientCertificate,
                 onPickDiscovered = {},
                 onConnect = onConnect,
-                onUsernameChange = onUsernameChange,
+                onUsernameChange = {},
+                onEmail = onEmail,
                 onPasswordChange = {},
                 onSignIn = onSignIn,
-                onUsePairingCode = onUsePairingCode,
-                onUsePassword = onUsePassword,
-                onCodeChange = {},
-                onPair = onPair,
                 onRequest = onRequest,
                 onBackToAddress = {},
-                onScan = {},
             )
         }
     }
@@ -81,7 +74,7 @@ class ConnectScreenTest {
         var connected = false
         show(ConnectUiState(searching = false), onAddressChange = { typed = it }, onConnect = { connected = true })
         compose.onNodeWithContentDescription("Connect").assertIsNotEnabled()
-        compose.onNodeWithText("Step 1 of 2").assertDoesNotExist()
+        compose.onNodeWithText("Scan a pairing QR code").assertDoesNotExist()
         compose.onNodeWithText("Server address").performTextInput("192.168.1.20")
         assertEquals("192.168.1.20", typed)
         assertTrue(!connected)
@@ -96,21 +89,22 @@ class ConnectScreenTest {
     }
 
     @Test
-    fun signInNeedsAUsernameAndAPassword() {
+    fun signInNeedsAnEmailAndAPassword() {
         var typed = ""
-        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)), onUsernameChange = { typed = it })
+        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)), onEmail = { typed = it })
         compose.onNodeWithText("Step 2 of 2").assertDoesNotExist()
         compose.onNodeWithText("Password").assertIsDisplayed()
         compose.onNodeWithContentDescription("Sign in").assertIsNotEnabled()
-        compose.onNodeWithText("Username").performTextInput("maria")
-        assertEquals("maria", typed)
+        compose.onNodeWithText("Username").assertDoesNotExist()
+        compose.onNodeWithText("Email address").performTextInput("maria@example.com")
+        assertEquals("maria@example.com", typed)
     }
 
     @Test
     fun aFilledFormSignsInFromTheForm() {
         var signedIn = false
         show(
-            ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo), username = "maria", password = "correct horse"),
+            ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo), email = "maria@example.com", password = "correct horse"),
             onSignIn = { signedIn = true },
         )
         compose.onNodeWithContentDescription("Sign in").assertIsEnabled().performClick()
@@ -122,12 +116,12 @@ class ConnectScreenTest {
         show(
             ConnectUiState(
                 page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo),
-                username = "maria",
+                email = "maria@example.com",
                 password = "nope",
                 error = ConnectError.WrongPassword,
             ),
         )
-        compose.onNodeWithText("Wrong username or password.").assertExists()
+        compose.onNodeWithText("Wrong email or password.").assertExists()
         // Hidden behind dots until asked.
         compose.onNodeWithText("••••").assertExists()
         compose.onNodeWithContentDescription("Show password").performClick()
@@ -136,41 +130,27 @@ class ConnectScreenTest {
     }
 
     @Test
-    fun thePairingCodeStaysOneTapAway() {
-        var usedCode = false
-        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)), onUsePairingCode = { usedCode = true })
-        compose.onNodeWithText("Pair with a code").performClick()
-        assertTrue(usedCode)
+    fun onlyEmailAndPasswordAreOfferedForLogin() {
+        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)))
+        compose.onNodeWithText("Email address").assertIsDisplayed()
+        compose.onNodeWithText("Pair with a code").assertDoesNotExist()
+        compose.onNodeWithText("Use another server").assertIsDisplayed()
     }
 
     @Test
-    fun pairingLeadsBackToThePasswordWhenTheServerTakesOne() {
-        var usedPassword = false
-        show(ConnectUiState(step = ConnectStep.Pair(base, signInInfo)), onUsePassword = { usedPassword = true })
-        compose.onNodeWithText("Sign in with your password instead").performClick()
-        assertTrue(usedPassword)
+    fun usernamesCannotBeSubmittedAsEmailAddresses() {
+        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo),
+            email = "maria", password = "correct horse"))
+        compose.onNodeWithContentDescription("Sign in").assertIsNotEnabled()
     }
 
     @Test
-    fun aServerThatOnlyPairsOffersNoPassword() {
-        show(ConnectUiState(step = ConnectStep.Pair(base, info)))
-        compose.onNodeWithText("Sign in with your password instead").assertDoesNotExist()
-    }
-
-    @Test
-    fun pairStepShowsTheWrongCodeErrorAndNeedsAFullCode() {
-        show(ConnectUiState(step = ConnectStep.Pair(base, info), code = "K7QM", error = ConnectError.WrongCode))
-        compose.onNodeWithContentDescription("Pair").assertIsNotEnabled()
-        compose.onNodeWithText("Step 2 of 2").assertDoesNotExist()
-        compose.onNodeWithText("Pairing code").assertExists()
-    }
-
-    @Test
-    fun aFullCodePairsFromTheForm() {
-        var paired = false
-        show(ConnectUiState(step = ConnectStep.Pair(base, info), code = "K7QM2XPD"), onPair = { paired = true })
-        compose.onNodeWithContentDescription("Pair").assertIsEnabled().performClick()
-        assertTrue(paired)
+    fun disabledLoginOffersNoPairingFallback() {
+        show(ConnectUiState(address = base, error = ConnectError.SignInOff))
+        compose.onNodeWithText("Email and password login is unavailable", substring = true).assertExists()
+        compose.onNodeWithText("Pairing code").assertDoesNotExist()
+        compose.onNodeWithText("Scan a pairing QR code").assertDoesNotExist()
+        compose.onNodeWithText("Server address").assertExists()
     }
 
     @Test
@@ -194,6 +174,7 @@ class ConnectScreenTest {
     @Test
     fun showsAccountOptions() {
         show(ConnectUiState(step = accounts))
+        compose.onNodeWithText("Pair with a code").assertDoesNotExist()
         listOf("Log in", "Sign up").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
