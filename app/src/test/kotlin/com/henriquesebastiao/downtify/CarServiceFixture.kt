@@ -51,6 +51,8 @@ internal class CarServiceFixture {
             every { likedIds } returns MutableStateFlow(listOf("a"))
             every { successfulSync } returns MutableStateFlow(0)
         }
+        service.recents = mockk(relaxed = true)
+        service.appPlayer = dagger.Lazy { mockk { every { inRoom } returns false } }
         service.sessions = mockk(relaxed = true) {
             every { current } answers { association.value }
             every { session } returns association
