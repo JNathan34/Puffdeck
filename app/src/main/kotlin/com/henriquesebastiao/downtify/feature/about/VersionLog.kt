@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.42", "Listen together",
+        improved = "Rooms puts the album cover and host controls up front. Open the queue, add a song or see who’s listening with a tap.",
+    ),
+    VersionEntry(
         "0.10.41", "Chat with AI DJ",
         added = "Ask music questions, tap quick replies and attach songs from your library. Play recommendations in chat and review a mix before saving it.",
     ),

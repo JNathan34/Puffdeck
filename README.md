@@ -15,7 +15,7 @@ Stream music from your own server, download albums for offline listening and bui
   <a href="docs/images/player.png"><img src="docs/images/player.png" width="24%" alt="Now Playing with colours from the album cover"></a>
 </p>
 
-*Android UI captures using artwork and track metadata from a self-hosted library. Playback and playlist examples are staged. Cover art belongs to the respective rights holders.*
+*Android UI captures using artwork and track metadata from a self-hosted library. Playback, rooms, DJ chats and playlist examples are staged. Cover art belongs to the respective rights holders.*
 
 ## Connect your server
 
@@ -104,7 +104,7 @@ Tap **Share** in Now Playing, the song menu or a collection. Search by name or u
 - In **Friends**, tap **Add friend** and type a username, with or without @. Search shows matching usernames, display names and thumbnails on your server. Tap a friend for their profile or the chat bubble for your conversation. Only accepted friends can view your full profile or send messages.
 - In a chat, type text or emoji, or tap **+** for a photo, GIF, MP4 video or library song. Files are sent as originals (20 MiB each, 256 MiB total per sender). Hold a message you sent to remove it. Removing a friend clears your conversation for both people. Messages are stored on your server without end-to-end encryption. New messages refresh while Friends or a chat is open.
 - Chat and username search require Simply Sound Server 87e17fe3 or newer. Existing friends and shared songs carry over.
-- Choose **Rooms** and **Start a room**, even before you choose a song. Alternatively, choose **Start a Jam** in Now Playing. Anyone on your server with the room code can join and request songs. The host controls playback. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
+- Choose **Rooms** and **Start a room**, even before you choose a song. Alternatively, choose **Start a Jam** in Now Playing. Anyone on your server with the room code can join and request songs. The host controls playback from the [room player](docs/images/rooms.png). Tap the artwork for Now Playing, the room code to copy it, or the initials to see who’s listening. Open **Queue** to see upcoming songs and requests. **Add a song** searches your library. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
 
 ## Install and update
 

@@ -122,6 +122,7 @@ import com.henriquesebastiao.downtify.ui.navigation.SettingsRoute as SettingsDes
 import com.henriquesebastiao.downtify.ui.navigation.ShowRoute as ShowDestination
 import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
 import com.henriquesebastiao.downtify.feature.social.ListeningStatsRoute
+import com.henriquesebastiao.downtify.feature.social.RoomsScreen
 import com.henriquesebastiao.downtify.feature.social.SocialScreen
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
@@ -196,13 +197,14 @@ private fun MainShell(main: MainViewModel) {
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
     val noBar = onSettings
-    val miniPlayer = hasMedia && !onSettings
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
     val session by player.session.collectAsStateWithLifecycle()
     val listeners: SocialViewModel = hiltViewModel()
+    val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
+    val miniPlayer = hasMedia && !onSettings && !(destination?.hasRoute<RoomsRoute>() == true && inRoom)
     AppDrawer(
         edgeSwipeEnabled = !expansion.showing,
         synced = listeners.mine,
@@ -263,7 +265,11 @@ private fun MainShell(main: MainViewModel) {
                         Box(Modifier.fillMaxSize().then(content)) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
                                 com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
-                                    AppNavHost(navController, onOpenMenu = { scope.launch { drawerState.open() } })
+                                    AppNavHost(
+                                        navController, player,
+                                        onOpenMenu = { scope.launch { drawerState.open() } },
+                                        onOpenPlayer = { scope.launch { expansion.expand() } },
+                                    )
                                 }
                             }
                         }
@@ -307,7 +313,12 @@ private fun MainShell(main: MainViewModel) {
 }
 
 @Composable
-private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit) {
+private fun AppNavHost(
+    navController: NavHostController,
+    player: PlayerViewModel,
+    onOpenMenu: () -> Unit,
+    onOpenPlayer: () -> Unit,
+) {
     val social: SocialViewModel = hiltViewModel()
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
@@ -377,7 +388,9 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         composable<ProfileRoute> {
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
-        composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
+        composable<RoomsRoute> {
+            RoomsScreen(social, navController::popBackStack, onOpenPlayer, player::previousTrack, player::togglePlayPause, player::next)
+        }
         composable<DjRoute> { entry ->
             // Keep the chat in memory across tab changes, scoped to this signed-in navigation graph.
             val owner = remember(entry) { navController.getBackStackEntry<HomeDestination>() }
