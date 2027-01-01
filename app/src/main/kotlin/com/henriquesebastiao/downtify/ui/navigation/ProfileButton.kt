@@ -29,7 +29,7 @@ import coil3.compose.AsyncImage
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 
-internal data class Profile(val username: String = "", val photo: String? = null, val choosePhoto: () -> Unit = {})
+internal data class Profile(val username: String = "", val photo: Any? = null, val choosePhoto: () -> Unit = {})
 
 internal val LocalProfile = compositionLocalOf { Profile() }
 

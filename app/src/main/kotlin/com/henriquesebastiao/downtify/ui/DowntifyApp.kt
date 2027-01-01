@@ -54,6 +54,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.toRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -123,6 +124,8 @@ import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
 import com.henriquesebastiao.downtify.feature.social.SocialScreen
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
+import com.henriquesebastiao.downtify.ui.navigation.ProfileRoute
+import com.henriquesebastiao.downtify.feature.social.ProfileScreen
 import com.henriquesebastiao.downtify.ui.navigation.RecentsRoute
 import com.henriquesebastiao.downtify.ui.navigation.RoomsRoute
 import com.henriquesebastiao.downtify.ui.navigation.StatsRoute
@@ -210,7 +213,13 @@ private fun MainShell() {
     val trash: MoveToTrashViewModel = hiltViewModel()
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
     val session by player.session.collectAsStateWithLifecycle()
+    val listeners: SocialViewModel = hiltViewModel()
     AppDrawer(
+        synced = listeners.mine,
+        onProfile = {
+            scope.launch { drawerState.close() }
+            navController.navigate(ProfileRoute()) { launchSingleTop = true }
+        },
         username = session?.username.orEmpty(),
         account = session?.let { it.serverId.ifBlank { it.baseUrl } + "/" + it.username }.orEmpty(),
         drawerState = drawerState,
@@ -372,7 +381,13 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                 ),
             )
         }
-        composable<FriendsRoute> { SocialScreen(DrawerDestination.Friends, social, navController::popBackStack) }
+        composable<FriendsRoute> {
+            SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
+                openProfile = { navController.navigate(ProfileRoute(it)) })
+        }
+        composable<ProfileRoute> {
+            ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
+        }
         composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
         composable<StatsRoute> { SocialScreen(DrawerDestination.Stats, social, navController::popBackStack) }
         composable<RecentsRoute> {

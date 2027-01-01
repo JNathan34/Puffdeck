@@ -41,9 +41,19 @@ Enter your server address on first launch or scan a pairing QR code. The app rem
 
 ## Listen together
 
-**Friends** and **Rooms** need the [self-hosted companion](companion/README.md) behind the same hostname as Downtify. The companion uses existing Downtify accounts. The Android client works independently for solo playback.
+<p align="center">
+  <img src="docs/images/profile.png" width="28%" alt="Listener profile with a pinned song">
+  <img src="docs/images/editor.png" width="28%" alt="Photo, banner, accent and bio editor">
+  <img src="docs/images/friends.png" width="28%" alt="Search friends and send songs">
+</p>
 
-Exchange friend codes to share songs. To listen together, play a song and choose Start a Jam in Now Playing or open Profile → Rooms → Start a room. Guests enter the code to follow playback and request songs. The host controls the queue. Each guest needs access to the same music on that server. Sync is approximate and can drift on slow connections.
+*Android component previews with sample listeners.*
+
+**Profiles, Friends and Rooms** are built into [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server). Update the server as well as the app. Keep authentication on and route `/api/puffdeck` to the main server. No separate companion or admin role is needed. Solo playback still works on upstream servers.
+
+- Tap your name in the drawer, then **Edit profile**. Choose a photo and banner, display name, accent colour, bio and a song to pin from your library. Photos are centre-cropped. Your login stays the same.
+- In **Friends**, swap codes with someone on your server and accept their request. Search by name or handle. Tap a friend to see their profile or tap the music note to send a song. Pending requests show your name, handle and thumbnail. Only accepted friends can view your full profile. Removing a friend clears the shared songs between you.
+- Choose **Rooms** and **Start a room**, even before you choose a song. Alternatively, choose **Start a Jam** in Now Playing. Anyone on your server with the room code can join and request songs. The host controls playback. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
 
 ## Install and update
 
@@ -53,7 +63,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.9.1 uses `v0.9.1` and `Simply-Sound-18.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.0 uses `v0.10.0` and `Simply-Sound-19.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

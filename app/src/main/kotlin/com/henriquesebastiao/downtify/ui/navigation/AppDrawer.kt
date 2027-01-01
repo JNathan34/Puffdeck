@@ -19,6 +19,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
+import com.henriquesebastiao.downtify.core.network.SocialProfile
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,12 +49,20 @@ fun AppDrawer(
     destinations: List<DrawerDestination> = DrawerDestination.entries,
     username: String = "",
     account: String = "",
+    synced: SocialProfile? = null,
+    onProfile: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val profile = rememberProfile(username, account)
+    val local = rememberProfile(username, account)
+    val avatar = remember(synced?.avatar) {
+        synced?.avatar?.takeIf { it.isNotBlank() }?.let {
+            runCatching { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }.getOrNull()
+        }
+    }
+    val profile = if (synced == null) local else Profile(synced.displayName, avatar, onProfile ?: local.choosePhoto)
     CompositionLocalProvider(LocalProfile provides profile) {
         ModalNavigationDrawer(
-            drawerContent = { AppDrawerSheet(drawerState, selected, onSelect, destinations) },
+            drawerContent = { AppDrawerSheet(drawerState, selected, onSelect, destinations, onProfile) },
             modifier = modifier,
             drawerState = drawerState,
             gesturesEnabled = drawerState.isOpen,
@@ -67,22 +78,27 @@ private fun AppDrawerSheet(
     selected: DrawerDestination?,
     onSelect: (DrawerDestination) -> Unit,
     destinations: List<DrawerDestination>,
+    onProfile: (() -> Unit)?,
 ) {
     ModalDrawerSheet(drawerState = drawerState, drawerShape = DowntifyShape.Drawer) {
         androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(
-                Modifier.padding(start = HEADER_INSET, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
+                Modifier.then(if (onProfile != null) Modifier.clickable(onClick = onProfile) else Modifier).padding(start = HEADER_INSET, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 val profile = LocalProfile.current
                 ProfileButton(profile.choosePhoto, editing = true)
-                Text(
-                    profile.username.ifBlank { stringResource(R.string.profile_name) },
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
+                androidx.compose.foundation.layout.Column {
+                    Text(
+                        profile.username.ifBlank { stringResource(R.string.profile_name) },
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    if (onProfile != null) Text("View profile", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary)
+                }
             }
             destinations.forEach { destination ->
                 val isSelected = destination == selected

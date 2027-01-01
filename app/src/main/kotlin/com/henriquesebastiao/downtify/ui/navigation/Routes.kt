@@ -14,6 +14,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object FriendsRoute
 
+@Serializable data class ProfileRoute(val peer: Int = 0)
+
 @Serializable data object RoomsRoute
 
 @Serializable data object StatsRoute

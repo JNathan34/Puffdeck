@@ -66,12 +66,14 @@ fun SocialScreen(
     page: DrawerDestination,
     model: SocialViewModel,
     back: () -> Unit,
+    openProfile: (Int) -> Unit = {},
     onRecent: (RecentContext) -> Unit = {},
 ) {
     var days by rememberSaveable { mutableIntStateOf(30) }
     val recent by model.recents.collectAsStateWithLifecycle()
     val library by model.library.collectAsStateWithLifecycle()
-    val playback by model.playback.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableStateOf("") }
+    var showInbox by rememberSaveable { mutableStateOf(false) }
     var recipient by remember { mutableStateOf<Int?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     val matches = remember(library, query, recipient, model.room?.code) {
@@ -83,6 +85,11 @@ fun SocialScreen(
             }.take(40).toList()
         }
     }
+
+    fun goBack() {
+        if (recipient == null) back() else recipient = null
+    }
+    androidx.activity.compose.BackHandler(enabled = recipient != null) { goBack() }
 
     fun refresh() {
         when (page) {
@@ -99,7 +106,7 @@ fun SocialScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            PageHeader(stringResource(page.label), onBack = back, backLabel = stringResource(R.string.action_back)) {
+            PageHeader(stringResource(page.label), onBack = ::goBack, backLabel = stringResource(R.string.action_back)) {
                 if (page == DrawerDestination.Friends || page == DrawerDestination.Stats) {
                     CircleButton(DowntifyIcons.Refresh, stringResource(R.string.action_retry), ::refresh, enabled = !model.busy)
                 }
@@ -113,7 +120,8 @@ fun SocialScreen(
         ) {
             if (page != DrawerDestination.Recents) {
                 if (model.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                if (model.message.isNotBlank()) item { Text(model.message, color = MaterialTheme.colorScheme.primary) }
+                val status = if (page == DrawerDestination.Rooms) model.roomMessage else model.message
+                if (status.isNotBlank()) item { Text(status, color = MaterialTheme.colorScheme.primary) }
             }
             when (page) {
                 DrawerDestination.Recents -> {
@@ -140,40 +148,32 @@ fun SocialScreen(
                 }
                 DrawerDestination.Friends -> {
                     model.friends?.takeIf { recipient == null }?.let { social ->
-                        item { CodeCard("Your friend code", social.code) }
-                        item { CodeInput("Friend code", "Add", model.busy) { model.social("invite", it) } }
-                        items(social.people, key = { it.id }) { person ->
-                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(person.name, Modifier.weight(1f).padding(start = 8.dp), maxLines = 2)
-                                    when (person.state) {
-                                        "request" -> TextButton(onClick = { model.social("accept", peer = person.id) }) { Text("Accept") }
-                                        "friend" -> TextButton(onClick = { recipient = person.id }) { Text("Send song") }
-                                        else -> Text("Pending", style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    IconButton(onClick = { model.social("remove", peer = person.id) }) {
-                                        Icon(painterResource(DowntifyIcons.Close), "Remove " + person.name)
-                                    }
-                                }
+                        item {
+                            FriendsHeader(model.mine, social, model.busy, openProfile) { model.social("invite", it) }
+                        }
+                        if (social.inbox.isNotEmpty()) item {
+                            TextButton(onClick = { showInbox = !showInbox }) {
+                                Text(if (showInbox) "Hide shared songs" else "Shared with you (" + social.inbox.size + ")")
                             }
                         }
-                        if (social.inbox.isNotEmpty()) item { Heading("Shared with you") }
-                        items(social.inbox) { share ->
+                        if (showInbox) items(social.inbox) { share ->
                             val track = library?.byId?.get(share.track)
                             MusicRow(track?.displayTitle ?: "Unavailable", "From " + share.name, track?.id) {
                                 if (track != null) model.play(track)
                             }
                         }
+                        friendList(social.people, filter, { filter = it }, model.busy, openProfile,
+                            { recipient = it; query = "" }, { action, id -> model.social(action, peer = id) })
                     }
                 }
                 DrawerDestination.Rooms -> {
                     val room = model.room
                     if (room == null) {
                         item {
-                            Text("Play a library song to host. Anyone on this server with your room code can listen and add songs.")
+                            Text("Start a room and share the code. Anyone on this server can join and add songs.")
                             Button(
                                 onClick = { model.start(true, "") },
-                                enabled = playback.track != null && !model.busy,
+                                enabled = !model.busy,
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                             ) { Text("Start a room") }
                         }
@@ -184,8 +184,8 @@ fun SocialScreen(
                             Text(room.members.joinToString(" · "), Modifier.padding(vertical = 10.dp))
                             if (model.roomNotice.isNotBlank()) Text(model.roomNotice)
                             val song = library?.byId?.get(room.track)
-                            Heading(if (room.playing) "Now playing" else "Paused")
-                            Text(song?.displayTitle ?: "Waiting for a library song")
+                            Heading(if (room.track.isEmpty()) "Ready to listen" else if (room.playing) "Now playing" else "Paused")
+                            if (room.track.isNotBlank() || room.host) Text(song?.displayTitle ?: "Choose a song below to get started.")
                             FilledTonalButton(onClick = model::leave, enabled = !model.busy) {
                                 Text(if (room.host) "End room" else "Leave room")
                             }
@@ -235,7 +235,7 @@ private fun Heading(text: String) {
 }
 
 @Composable
-private fun CodeCard(title: String, code: String) {
+internal fun CodeCard(title: String, code: String) {
     val context = LocalContext.current
     Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -251,7 +251,7 @@ private fun CodeCard(title: String, code: String) {
 }
 
 @Composable
-private fun CodeInput(label: String, action: String, busy: Boolean, submit: (String) -> Unit) {
+internal fun CodeInput(label: String, action: String, busy: Boolean, submit: (String) -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -263,7 +263,7 @@ private fun CodeInput(label: String, action: String, busy: Boolean, submit: (Str
 }
 
 @Composable
-private fun MusicRow(title: String, subtitle: String, cover: String?, click: () -> Unit) {
+internal fun MusicRow(title: String, subtitle: String, cover: String?, click: () -> Unit) {
     Surface(onClick = click, color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(LocalCoverUrls.current.track(cover), null, Modifier.size(44.dp))
