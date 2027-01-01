@@ -23,6 +23,7 @@ import com.henriquesebastiao.downtify.feature.social.Avatar
 import com.henriquesebastiao.downtify.feature.social.ProfileBanner
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -52,6 +54,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,36 +82,42 @@ internal suspend fun DrawerState.openMenu() {
     animateTo(DrawerValue.Open, tween(durationMillis = 245, easing = LinearOutSlowInEasing))
 }
 
-// Home also installs the detector inside its pager. The inner detector gets first refusal
-// after controls like carousels. It consumes a claimed swipe through release, so neither
-// the pager nor the outer detector can start a second action.
-internal val LocalDrawerEdge = compositionLocalOf<Modifier> { Modifier }
+private class DrawerInput(val state: DrawerState, val enabled: State<Boolean>)
+private val LocalDrawerInput = compositionLocalOf<DrawerInput?> { null }
 
+// Main screens listen after child controls. A horizontal list at its starting
+// boundary must instead intercept before overscroll consumes the right swipe.
 @Composable
-private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): Modifier {
+internal fun Modifier.drawerSwipe(edgeOnly: Boolean = false, row: ScrollableState? = null): Modifier {
+    val input = LocalDrawerInput.current ?: return this
+    val state = input.state
     val scope = rememberCoroutineScope()
-    // Removing a parent pointer handler cancels the child's in-flight drag. Keep it
-    // attached as Now Playing starts to expand, and only gate the drawer's own input.
-    val edgeEnabled = rememberUpdatedState(enabled)
+    val restrictToEdge = rememberUpdatedState(edgeOnly)
     val gestures = WindowInsets.systemGestures
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val rtl = direction == LayoutDirection.Rtl
-    return pointerInput(state, gestures, rtl, density) {
+    return pointerInput(input, gestures, rtl, density, row) {
+        val pass = if (row == null) PointerEventPass.Main else PointerEventPass.Initial
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (!edgeEnabled.value || !state.isClosed || state.isAnimationRunning) return@awaitEachGesture
+            val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+            if (!input.enabled.value || !state.isClosed || state.isAnimationRunning) return@awaitEachGesture
+            // Decide once on touch-down. Returning a row to the start must not also open the menu.
+            if (row != null && (row.canScrollBackward || row.isScrollInProgress)) return@awaitEachGesture
             val start = if (rtl) size.width - down.position.x else down.position.x
             val inset = if (rtl) gestures.getRight(density, direction) else gestures.getLeft(density, direction)
             // Keep a thumb-width band beyond Android Back, including at smaller app scales.
             val edge = minOf(size.width * .25f, inset + 56.dp.toPx())
-            if (start !in 0f..edge) return@awaitEachGesture
+            val nearEdge = start in 0f..edge
+            if (!nearEdge && restrictToEdge.value) return@awaitEachGesture
+            val distance = if (nearEdge) 28.dp.toPx() else 44.dp.toPx()
+            val flickDistance = if (nearEdge) 18.dp.toPx() else 30.dp.toPx()
             val slop = viewConfiguration.touchSlop
             var claimed = false
             var opened = false
             while (true) {
-                val change = awaitPointerEvent().changes.singleOrNull() ?: break
-                if (!edgeEnabled.value || change.id != down.id || change.isConsumed) break
+                val change = awaitPointerEvent(pass).changes.singleOrNull() ?: break
+                if (!input.enabled.value || change.id != down.id || change.isConsumed) break
                 val delta = change.position - down.position
                 val travel = if (rtl) -delta.x else delta.x
                 if (!claimed) {
@@ -119,8 +128,8 @@ private fun Modifier.openDrawerFromEdge(state: DrawerState, enabled: Boolean): M
                 }
                 change.consume()
                 val elapsed = change.uptimeMillis - down.uptimeMillis
-                val flick = elapsed in 1..120 && travel >= 18.dp.toPx() && travel >= elapsed * .35.dp.toPx()
-                if (!opened && (travel >= 28.dp.toPx() || flick)) {
+                val flick = elapsed in 1..120 && travel >= flickDistance && travel >= elapsed * .35.dp.toPx()
+                if (!opened && (travel >= distance || flick)) {
                     opened = true
                     scope.launch { state.openMenu() }
                 }
@@ -159,9 +168,11 @@ fun AppDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerState.isOpen,
         ) {
-            val edge = Modifier.openDrawerFromEdge(drawerState, edgeSwipeEnabled)
-            CompositionLocalProvider(LocalDrawerEdge provides edge) {
-                Box(Modifier.fillMaxSize().then(edge)) { content() }
+            // Keep handlers attached when Now Playing expands so its in-flight drag survives.
+            val enabled = rememberUpdatedState(edgeSwipeEnabled)
+            val input = remember(drawerState) { DrawerInput(drawerState, enabled) }
+            CompositionLocalProvider(LocalDrawerInput provides input) {
+                Box(Modifier.fillMaxSize().drawerSwipe(edgeOnly = true)) { content() }
             }
         }
     }

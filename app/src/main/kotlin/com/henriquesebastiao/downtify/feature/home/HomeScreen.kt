@@ -42,7 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalLayoutDirection
-import com.henriquesebastiao.downtify.ui.navigation.LocalDrawerEdge
+import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -168,7 +168,7 @@ fun HomeScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding()
+                modifier = Modifier.fillMaxWidth().drawerSwipe(edgeOnly = pager.currentPage != 0).statusBarsPadding()
                     .padding(horizontal = Spacing.screen).heightIn(min = 56.dp),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
                 verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +186,7 @@ fun HomeScreen(
             key = { HomeFilter.entries[it].name },
         ) { page ->
             val filter = HomeFilter.entries[page]
-            val pageModifier = Modifier.fillMaxSize().then(LocalDrawerEdge.current)
+            val pageModifier = Modifier.fillMaxSize().drawerSwipe(edgeOnly = filter != HomeFilter.All)
             if (filter == HomeFilter.Podcasts && state.showPodcasts) {
                 PodcastsRoute(onBack = null, onShow = onShow, modifier = pageModifier)
                 return@HorizontalPager
@@ -321,7 +321,7 @@ private fun HomeTabs(pager: PagerState, modifier: Modifier) {
     }
     Layout(
         // Drag the pages from the pills too, unless the labels themselves need to scroll.
-        modifier = modifier.scrollable(
+        modifier = modifier.drawerSwipe(edgeOnly = active != 0, row = strip).scrollable(
             state = pager,
             orientation = Orientation.Horizontal,
             enabled = !overflow,

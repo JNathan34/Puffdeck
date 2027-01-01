@@ -4,6 +4,7 @@ import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import com.henriquesebastiao.downtify.core.network.SocialProfile
 import androidx.compose.ui.geometry.Offset
@@ -15,7 +16,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.feature.home.HomeScreen
 import com.henriquesebastiao.downtify.feature.home.HomeUiState
+import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
+import com.henriquesebastiao.downtify.feature.library.LibraryScreen
+import com.henriquesebastiao.downtify.feature.library.LibraryUiState
+import com.henriquesebastiao.downtify.feature.search.SearchNavigation
+import com.henriquesebastiao.downtify.feature.search.SearchScreen
+import com.henriquesebastiao.downtify.feature.search.SearchUiState
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.LocalSwipeToQueueEnabled
+import com.henriquesebastiao.downtify.ui.common.TrackActions
 import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Rule
@@ -105,6 +114,7 @@ class DrawerMotionTest {
     @Test fun expandedPlayerBlocksTheGesture() {
         home(enabled = false)
         compose.onRoot().performTouchInput { swipe(Offset(11f, 520f), Offset(183f, 520f)) }
+        swipeAcross()
         compose.onNodeWithText("Downloads").assertIsNotDisplayed()
     }
 
@@ -115,13 +125,100 @@ class DrawerMotionTest {
         compose.onNodeWithText("Downloads").assertIsDisplayed()
     }
 
-    @Test fun verticalDragAndSwipesAwayFromTheEdgeRemainAvailableToContent() {
+    @Test fun verticalDragAndSmallMovementsLeaveTheDrawerClosed() {
         home()
         compose.onRoot().performTouchInput {
             swipe(Offset(32f, 500f), Offset(101f, 675f))
-            swipe(Offset(95f, 460f), Offset(265f, 460f))
+            swipe(Offset(190f, 500f), Offset(230f, 680f))
+            swipe(Offset(165f, 460f), Offset(185f, 460f), durationMillis = 300)
         }
         compose.onNodeWithText("Downloads").assertIsNotDisplayed()
+    }
+
+    private fun swipeAcross(y: Float = 460f, x: Float = 164f) {
+        compose.onRoot().performTouchInput { swipe(Offset(x, y), Offset(326f, y + 11f)) }
+    }
+
+    @Test fun homeOpensFromBeyondTheMiddle() {
+        home()
+        swipeAcross(x = 223f)
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
+    }
+
+    private fun search() {
+        compose.setContent {
+            DowntifyTheme {
+                drawer = rememberDrawerState(DrawerValue.Closed)
+                AppDrawer(drawer, null, {}) {
+                    SearchScreen("", SearchUiState(), SearchNavigation(), {}, {}, {})
+                }
+            }
+        }
+    }
+
+    @Test fun searchOpensFromTheMiddle() {
+        search()
+        swipeAcross()
+        compose.runOnIdle { assertTrue(drawer.isOpen) }
+    }
+
+    @Test fun searchOpensFromTheStartOfTheFilterStrip() {
+        search()
+        val y = compose.onNodeWithText("All").fetchSemanticsNode().boundsInRoot.center.y
+        swipeAcross(y)
+        compose.runOnIdle { assertTrue(drawer.isOpen) }
+    }
+
+    private fun swipeSong(queueEnabled: Boolean) {
+        var played = false
+        var queued = 0
+        compose.setContent {
+            DowntifyTheme {
+                drawer = rememberDrawerState(DrawerValue.Closed)
+                AppDrawer(drawer, null, {}) {
+                    CompositionLocalProvider(LocalSwipeToQueueEnabled provides queueEnabled) {
+                        LibraryScreen(LibraryUiState(loading = false, songs = PreviewData.tracks),
+                            LibraryNavigation(), {}, {}, { _, _ -> played = true },
+                            trackActions = TrackActions(onAddToQueue = { queued++ }))
+                    }
+                }
+            }
+        }
+        val y = compose.onNodeWithText(PreviewData.tracks.first().displayTitle).fetchSemanticsNode().boundsInRoot.center.y
+        swipeAcross(y)
+        compose.runOnIdle {
+            assertEquals(!queueEnabled, drawer.isOpen)
+            assertEquals(if (queueEnabled) 1 else 0, queued)
+            assertFalse(played)
+        }
+    }
+
+    @Test fun libraryOpensFromTheMiddleOfASongWithoutPlayingIt() = swipeSong(queueEnabled = false)
+    @Test fun explicitSwipeToQueueWinsOnSongs() = swipeSong(queueEnabled = true)
+
+    @Test fun previousHomePageTakesPriorityUntilAll() {
+        home()
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Music").assertIsSelected()
+        swipeAcross(x = 95f)
+        compose.onNodeWithText("All").assertIsSelected()
+        compose.runOnIdle { assertTrue(drawer.isClosed) }
+        swipeAcross(x = 95f)
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
+    }
+
+    @Test fun carouselScrollsBackBeforeTheNextSwipeOpensMenu() {
+        home()
+        val first = compose.onNodeWithText(PreviewData.albums.first().title)
+        val y = first.fetchSemanticsNode().boundsInRoot.center.y
+        compose.onRoot().performTouchInput {
+            swipe(Offset(225f, y), Offset(135f, y), durationMillis = 650)
+        }
+        swipeAcross(y, 80f)
+        compose.runOnIdle { assertTrue(drawer.isClosed) }
+        first.assertIsDisplayed()
+        swipeAcross(y)
+        compose.onNodeWithText("Downloads").assertIsDisplayed()
     }
 
     @Test fun quickFlick() {

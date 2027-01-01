@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.library
 
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
+import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -150,7 +151,7 @@ fun LibraryScreen(
 ) {
     val scrollStates = rememberSaveableStateHolder()
     SoundScaffold(
-        modifier = modifier,
+        modifier = modifier.drawerSwipe(),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
@@ -206,7 +207,7 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         // Keep the heart visible when a translation or a large font makes the labels scroll.
         val tabs = rememberLazyListState()
         LazyRow(
-            Modifier.weight(1f, fill = false),
+            Modifier.weight(1f, fill = false).drawerSwipe(row = tabs),
             state = tabs,
             userScrollEnabled = tabs.canScrollBackward || tabs.canScrollForward,
             horizontalArrangement = Arrangement.spacedBy(gap),

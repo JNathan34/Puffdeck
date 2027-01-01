@@ -121,7 +121,7 @@ class AppDrawerTest {
     }
 
     @Test
-    fun recentlyAddedKeepsBothSwipeDirectionsEvenAtTheStart() {
+    fun recentlyAddedOpensTheDrawerOnlyAtTheStart() {
         compose.setContent {
             DowntifyTheme {
                 AppDrawer(rememberDrawerState(DrawerValue.Closed), null, {}) {
@@ -136,6 +136,8 @@ class AppDrawerTest {
         val y = title.fetchSemanticsNode().boundsInRoot.center.y
         val downloads = compose.onNodeWithText("Downloads")
         compose.onRoot().performTouchInput { swipe(Offset(5f, y), Offset(centerX, y)) }
+        downloads.assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, y), Offset(5f, y)) }
         downloads.assertIsNotDisplayed()
         compose.onRoot().performTouchInput { swipe(Offset(right - 10f, y), Offset(5f, y)) }
         compose.waitForIdle()

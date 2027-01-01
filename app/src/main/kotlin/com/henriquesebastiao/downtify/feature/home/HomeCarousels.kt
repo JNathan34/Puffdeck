@@ -41,6 +41,7 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
+import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 
 // Keep a sideways fling inside the carousel, even at the ends of the row.
 private object HomeRowScroll : NestedScrollConnection {
@@ -73,7 +74,7 @@ internal fun HomeCarousel(
             // A shelf that fits on screen must not swallow drawer or pager gestures.
             userScrollEnabled = scroll.canScrollBackward || scroll.canScrollForward,
             contentPadding = PaddingValues(horizontal = Spacing.screen),
-            modifier = Modifier.fillMaxWidth().nestedScroll(HomeRowScroll).graphicsLayer {
+            modifier = Modifier.fillMaxWidth().drawerSwipe(row = scroll).nestedScroll(HomeRowScroll).graphicsLayer {
                 compositingStrategy = CompositingStrategy.Offscreen
             }.drawWithCache {
                 val inset = Spacing.screen.toPx()

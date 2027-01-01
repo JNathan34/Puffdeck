@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.30", "Swipe to open the menu",
+        improved = "Swipe right across Home, Search or Library to open the side menu. On Home, swipe back to All first. A scrolled carousel moves back to the start before the next swipe opens the menu.",
+    ),
+    VersionEntry(
         "0.11.29", "Smaller chat bubbles",
         improved = "Friends chats group messages by sender and day. Times fit beside your message when there’s room, and the double ticks turn green when your friend has read it.",
     ),

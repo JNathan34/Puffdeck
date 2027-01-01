@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.search
 
 import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
@@ -194,7 +195,7 @@ fun SearchScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().drawerSwipe().nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             // A tab, as the library: its title in primary.
@@ -244,6 +245,7 @@ fun SearchScreen(
             ) {}
             val filters = rememberLazyListState()
             LazyRow(
+                modifier = Modifier.drawerSwipe(row = filters),
                 state = filters,
                 userScrollEnabled = filters.canScrollBackward || filters.canScrollForward,
                 contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
