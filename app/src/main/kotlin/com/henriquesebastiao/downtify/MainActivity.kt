@@ -23,10 +23,12 @@ import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.AppFont
 import com.henriquesebastiao.downtify.core.player.PlayerController
+import com.henriquesebastiao.downtify.feature.settings.LauncherShortcut
 import com.henriquesebastiao.downtify.ui.DowntifyApp
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -104,6 +106,13 @@ class MainActivity : ComponentActivity() {
                 DowntifyApp(viewModel = viewModel)
                 if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { LauncherShortcut.refresh(applicationContext) }
         }
     }
 

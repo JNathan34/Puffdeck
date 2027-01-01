@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.feature.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutManager
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -23,8 +24,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Alias overrides are persisted by Android, including across in-place updates. */
 internal enum class LauncherStyle(
@@ -81,6 +89,7 @@ internal fun LauncherSheet(selected: LauncherStyle, onSelected: (LauncherStyle) 
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     var failed by remember { mutableStateOf(false) }
+    val lifecycleScope = LocalLifecycleOwner.current.lifecycleScope
     PuffSheet(onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
@@ -103,6 +112,9 @@ internal fun LauncherSheet(selected: LauncherStyle, onSelected: (LauncherStyle) 
                             Modifier.fillMaxWidth().selectable(checked, role = Role.RadioButton) {
                                 try {
                                     style.activate(context)
+                                    lifecycleScope.launch(Dispatchers.IO) {
+                                        runCatching { LauncherShortcut.refresh(context.applicationContext) }
+                                    }
                                     onSelected(LauncherStyle.current(context))
                                     onDismiss()
                                 } catch (_: RuntimeException) {
@@ -119,8 +131,63 @@ internal fun LauncherSheet(selected: LauncherStyle, onSelected: (LauncherStyle) 
                     }
                 }
             }
+            if (selected == LauncherStyle.Spotify) FollowIcon()
             if (failed) Text(stringResource(R.string.launcher_failed), color = colors.error)
             Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+@Composable
+private fun FollowIcon() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var supported by remember { mutableStateOf(false) }
+    var installed by remember { mutableStateOf(false) }
+    var pinned by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            val manager = context.getSystemService(ShortcutManager::class.java) ?: return@launch
+            runCatching {
+                supported = manager.isRequestPinShortcutSupported
+                pinned = manager.pinnedShortcuts.any { it.id == LauncherShortcut.ID }
+                installed = withContext(Dispatchers.IO) { LauncherShortcut.source(context.packageManager) != null }
+            }
+        }
+    }
+    HorizontalDivider()
+    Text(stringResource(R.string.launcher_seasonal), style = MaterialTheme.typography.titleMedium)
+    Text(
+        when {
+            !supported && !pinned -> stringResource(R.string.launcher_unsupported)
+            !installed -> stringResource(R.string.launcher_needs_spotify)
+            pinned -> stringResource(R.string.launcher_following)
+            else -> stringResource(R.string.launcher_pin_hint)
+        },
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (installed && (supported || pinned)) {
+        FilledTonalButton(
+            onClick = {
+                busy = true
+                scope.launch {
+                    val success = withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (pinned) LauncherShortcut.refresh(context) else LauncherShortcut.pin(context)
+                        }.getOrDefault(false)
+                    }
+                    message = when {
+                        !success -> context.getString(R.string.launcher_pin_failed)
+                        pinned -> context.getString(R.string.launcher_refreshed)
+                        else -> null
+                    }
+                    busy = false
+                }
+            },
+            enabled = !busy, modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (pinned) stringResource(R.string.launcher_refresh) else stringResource(R.string.launcher_pin)) }
+    }
+    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 }

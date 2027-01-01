@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.7", "Launcher icons",
+        fixed = "The Spotify style now has a green disc on a black background.",
+        added = "Pin an optional home screen shortcut that follows the icon of Spotify installed on your phone.",
+    ),
+    VersionEntry(
         "0.10.6", "A lighter Library",
         added = "Tap + to create a playlist and pick songs, or add a song to a playlist from its menu.",
         improved = "Your profile, downloads and search stay at the top. Smaller artwork and tighter rows leave more room for music.",

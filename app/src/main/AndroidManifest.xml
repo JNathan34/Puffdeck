@@ -15,6 +15,11 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Read just the optional local icon source. No installed-app inventory. -->
+    <queries>
+        <package android:name="com.spotify.music" />
+    </queries>
+
     <application
         android:name=".DowntifyApplication"
         android:allowBackup="false"
