@@ -264,9 +264,11 @@ class ConnectScreenTest {
 
     @Test
     fun pendingAccountHasNoLibraryAccess() {
-        show(ConnectUiState(step = accounts, page = AccountPage.Pending))
-        compose.onNodeWithText("Request sent").assertIsDisplayed()
-        compose.onNodeWithText("Back to login").assertIsDisplayed()
+        var next: AccountPage? = null
+        show(ConnectUiState(step = accounts, page = AccountPage.Pending), onPage = { next = it })
+        compose.onNodeWithText("Pending approval").assertIsDisplayed()
+        compose.onNodeWithText("Back to login").assertIsDisplayed().performClick()
+        assertEquals(AccountPage.Login, next)
         compose.onNodeWithText("Password").assertDoesNotExist()
     }
 

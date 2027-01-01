@@ -333,6 +333,12 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
                 SignInClient.Result.WrongPassword -> ConnectError.WrongPassword
 
+                SignInClient.Result.PendingApproval -> {
+                    password = ""
+                    form.update { it.copy(page = AccountPage.Pending, message = null) }
+                    null
+                }
+
                 SignInClient.Result.SignInOff -> ConnectError.SignInOff
 
                 is SignInClient.Result.TooManyAttempts -> {

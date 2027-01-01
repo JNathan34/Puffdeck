@@ -248,9 +248,9 @@ fun ConnectScreen(
                                     MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
                                 AccountPage.Pending -> {
-                                    Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.size(56.dp), tint = scheme.primary)
-                                    Headline("Request sent")
-                                    Hint("The server owner needs to approve your account. Once approved, come back here to log in.")
+                                    Icon(painterResource(DowntifyIcons.History), null, Modifier.size(56.dp), tint = scheme.primary)
+                                    Headline("Pending approval")
+                                    Hint("Your request is waiting for the server owner’s approval. Once approved, log in again to start listening.")
                                     MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
                                 AccountPage.Login, AccountPage.Signup -> {

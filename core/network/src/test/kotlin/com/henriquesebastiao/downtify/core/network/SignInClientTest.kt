@@ -83,6 +83,15 @@ class SignInClientTest {
     }
 
     @Test
+    fun `only a verified pending response opens the approval screen`() = runTest {
+        server.enqueue(MockResponse.Builder().code(403).body("""{"detail":"pending_approval"}""").build())
+        server.enqueue(MockResponse.Builder().code(403).body("Forbidden").build())
+
+        assertEquals(SignInClient.Result.PendingApproval, client.signIn(base(), "lee@example.com", "password", "Phone"))
+        assertEquals(SignInClient.Result.Failed(403), client.signIn(base(), "lee@example.com", "password", "Phone"))
+    }
+
+    @Test
     fun `too many attempts waits as long as the server says`() = runTest {
         server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "42").build())
 
