@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.21", "Friends on air",
+        added = "A green dot shows when a friend is online. Their profile shows the song playing now or the last song they played. Turn off Share listening activity in Edit profile to hide both.",
+        improved = "Send songs through chat or the share menu.",
+    ),
+    VersionEntry(
         "0.11.20", "Simpler glasses controls",
         improved = "Simply Sound no longer requests the glasses microphone or takes over the capture button. Bluetooth playback controls work as before. Meta manages the Music shortcut and default apps.",
     ),

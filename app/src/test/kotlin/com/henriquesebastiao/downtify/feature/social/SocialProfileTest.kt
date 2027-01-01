@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import androidx.compose.foundation.layout.*
+import com.henriquesebastiao.downtify.core.network.ProfileActivity
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -111,7 +112,7 @@ class SocialProfileTest {
         compose.setContent {
             DowntifyTheme(groove = true) {
                 ProfileContent(me, true, PreviewData.tracks, false, "", {}, {},
-                    { data, done -> result = data; done() }, {}, {}, {})
+                    { data, done -> result = data; done() }, {}, {})
             }
         }
         compose.onNodeWithText("Edit profile").performClick()
@@ -129,7 +130,7 @@ class SocialProfileTest {
         compose.setContent {
             DowntifyTheme(groove = true) {
                 ProfileContent(me, true, PreviewData.tracks, false, "", {}, {},
-                    { data, done -> saved = data; done() }, {}, {}, {})
+                    { data, done -> saved = data; done() }, {}, {})
             }
         }
         compose.onNodeWithText("Edit profile").performClick()
@@ -154,7 +155,7 @@ class SocialProfileTest {
         var queue = listOf<String>()
         compose.setContent {
             DowntifyTheme(darkTheme = true) {
-                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {}, {},
+                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {},
                     playPins = { songs, index -> queue = songs.drop(index).map { it.id } })
             }
         }
@@ -174,7 +175,7 @@ class SocialProfileTest {
         val profile = me.withSongs(listOf("missing", "t1"))
         compose.setContent {
             DowntifyTheme(darkTheme = false) {
-                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {}, {})
+                ProfileContent(profile, true, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {})
             }
         }
         compose.onNodeWithText("Edit profile").performClick()
@@ -183,17 +184,31 @@ class SocialProfileTest {
     }
 
     @Test
-    fun friendsCanSendButCannotEdit() {
+    fun friendsShowLiveAndLastPlayedWithoutASeparateSendAction() {
+        val song = PreviewData.tracks[1]
+        val activity = mutableStateOf<ProfileActivity?>(ProfileActivity(2, true, true, song.displayTitle, song.displayArtist))
+        var played = ""
+
         compose.setContent {
             DowntifyTheme(groove = true) {
-                ProfileContent(me, false, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, {}, {}, {})
+                ProfileContent(me, false, PreviewData.tracks, false, "", {}, {}, { _, _ -> }, { played = it.id }, {}, activity = activity.value)
             }
         }
         compose.onNodeWithText("Edit profile").assertDoesNotExist()
         compose.onNodeWithText("456").assertDoesNotExist()
         compose.onNodeWithContentDescription("Edit banner").assertDoesNotExist()
-        compose.onNodeWithText("Send a song").performClick()
-        compose.onNodeWithText("Song or artist").assertIsDisplayed()
+        compose.onNodeWithText("Send a song").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Online").assertIsDisplayed()
+        compose.onNodeWithText("Listening now").assertIsDisplayed()
+        screenshot("friend-live")
+        compose.onNodeWithText(song.displayTitle).performClick()
+        assertEquals(song.id, played)
+        activity.value = activity.value!!.copy(online = false, playing = false)
+        compose.onNodeWithContentDescription("Online").assertDoesNotExist()
+        compose.onNodeWithText("Last played").assertIsDisplayed()
+        screenshot("friend-last")
+        activity.value = null
+        compose.onNodeWithText("Last played").assertDoesNotExist()
     }
 
     @Test

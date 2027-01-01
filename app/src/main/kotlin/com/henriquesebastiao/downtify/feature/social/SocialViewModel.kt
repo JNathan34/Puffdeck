@@ -14,6 +14,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.FriendPresence
+import com.henriquesebastiao.downtify.core.network.ProfileActivity
 import com.henriquesebastiao.downtify.core.data.listens.Listening
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
 import com.henriquesebastiao.downtify.core.data.listens.AccountSync
@@ -66,7 +67,18 @@ class SocialViewModel @Inject constructor(
         private set
     internal var presence by mutableStateOf<Map<Int, FriendPresence>>(emptyMap())
         private set
-    internal fun clearPresence() { presence = emptyMap() }
+    internal var profileActivity by mutableStateOf<ProfileActivity?>(null)
+        private set
+    private var viewedPeer = 0
+    internal fun viewingProfile(peer: Int) {
+        viewedPeer = peer
+        profileActivity = null
+    }
+
+    internal fun clearPresence() {
+        presence = emptyMap()
+        profileActivity = null
+    }
     var invitations by mutableStateOf<List<RoomInvitation>>(emptyList())
         private set
     private var inviteRevision = 0
@@ -229,6 +241,7 @@ class SocialViewModel @Inject constructor(
     fun removeFriend(peer: Int, done: () -> Unit) = submit("Could not remove friend. Try again.") {
         friends = api.command(SocialCommand("remove", peer = peer))
         presence = presence - peer
+        viewingProfile(0)
         visiting = null
         mine = mine?.copy(friends = friends?.people.orEmpty().count { it.state == "friend" })
         done()
@@ -240,7 +253,9 @@ class SocialViewModel @Inject constructor(
         readOnly = true,
     ) {
         visiting = null
-        val profile = api.command(SocialCommand("profile", peer = peer)).profile
+        val response = api.command(SocialCommand("profile", peer = peer, foreground = peer > 0))
+        val profile = response.profile
+        if (peer == viewedPeer) profileActivity = response.profileActivity?.takeIf { it.id == peer }
         if (profile == null) message = "The server returned no profile. Try again."
         else if (peer == 0) mine = profile else visiting = peer to profile
     }
@@ -261,10 +276,12 @@ class SocialViewModel @Inject constructor(
         if (busy) return
         val owner = server.session.value ?: return
         val revision = inviteRevision
-        val inbox = api.command(SocialCommand("room_inbox", foreground = true))
+        val target = viewedPeer
+        val inbox = api.command(SocialCommand("room_inbox", foreground = true, peer = target))
         if (server.session.value != owner || inviteRevision != revision) return
         invitations = inbox.invitations
         presence = inbox.presence.associateBy { it.id }
+        if (target == viewedPeer) profileActivity = inbox.profileActivity?.takeIf { it.id == target }
         alerts.update(owner, inbox)
         try {
             api.confirmDelivery(inbox)

@@ -128,8 +128,18 @@ data class RoomInvitation(val roomId: String, val sender: Person, val eventId: S
 data class FriendPresence(val id: Int, val title: String = "", val artist: String = "")
 
 @Serializable
+data class ProfileActivity(
+    val id: Int,
+    val online: Boolean = false,
+    val playing: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+)
+
+@Serializable
 data class SocialState(
     val presence: List<FriendPresence> = emptyList(),
+    val profileActivity: ProfileActivity? = null,
     val roomId: String = "",
     val profile: SocialProfile? = null,
     val people: List<Person> = emptyList(),

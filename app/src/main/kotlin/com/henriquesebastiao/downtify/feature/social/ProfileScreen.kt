@@ -6,6 +6,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.GetContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.henriquesebastiao.downtify.core.network.ProfileActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
@@ -137,14 +141,60 @@ private fun PhotoEdit(
 }
 
 @Composable
+private fun PlayingMeter(color: Color) {
+    val transition = rememberInfiniteTransition(label = "Playing")
+    val phase = transition.animateFloat(0f, 6.283185f,
+        infiniteRepeatable(tween(1150, easing = LinearEasing)), label = "Beat")
+    Canvas(Modifier.size(14.dp)) {
+        repeat(4) { i ->
+            val x = size.width * (i + .5f) / 4
+            val half = size.height * (.28f + .15f * kotlin.math.sin(phase.value * (1 + i % 2) + i * 2f))
+            drawLine(color, Offset(x, center.y - half), Offset(x, center.y + half),
+                strokeWidth = size.width / 7, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun ProfileSong(activity: ProfileActivity, tracks: List<Track>, play: (Track) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val song = remember(tracks, activity.title, activity.artist) {
+        tracks.firstOrNull { it.displayTitle.equals(activity.title, true) && it.displayArtist.equals(activity.artist, true) }
+    }
+    val accent = if (activity.playing) colors.primary else colors.onSurfaceVariant
+    val shape = RoundedCornerShape(18.dp)
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .background(if (activity.playing) colors.primary.copy(alpha = .12f) else colors.surfaceContainer)
+        .then(if (song != null) Modifier.clickable(onClickLabel = "Play ${activity.title}") { play(song) } else Modifier)
+        .padding(horizontal = 11.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (song != null) Artwork(LocalCoverUrls.current.track(song.id), null, Modifier.size(42.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (activity.playing) PlayingMeter(accent)
+                Text(if (activity.playing) "Listening now" else "Last played",
+                    style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(activity.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (activity.artist.isNotBlank()) Text(activity.artist, style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
 private fun ProfileHero(
     profile: SocialProfile, editing: Boolean, own: Boolean, enabled: Boolean,
+    activity: ProfileActivity?, tracks: List<Track>, play: (Track) -> Unit,
     editImage: (banner: Boolean, remove: Boolean) -> Unit, action: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val recent = activity?.takeIf { !own && it.title.isNotBlank() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().padding(bottom = 58.dp).aspectRatio(2.5f).clip(RoundedCornerShape(24.dp))) {
+            Box(Modifier.fillMaxWidth().padding(bottom = if (recent != null) 82.dp else 58.dp).aspectRatio(2.5f).clip(RoundedCornerShape(24.dp))) {
                 ProfileBanner(profile, Modifier.fillMaxSize())
                 if (editing) PhotoEdit("banner", profile.banner.isNotBlank(), enabled,
                     Modifier.align(Alignment.TopEnd).padding(4.dp), { editImage(true, false) }, { editImage(true, true) })
@@ -153,18 +203,27 @@ private fun ProfileHero(
                 Box(Modifier.background(colors.background, CircleShape).padding(4.dp)) {
                     Avatar(profile.displayName, profile.avatar, 88.dp)
                 }
+                if (!own && activity?.online == true) {
+                    Box(Modifier.align(Alignment.BottomEnd).offset((-4).dp, (-4).dp)
+                        .size(22.dp).background(colors.background, CircleShape).padding(3.dp)
+                        .background(Color(0xFF24CF70), CircleShape).semantics { contentDescription = "Online" })
+                }
                 if (editing) PhotoEdit("profile picture", profile.avatar.isNotBlank(), enabled,
                     Modifier.align(Alignment.TopEnd).offset(6.dp, (-5).dp), { editImage(false, false) }, { editImage(false, true) })
             }
-            if (!editing) {
+            if (recent != null) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(start = 110.dp)) {
+                    ProfileSong(recent, tracks, play)
+                }
+            } else if (own && !editing) {
                 FilledTonalButton(onClick = action, enabled = enabled,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(start = 116.dp).heightIn(min = 44.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-                    Icon(painterResource(if (own) R.drawable.ic_profile_pencil else DowntifyIcons.Song), null, Modifier.size(17.dp))
+                    Icon(painterResource(R.drawable.ic_profile_pencil), null, Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (own) "Edit profile" else "Send a song")
+                    Text("Edit profile")
                 }
-            } else {
+            } else if (editing) {
                 Text(profile.handle.asHandle(), Modifier.align(Alignment.BottomStart).padding(start = 120.dp, bottom = 10.dp),
                     style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -260,7 +319,11 @@ internal fun ProfileScreen(peer: Int, model: SocialViewModel, back: () -> Unit) 
     val own = peer == 0
     val profile = if (own) model.mine else model.visiting?.takeIf { it.first == peer }?.second
     val library by model.library.collectAsStateWithLifecycle()
-    LaunchedEffect(peer) {
+    DisposableEffect(peer, model) {
+        model.viewingProfile(peer)
+        onDispose { model.viewingProfile(0) }
+    }
+    LaunchedEffect(peer, model) {
         snapshotFlow { model.busy }.first { !it }
         model.loadProfile(peer)
     }
@@ -268,8 +331,9 @@ internal fun ProfileScreen(peer: Int, model: SocialViewModel, back: () -> Unit) 
         profile = profile, own = own, tracks = library?.tracks.orEmpty(), busy = model.busy,
         message = model.message, back = back, retry = { model.loadProfile(peer) },
         save = model::saveProfile, play = model::play, playPins = model::playPins,
-        presence = model.presence[peer],
-        send = { model.social("send", peer = peer, track = it.id) },
+        activity = model.profileActivity?.takeIf { it.id == peer } ?: model.presence[peer]?.let {
+            ProfileActivity(peer, true, it.title.isNotBlank(), it.title, it.artist)
+        },
         remove = { model.removeFriend(peer, back) },
     )
 }
@@ -280,9 +344,9 @@ internal fun ProfileContent(
     profile: SocialProfile?, own: Boolean, tracks: List<Track>, busy: Boolean,
     message: String, back: () -> Unit, retry: () -> Unit,
     save: (SocialProfile, () -> Unit) -> Unit, play: (Track) -> Unit,
-    send: (Track) -> Unit, remove: () -> Unit,
+    remove: () -> Unit,
     playPins: (List<Track>, Int) -> Unit = { songs, index -> play(songs[index]) },
-    presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
+    activity: ProfileActivity? = null,
 ) {
     var draft by remember { mutableStateOf<SocialProfile?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -357,7 +421,7 @@ internal fun ProfileContent(
     val profileList = rememberLazyListState()
     val editorList = rememberLazyListState()
     val title = when {
-        picking -> if (editing) "Pin a song" else "Send a song"
+        picking -> "Pin a song"
         editing -> "Edit profile"
         own -> "My profile"
         else -> "Profile"
@@ -392,32 +456,22 @@ internal fun ProfileContent(
                         if (matches.isEmpty()) item { Text("No matching library songs") }
                         items(matches) { song ->
                             MusicRow(song.displayTitle, song.displayArtist, song.id) {
-                                if (editing) draft = current.withSongs(selected + song.id) else send(song)
+                                draft = current.withSongs(selected + song.id)
                                 picking = false
                             }
                         }
                         return@LazyColumn
                     }
                     item {
-                        ProfileHero(current, editing, own, !loading && !busy, editImage = { isBanner, clear ->
+                        ProfileHero(current, editing, own, !loading && !busy, activity, tracks, play, editImage = { isBanner, clear ->
                             if (clear) draft = if (isBanner) current.copy(banner = "", bannerCrop = null) else current.copy(avatar = "")
                             else {
                                 banner = isBanner
                                 choose.launch("image/*")
                             }
                         }) {
-                            if (own) {
-                                draft = current
-                                scope.launch { editorList.scrollToItem(0) }
-                            } else { query = ""; picking = true }
-                        }
-                    }
-                    if (!own && presence != null) item {
-                        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (presence.title.isNotBlank()) Text("Listening now", style = MaterialTheme.typography.labelLarge)
-                                ListeningStatus(presence, expanded = true)
-                            }
+                            draft = current
+                            scope.launch { editorList.scrollToItem(0) }
                         }
                     }
                     if (editing) {
@@ -475,8 +529,8 @@ internal fun ProfileContent(
                                     draft = current.copy(shareActivity = it)
                                 }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("Share live activity", style = MaterialTheme.typography.titleMedium)
-                                        Text("Let friends see when you’re online and what you’re listening to.",
+                                        Text("Share listening activity", style = MaterialTheme.typography.titleMedium)
+                                        Text("Let friends see when you’re online, what’s playing and your last song.",
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Switch(checked = enabled, onCheckedChange = null)
