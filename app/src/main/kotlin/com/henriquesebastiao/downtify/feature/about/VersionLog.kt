@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.10", "Email verification",
+        added = "New listeners enter a six-digit email code before requesting approval. You can correct the address or ask for a fresh code.",
+    ),
+    VersionEntry(
         "0.11.9", "Friends",
         improved = "Tap anywhere on a friend’s row to open your chat. Tap their photo or name in the chat to view their profile.",
     ),

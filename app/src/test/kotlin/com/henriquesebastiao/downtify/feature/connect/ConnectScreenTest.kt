@@ -82,6 +82,7 @@ class ConnectScreenTest {
         onEmail: (String) -> Unit = {},
         onSignIn: () -> Unit = {},
         onRequest: () -> Unit = {},
+        onResendSignup: () -> Unit = {},
         onPage: (AccountPage) -> Unit = {},
         onBackToAddress: () -> Unit = {},
     ) = compose.setContent {
@@ -98,6 +99,7 @@ class ConnectScreenTest {
                 onPasswordChange = {},
                 onSignIn = onSignIn,
                 onRequest = onRequest,
+                onResendSignup = onResendSignup,
                 onPage = onPage,
                 onBackToAddress = onBackToAddress,
             )
@@ -252,14 +254,47 @@ class ConnectScreenTest {
             email = "lee@example.com", password = "long enough"),
             onSignIn = { error("must not sign in") }, onRequest = { requests++ })
         compose.onNodeWithText("@Lee").assertIsDisplayed()
-        compose.onNodeWithText("Request approval").assertIsEnabled().performClick()
+        compose.onNodeWithText("Send code").assertIsEnabled().performClick()
         assertEquals(1, requests)
     }
 
     @Test
     fun invalidSignupDoesNotSubmit() {
         show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee", email = "lee@example.com", password = "short"))
-        compose.onNodeWithText("Request approval").assertIsNotEnabled()
+        compose.onNodeWithText("Send code").assertIsNotEnabled()
+    }
+
+    @Test fun signupRequiresSixDigitsAndKeepsResendSeparateFromApproval() {
+        val state = ConnectUiState(step = accounts, page = AccountPage.VerifySignup, username = "Lee",
+            email = "lee@example.com", password = "long enough", resetCode = "001234", resendSeconds = 42)
+        assertTrue(state.canVerifySignup)
+        assertTrue(!state.copy(resetCode = "01234").canVerifySignup)
+        assertTrue(!state.copy(resetCode = "00123a").canVerifySignup)
+        var submitted = 0
+        var next: AccountPage? = null
+        show(state, onPage = { next = it }, onRequest = { submitted++ })
+        compose.onNodeWithText("Verify your email").assertIsDisplayed()
+        compose.onNodeWithText("001234").assertIsDisplayed()
+        compose.onNodeWithText("Resend code in 42s").assertIsNotEnabled()
+        compose.onNodeWithText("Verify and request approval").assertIsEnabled().performClick()
+        assertEquals(1, submitted)
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "signup-code.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNodeWithText("Change email").performClick()
+        assertEquals(AccountPage.Signup, next)
+    }
+
+    @Test fun signupCanResendWithAnEmptyCode() {
+        var sent = 0
+        show(ConnectUiState(step = accounts, page = AccountPage.VerifySignup, username = "Lee",
+            email = "lee@example.com", password = "long enough"), onResendSignup = { sent++ })
+        compose.onNodeWithText("Verify and request approval").assertIsNotEnabled()
+        compose.onNodeWithText("Resend code").assertIsEnabled().performClick()
+        assertEquals(1, sent)
     }
 
     @Test

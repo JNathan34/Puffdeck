@@ -47,7 +47,7 @@ sealed interface ConnectError {
     data class TooManyAttempts(val secondsLeft: Int) : ConnectError
 }
 
-enum class AccountPage { Login, Signup, Pending, Forgot, Verify, Changed }
+enum class AccountPage { Login, Signup, VerifySignup, Pending, Forgot, Verify, Changed }
 
 data class ConnectUiState(
     val page: AccountPage = AccountPage.Login,
@@ -80,6 +80,8 @@ data class ConnectUiState(
         error !is ConnectError.TooManyAttempts
     val canRequest: Boolean get() = validEmail && canSignIn && !cleartextWarning &&
         username.matches(Regex("[A-Za-z0-9._-]{3,32}")) && password.length in 8..256
+    val canVerifySignup: Boolean get() = page == AccountPage.VerifySignup && canRequest &&
+        resetCode.matches(Regex("[0-9]{6}"))
 }
 
 @HiltViewModel
@@ -208,6 +210,11 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun changePage(page: AccountPage) {
         if (form.value.busy) return
+        if (form.value.page == AccountPage.VerifySignup && page == AccountPage.Signup) {
+            clearReset()
+            form.update { it.copy(page = page, message = null, error = null, resendSeconds = 0) }
+            return
+        }
         if (form.value.legacyLogin || page == AccountPage.Signup || form.value.page == AccountPage.Signup) email = ""
         password = ""
         username = ""
@@ -231,6 +238,18 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         clearCredentialError()
     }
 
+    private fun codeSent(page: AccountPage) {
+        resetCode = ""
+        form.update { it.copy(page = page, resendSeconds = 60) }
+        resendTimer?.cancel()
+        resendTimer = viewModelScope.launch {
+            for (seconds in 59 downTo 0) {
+                delay(1000)
+                form.update { it.copy(resendSeconds = seconds) }
+            }
+        }
+    }
+
     fun resetPassword(resend: Boolean) {
         val fields = form.value.copy(email = email, password = password, resetCode = resetCode, confirmPassword = confirmPassword)
         val step = fields.step as? ConnectStep.SignIn ?: return
@@ -243,15 +262,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
             try {
                 if (sending) {
                     check(server.requestReset(step.baseUrl, fields.email))
-                    resetCode = ""
-                    form.update { it.copy(page = AccountPage.Verify, resendSeconds = 60) }
-                    resendTimer?.cancel()
-                    resendTimer = viewModelScope.launch {
-                        for (seconds in 59 downTo 0) {
-                            delay(1000)
-                            form.update { it.copy(resendSeconds = seconds) }
-                        }
-                    }
+                    codeSent(AccountPage.Verify)
                 } else {
                     check(server.confirmReset(step.baseUrl, fields.email, fields.resetCode, fields.password))
                     password = ""
@@ -284,25 +295,37 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         if (it.error is ConnectError.TooManyAttempts) it else it.copy(error = null, message = null)
     }
 
-    fun request() {
+    fun request(resend: Boolean = false) {
         val step = form.value.step as? ConnectStep.SignIn ?: return
-        val fields = form.value.copy(email = email, username = username, password = password)
+        val fields = form.value.copy(email = email, username = username, password = password, resetCode = resetCode)
         if (!step.info.capabilities.accountRequests || !fields.canRequest) return
+        if (fields.page != AccountPage.Signup && fields.page != AccountPage.VerifySignup) return
+        val sending = fields.page == AccountPage.Signup || resend
+        if (sending && fields.resendSeconds > 0 || !sending && !fields.canVerifySignup) return
         form.update { it.copy(busy = true, message = null, error = null) }
         viewModelScope.launch {
             try {
-                check(server.requestAccess(step.baseUrl, username, email, password))
+                if (sending) {
+                    check(server.sendSignupCode(step.baseUrl, fields.username, fields.email))
+                    codeSent(AccountPage.VerifySignup)
+                    return@launch
+                }
+                check(server.requestAccess(step.baseUrl, fields.username, fields.email, fields.password, fields.resetCode))
+                clearReset()
                 password = ""
                 username = ""
                 email = ""
-                form.update { it.copy(page = AccountPage.Pending) }
+                form.update { it.copy(page = AccountPage.Pending, resendSeconds = 0) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 val message = when (e.httpStatus) {
                     422 -> "Check your details. That username or email may already be in use or awaiting approval."
-                    429 -> "Too many requests. Try again in 15 minutes."
+                    400 -> "Invalid or expired code. Check your latest email or request a new code."
+                    429 -> "Too many attempts. Wait before trying again."
                     403 -> "This server has closed sign-ups."
+                    404, 405 -> "This server needs an update to support email verification."
+                    503 -> "Couldn’t send the verification email. Check the address or contact the server owner."
                     else -> "Couldn't send your request. Check your connection and try again."
                 }
                 form.update { it.copy(message = message) }

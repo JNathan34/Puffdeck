@@ -98,7 +98,8 @@ fun ConnectRoute(
         state = state,
         onPage = viewModel::changePage,
         onToggleLegacy = viewModel::toggleLegacyLogin,
-        onRequest = viewModel::request,
+        onRequest = { viewModel.request() },
+        onResendSignup = { viewModel.request(resend = true) },
         onReset = viewModel::resetPassword,
         onResetCode = viewModel::onResetCode,
         onConfirmPassword = viewModel::onConfirmPassword,
@@ -145,6 +146,7 @@ fun ConnectScreen(
     onPage: (AccountPage) -> Unit = {},
     onEmail: (String) -> Unit = {},
     onRequest: () -> Unit = {},
+    onResendSignup: () -> Unit = {},
     onReset: (Boolean) -> Unit = {},
     onResetCode: (String) -> Unit = {},
     onConfirmPassword: (String) -> Unit = {},
@@ -156,7 +158,8 @@ fun ConnectScreen(
     val busy = state.busy
     val scheme = MaterialTheme.colorScheme
     val back: () -> Unit = {
-        if (login) onBackToAddress() else onPage(AccountPage.Login)
+        if (login) onBackToAddress()
+        else onPage(if (page == AccountPage.VerifySignup) AccountPage.Signup else AccountPage.Login)
     }
     BackHandler(enabled = !address) { if (!busy) back() }
     Surface(modifier.fillMaxSize(), color = scheme.background) {
@@ -247,6 +250,18 @@ fun ConnectScreen(
                                     Hint("Log in with your new password on each of your devices.")
                                     MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
+                                AccountPage.VerifySignup -> {
+                                    Headline("Verify your email")
+                                    Hint("We sent a six-digit code to ${state.email.trim()}. It expires in 10 minutes.")
+                                    Entry(state.resetCode, onResetCode, "Six-digit code", KeyboardType.Number, !busy,
+                                        autofill = ContentType.SmsOtpCode, submit = { if (state.canVerifySignup) onRequest() })
+                                    Feedback(state)
+                                    MainAction("Verify and request approval", state.canVerifySignup, busy, onRequest)
+                                    TextButton(onResendSignup, enabled = !busy && state.resendSeconds == 0) {
+                                        Text(if (state.resendSeconds > 0) "Resend code in ${state.resendSeconds}s" else "Resend code")
+                                    }
+                                    TextButton({ onPage(AccountPage.Signup) }, enabled = !busy) { Text("Change email") }
+                                }
                                 AccountPage.Pending -> {
                                     Icon(painterResource(DowntifyIcons.History), null, Modifier.size(56.dp), tint = scheme.primary)
                                     Headline("Pending approval")
@@ -256,7 +271,7 @@ fun ConnectScreen(
                                 AccountPage.Login, AccountPage.Signup -> {
                                     if (signup) {
                                         Headline("Sign up")
-                                        Hint("Your account needs approval from the server owner.")
+                                        Hint("Verify your email before the server owner reviews your request.")
                                     }
                                     val valid = if (signup) canRequest && state.canRequest else state.canSignIn
                                     val submit = if (signup) onRequest else onSignIn
@@ -282,8 +297,8 @@ fun ConnectScreen(
                                         else -> "Use at least 8 characters for your password."
                                     })
                                     Feedback(state)
-                                    MainAction(if (signup) "Request approval" else "Log in",
-                                        valid, busy, submit, if (signup) "Request approval" else stringResource(R.string.sign_in_action))
+                                    MainAction(if (signup) "Send code" else "Log in",
+                                        valid, busy, submit, if (signup) "Send code" else stringResource(R.string.sign_in_action))
                                     if (!signup) TextButton(onToggleLegacy, enabled = !busy) {
                                         Text(if (state.legacyLogin) "Log in with email" else "No email yet? Use username")
                                     }

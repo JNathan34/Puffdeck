@@ -106,8 +106,12 @@ data class SignInRequest(
 
 @Serializable
 data class AccountRequest(
-    val username: String, val email: String, val password: String,
+    val username: String, val email: String, val password: String, val code: String,
 )
+@Serializable
+data class SignupEmail(val username: String, val email: String)
+@Serializable
+data class SignupCodeResponse(val accepted: Boolean)
 @Serializable
 data class Approval(val pending: Boolean)
 

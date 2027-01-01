@@ -67,12 +67,21 @@ class SignInClientTest {
 
     @Test
     fun `an access request returns only pending status`() = runTest {
+        server.enqueue(MockResponse.Builder().code(202).body("""{"accepted":true}""").build())
         server.enqueue(MockResponse.Builder().code(202).body("""{"pending":true}""").build())
         val api = ApiFactory(OkHttpClient()).create(base())
+        assertTrue(api.sendSignupCode(com.henriquesebastiao.downtify.core.network.dto.SignupEmail(
+            "lee", "lee@example.com",
+        )).accepted)
+        val send = server.takeRequest()
+        assertEquals("/api/auth/signup/code", send.url.encodedPath)
+        assertEquals("""{"username":"lee","email":"lee@example.com"}""", send.body?.utf8())
         assertTrue(api.signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(
-            "lee", "lee@example.com", "example password",
+            "lee", "lee@example.com", "example password", "001234",
         )).pending)
-        assertEquals("/api/auth/signup", server.takeRequest().url.encodedPath)
+        val confirm = server.takeRequest()
+        assertEquals("/api/auth/signup", confirm.url.encodedPath)
+        assertTrue(confirm.body!!.utf8().contains(""""code":"001234""""))
     }
 
     @Test

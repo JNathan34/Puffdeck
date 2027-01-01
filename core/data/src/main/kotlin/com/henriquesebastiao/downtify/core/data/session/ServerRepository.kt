@@ -105,8 +105,15 @@ class ServerRepository @Inject constructor(
             com.henriquesebastiao.downtify.core.network.dto.ResetConfirmation(email.trim(), code, password),
         ).reset
 
-    suspend fun requestAccess(url: String, username: String, email: String, password: String) =
-        apis.create(url).signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(username.trim(), email.trim(), password)).pending
+    suspend fun sendSignupCode(url: String, username: String, email: String) =
+        apis.create(url).sendSignupCode(
+            com.henriquesebastiao.downtify.core.network.dto.SignupEmail(username.trim(), email.trim()),
+        ).accepted
+
+    suspend fun requestAccess(url: String, username: String, email: String, password: String, code: String) =
+        apis.create(url).signup(
+            com.henriquesebastiao.downtify.core.network.dto.AccountRequest(username.trim(), email.trim(), password, code),
+        ).pending
 
     /**
      * Keeps the sign-in token. Starting over with a different
