@@ -394,6 +394,9 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         composable<DownloadsDestination> {
             DownloadsRoute(
                 onBack = navController::popBackStack,
+                onPlay = social::play,
+                onAlbum = toAlbum,
+                onArtist = toArtist,
                 onOpen = { item ->
                     when (item.type) {
                         PlaybackContextType.Album -> toAlbum(item.refId)

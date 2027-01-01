@@ -157,6 +157,7 @@ class CatalogJsonTest {
 
         val event = LiveUpdatesClient.parse("""{"song":$ytSong,"progress":100,"status":"done","filename":"x.mp3"}""")
         assertTrue(event is LiveEvent.DownloadProgress && event.job.status == ServerJobStatus.Done)
+        assertEquals("x.mp3", (event as LiveEvent.DownloadProgress).job.filename)
         assertEquals(LiveEvent.QueueReload, LiveUpdatesClient.parse("""{"type":"queue_reload"}"""))
         assertNull(LiveUpdatesClient.parse("""{"type":"podcasts"}"""))
     }
@@ -165,10 +166,11 @@ class CatalogJsonTest {
     fun queueRowsWithoutAPositionParseToNull() {
         val jobs = CatalogJson.jobs(
             NetworkJson.parseToJsonElement(
-                """[{"song":$ytSong,"status":"done","progress":100,"message":"Done","position":null}]""",
+                """[{"song":$ytSong,"status":"done","progress":100,"message":"Done","filename":"A/Track.flac","position":null}]""",
             ) as JsonArray,
         )
         assertEquals(ServerJobStatus.Done, jobs.single().status)
+        assertEquals("A/Track.flac", jobs.single().filename)
         assertEquals(null, jobs.single().position)
     }
 }

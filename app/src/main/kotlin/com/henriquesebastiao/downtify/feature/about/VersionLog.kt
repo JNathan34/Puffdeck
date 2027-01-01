@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.28", "Open server downloads",
+        fixed = "Tap a server download to see the song and its status. Play it or visit its album or artist once it appears in your library.",
+    ),
+    VersionEntry(
         "0.10.27", "Your listening stats",
         added = "Explore plays by date, replay your top songs and open your most played artists.",
         improved = "Listening stats now update as you listen, with a themed record and a clearer breakdown of plays, songs and artists.",

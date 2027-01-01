@@ -132,6 +132,7 @@ object CatalogJson {
             progress = (obj.number("progress") ?: 0.0).toFloat().coerceIn(0f, PERCENT),
             message = obj.string("message"),
             position = obj.number("position")?.toInt()?.takeIf { it > 0 },
+            filename = obj.string("filename"),
         )
     }
 

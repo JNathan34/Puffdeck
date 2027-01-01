@@ -1,6 +1,10 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.runtime.mutableStateOf
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -16,6 +20,11 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.model.formatDuration
+import com.henriquesebastiao.downtify.ui.common.PreviewData
+import java.io.File
+import org.robolectric.annotation.GraphicsMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +140,92 @@ class DownloadsScreenTest {
         compose.onNodeWithText("On the server").assertIsSelected()
         compose.onNodeWithText("On this phone").assertIsNotSelected().performClick()
         assertEquals(DownloadsTab.Phone, tab)
+    }
+
+    private val songs = PreviewData.tracks.take(2)
+    private val completed = songs.map { t ->
+        ServerJob("provider-" + t.id, t.title, t.artist, t.album, "", ServerJobStatus.Done, 100f, "", filename = t.file)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun opensBothServerDownloadsAndOnlyPlaysWhenAsked() {
+        var played = ""
+        var destination = ""
+        val library = LibrarySnapshot(songs)
+        compose.setContent {
+            DowntifyTheme(groove = true, darkTheme = true) {
+                DownloadsScreen(
+                    state().copy(tab = DownloadsTab.Server, serverJobs = completed),
+                    onKeepLiked = {}, onOpen = {}, onRemove = {}, library = library,
+                    onPlay = { played = it.id }, onAlbum = { destination = it }, onArtist = { destination = it },
+                )
+            }
+        }
+        for (track in songs) {
+            compose.onNodeWithText(track.title).performClick()
+            compose.onNodeWithText(track.album + " · " + formatDuration(track.duration)).assertExists()
+            assertEquals("", played)
+            System.getenv("SOUND_PREVIEWS")?.let { dir ->
+                // The modal has its own window. Capturing the activity would only show the list below it.
+                val bitmap = compose.runOnIdle {
+                    val view = checkNotNull(ShadowDialog.getLatestDialog().window).decorView
+                    Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                        view.draw(Canvas(it))
+                    }
+                }
+                File(dir, "downloads47-" + track.id + ".png").outputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            compose.onNodeWithContentDescription("Close").performClick()
+            compose.onNodeWithText("Play").assertDoesNotExist()
+        }
+        compose.onNodeWithText(songs.last().title).performClick()
+        compose.onNodeWithText("Play").performClick()
+        assertEquals(songs.last().id, played)
+        compose.onNodeWithText(songs.first().title).performClick()
+        compose.onNodeWithText("Go to album").performClick()
+        assertEquals(songs.first().albumId, destination)
+        compose.onNodeWithText(songs.last().title).performClick()
+        compose.onNodeWithText("Go to artist").performClick()
+        assertEquals(songs.last().artistId, destination)
+    }
+
+    @Test fun followsTheSelectedJobThroughReorderingAndLibrarySync() {
+        val chosen = completed.last()
+        val jobs = mutableStateOf(listOf(chosen.copy(status = ServerJobStatus.Queued), completed.first()))
+        val snapshot = mutableStateOf(LibrarySnapshot.Empty)
+        var played = ""
+        compose.setContent {
+            DowntifyTheme {
+                DownloadsScreen(
+                    state().copy(tab = DownloadsTab.Server, serverJobs = jobs.value),
+                    onKeepLiked = {}, onOpen = {}, onRemove = {}, library = snapshot.value,
+                    onPlay = { played = it.id }, onRefresh = { snapshot.value = LibrarySnapshot(songs) },
+                )
+            }
+        }
+        compose.onNodeWithText(chosen.title).performClick()
+        compose.onNodeWithText("Waiting").assertExists()
+        compose.onNodeWithText("Play").assertDoesNotExist()
+        compose.runOnIdle { jobs.value = completed }
+        compose.onNodeWithText("Refresh library").performClick()
+        compose.onNodeWithText("Play").performClick()
+        assertEquals(songs.last().id, played)
+    }
+
+    @Test fun prefersExactServerFileAndNeverGuessesBetweenEditions() {
+        val first = songs.first()
+        val other = first.copy(id = "different", file = "another.flac")
+        val copies = LibrarySnapshot(listOf(other, first))
+        val job = completed.first()
+        assertEquals(first, copies.downloadedTrack(job))
+        assertEquals(null, copies.downloadedTrack(job.copy(filename = "missing.flac")))
+        assertEquals(null, copies.downloadedTrack(job.copy(filename = "")))
+        assertEquals(first, LibrarySnapshot(songs).downloadedTrack(job.copy(filename = "")))
+        assertEquals(null, copies.downloadedTrack(job.copy(status = ServerJobStatus.Error)))
     }
 
     @Test

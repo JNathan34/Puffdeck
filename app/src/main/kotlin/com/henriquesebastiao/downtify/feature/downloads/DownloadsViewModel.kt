@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
+import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.model.OfflineProgress
@@ -56,7 +58,14 @@ class DownloadsViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val offline: OfflineRepository,
     private val queue: ServerQueueRepository,
+    libraryRepository: LibraryRepository,
+    private val sync: SyncCoordinator,
 ) : ViewModel() {
+    val library = libraryRepository.library
+    val syncStatus = libraryRepository.syncStatus
+
+    fun refreshLibrary() = sync.requestSync(refresh = true)
+
     private val tab = savedState.getStateFlow(KEY_TAB, DownloadsTab.Phone.name)
 
     val uiState: StateFlow<DownloadsUiState> = combine(

@@ -34,6 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.data.library.SyncStatus
+import com.henriquesebastiao.downtify.core.model.Track
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,17 +95,28 @@ import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 @Composable
 fun DownloadsRoute(
     onBack: () -> Unit,
+    onPlay: (Track) -> Unit,
+    onAlbum: (String) -> Unit,
+    onArtist: (String) -> Unit,
     onOpen: (DownloadItem) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val library by viewModel.library.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     DownloadsScreen(
         state = state,
         onKeepLiked = viewModel::setKeepLiked,
         onOpen = onOpen,
         onRemove = viewModel::remove,
         onTab = viewModel::selectTab,
+        library = library,
+        syncStatus = syncStatus,
+        onRefresh = viewModel::refreshLibrary,
+        onPlay = onPlay,
+        onArtist = onArtist,
+        onAlbum = onAlbum,
         onBack = onBack,
         modifier = modifier,
     )
@@ -119,9 +134,16 @@ fun DownloadsScreen(
     onOpen: (DownloadItem) -> Unit,
     onRemove: (DownloadItem) -> Unit,
     modifier: Modifier = Modifier,
+    library: LibrarySnapshot? = null,
+    syncStatus: SyncStatus = SyncStatus.Idle,
+    onRefresh: () -> Unit = {},
+    onPlay: (Track) -> Unit = {},
+    onAlbum: (String) -> Unit = {},
+    onArtist: (String) -> Unit = {},
     onTab: (DownloadsTab) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
+    var selectedId by rememberSaveable(state.tab) { mutableStateOf<String?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -143,7 +165,7 @@ fun DownloadsScreen(
         ) {
             item(key = "tabs") { Tabs(state.tab, onTab) }
             if (state.tab == DownloadsTab.Server) {
-                serverTab(state)
+                serverTab(state) { selectedId = it.songId }
                 return@LazyColumn
             }
             item(key = "storage") { StorageCard(state, Modifier.padding(horizontal = Spacing.screen)) }
@@ -183,6 +205,18 @@ fun DownloadsScreen(
             if (state.serverSummary.active > 0) {
                 item(key = "server-card") { ServerCard(state, onClick = { onTab(DownloadsTab.Server) }) }
             }
+        }
+    }
+    if (state.tab == DownloadsTab.Server && selectedId != null) {
+        // Jobs reorder as they finish. Resolve by ID on each update, never by list position.
+        state.serverJobs.firstOrNull { it.songId == selectedId }?.let { job ->
+            ServerDownloadSheet(
+                job, library, syncStatus, onRefresh,
+                onPlay = { selectedId = null; onPlay(it) },
+                onAlbum = { selectedId = null; onAlbum(it) },
+                onArtist = { selectedId = null; onArtist(it) },
+                dismiss = { selectedId = null },
+            )
         }
     }
 }
@@ -258,7 +292,7 @@ private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
     }
 }
 
-private fun LazyListScope.serverTab(state: DownloadsUiState) {
+private fun LazyListScope.serverTab(state: DownloadsUiState, open: (ServerJob) -> Unit) {
     if (state.serverJobs.isEmpty()) {
         item(key = "server-empty") {
             EmptyState(
@@ -281,18 +315,18 @@ private fun LazyListScope.serverTab(state: DownloadsUiState) {
             )
         }
     }
-    items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) }
+    items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) { open(job) } }
 }
 
 /** A song the server is fetching: its progress as a wavy bar (a long wait), its place in line. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ServerJobRow(job: ServerJob) {
+private fun ServerJobRow(job: ServerJob, open: () -> Unit) {
     MediaListItem(
         title = job.title,
         subtitle = listOf(job.artist, jobStatus(job)).filter { it.isNotBlank() }.joinToString(" · "),
         subtitleLines = 2,
-        onClick = {},
+        onClick = open,
         leading = {
             Artwork(url = job.coverUrl.ifBlank { null }, contentDescription = null, modifier = Modifier.size(COVER))
         },
@@ -341,7 +375,7 @@ private fun ServerJobRow(job: ServerJob) {
 }
 
 @Composable
-private fun jobStatus(job: ServerJob): String = when (job.status) {
+internal fun jobStatus(job: ServerJob): String = when (job.status) {
     ServerJobStatus.Queued -> stringResource(R.string.downloads_server_job_queued)
 
     ServerJobStatus.Downloading -> stringResource(R.string.downloads_server_job_downloading, job.progress.toInt())

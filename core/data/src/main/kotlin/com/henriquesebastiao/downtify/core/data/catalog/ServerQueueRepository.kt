@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.core.data.catalog
 
 import android.util.Log
 import com.henriquesebastiao.downtify.core.model.ServerJob
+import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.CatalogJson
@@ -47,12 +48,16 @@ class ServerQueueRepository @Inject constructor(private val sessions: SessionSto
         is LiveEvent.DownloadProgress -> {
             var known = false
             state.update { jobs ->
-                known = event.job.songId in jobs
+                val previous = jobs[event.job.songId]
+                known = previous != null
                 // Keep the queue row's details; the message carries status and progress.
-                val merged = jobs[event.job.songId]?.copy(
+                val merged = previous?.copy(
                     status = event.job.status,
                     progress = event.job.progress,
                     message = event.job.message,
+                    filename = event.job.filename.ifBlank {
+                        if (event.job.status == ServerJobStatus.Done) previous.filename else ""
+                    },
                 ) ?: event.job
                 jobs + (event.job.songId to merged)
             }

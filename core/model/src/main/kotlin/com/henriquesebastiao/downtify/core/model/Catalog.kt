@@ -152,6 +152,8 @@ data class ServerJob(
     val message: String,
     /** 1-based place among the waiting jobs, null once finished or when the server didn't send one. */
     val position: Int? = null,
+    /** The server-relative library file, when the download has finished. */
+    val filename: String = "",
 )
 
 /** "The server is downloading 13 songs · Harbor Nights · 4 of 9", from the queue. */
