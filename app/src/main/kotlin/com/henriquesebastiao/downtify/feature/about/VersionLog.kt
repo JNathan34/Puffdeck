@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.2", "More below Now Playing",
+        added = "Scroll down for live lyrics, more songs and the story behind the artist. Tap the lyrics for the full view.",
+    ),
+    VersionEntry(
         "0.11.1", "Explore an artist’s releases",
         added = "Browse albums, EPs and singles beyond your library. Open a release to see its tracks and download the missing ones to your server.",
     ),

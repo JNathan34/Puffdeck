@@ -44,6 +44,19 @@ internal fun List<RemoteArtist>.matchingCredit(name: String): RemoteArtist? {
     return singleOrNull { TextSearch.normalize(it.name) == normalized }
 }
 
+internal suspend fun CatalogRepository.resolveArtist(
+    options: List<RemoteArtist>,
+    name: String,
+    recording: String,
+): RemoteArtist? {
+    options.matchingCredit(name)?.let { return it }
+    if (recording.isBlank()) return null
+    val namesakes = options.filter { TextSearch.normalize(it.name) == TextSearch.normalize(name) }
+    if (namesakes.size < 2) return null
+    val credit = creditedArtistId(name, recording)
+    return namesakes.firstOrNull { it.id == (credit as? ServerResult.Ok)?.value }
+}
+
 @HiltViewModel
 internal class CatalogArtistViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
@@ -82,17 +95,9 @@ internal class CatalogArtistViewModel @Inject constructor(
         viewModelScope.launch {
             val result = catalog.artists(initial.name)
             val options = (result as? ServerResult.Ok)?.value.orEmpty()
-            val match = options.matchingCredit(initial.name) ?: matchByRecording(options)
+            val match = catalog.resolveArtist(options, initial.name, recording)
             if (match == null) current.update { it.copy(candidates = result) } else loadArtist(match)
         }
-    }
-
-    private suspend fun matchByRecording(options: List<RemoteArtist>): RemoteArtist? {
-        if (recording.isBlank() || options.isEmpty()) return null
-        val namesakes = options.filter { TextSearch.normalize(it.name) == TextSearch.normalize(initial.name) }
-        if (namesakes.size < 2) return null
-        val credit = catalog.creditedArtistId(initial.name, recording)
-        return namesakes.firstOrNull { it.id == (credit as? ServerResult.Ok)?.value }
     }
 
     private fun loadArtist(match: RemoteArtist) {

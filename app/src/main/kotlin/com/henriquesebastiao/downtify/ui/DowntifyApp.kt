@@ -83,6 +83,8 @@ import com.henriquesebastiao.downtify.feature.player.MiniPlayer
 import com.henriquesebastiao.downtify.feature.player.NowPlayingActions
 import com.henriquesebastiao.downtify.feature.player.NowPlayingScreen
 import com.henriquesebastiao.downtify.feature.player.PlayerExpansion
+import com.henriquesebastiao.downtify.feature.player.PlayerDetailsRoute
+import com.henriquesebastiao.downtify.feature.player.LyricsState
 import com.henriquesebastiao.downtify.feature.player.PlayerViewModel
 import com.henriquesebastiao.downtify.feature.player.QueueActions
 import com.henriquesebastiao.downtify.feature.player.QueueScreen
@@ -539,6 +541,14 @@ private fun NowPlayingOverlay(
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     val open = expansion.expanded
+    val lyricsId = state.track?.id ?: streamTrack?.id
+    val currentLyrics = (lyrics as? LyricsState.Loaded)?.takeIf { it.trackId == lyricsId } ?: LyricsState.Loading
+    LaunchedEffect(open, lyricsId) {
+        if (open) {
+            if (lyricsId == null) lyricsOpen = false
+            player.loadLyrics()
+        }
+    }
 
     LaunchedEffect(open) {
         if (!open) {
@@ -577,6 +587,7 @@ private fun NowPlayingOverlay(
             },
             onToggleLike = player::toggleLike,
             onDownloadStream = player::downloadStream,
+            onSimilar = { artist, song -> onNavigate(SimilarRoute(artist, song)) },
             onShiftLyrics = player::shiftLyrics,
             onResetLyrics = player::resetLyricsOffset,
             onOpenLyrics = {
@@ -627,6 +638,12 @@ private fun NowPlayingOverlay(
                 libraryTrack = streamTrack,
                 actions = controls,
                 coverModifier = coverModifier,
+                expansion = expansion,
+                details = {
+                    PlayerDetailsRoute(
+                        player, state, streamTrack, currentLyrics, lyricsOffset, controls, open,
+                    )
+                },
             )
         },
     )
@@ -656,9 +673,8 @@ private fun NowPlayingOverlay(
         enter = slideInVertically { it },
         exit = slideOutVertically { it },
     ) {
-        LaunchedEffect(state.track?.id, streamTrack?.id) { player.loadLyrics() }
         LyricsScreen(
-            lyrics = lyrics,
+            lyrics = currentLyrics,
             offsetMs = lyricsOffset,
             state = state,
             controls = controls,

@@ -2,6 +2,13 @@ package com.henriquesebastiao.downtify.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.henriquesebastiao.downtify.core.data.ServerResult
+import com.henriquesebastiao.downtify.core.model.PlaybackContext
+import com.henriquesebastiao.downtify.core.model.PlaybackContextType
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.player.RemotePlayback
+import com.henriquesebastiao.downtify.feature.search.resolveArtist
+import kotlinx.coroutines.Job
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
@@ -36,7 +43,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** Lyrics of the current track, loaded when the lyrics sheet opens. */
+/** Lyrics shared by the inline preview and full lyrics view. */
 sealed interface LyricsState {
     data object Loading : LyricsState
     data class Loaded(val trackId: String, val lyrics: Lyrics) : LyricsState
@@ -51,6 +58,7 @@ class PlayerViewModel @Inject constructor(
     val sleepTimer: SleepTimer,
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
+    private val remotePlayback: RemotePlayback,
 ) : ViewModel() {
     val state: StateFlow<PlayerState> = player.state
 
@@ -75,6 +83,35 @@ class PlayerViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     val session = server.session
+    internal val snapshot = library.library
+
+    // Only called while Now Playing is open. The caller cancels on track changes.
+    private var lastArtist: Pair<ArtistCredit, PlayerArtist>? = null
+    internal suspend fun discover(credit: ArtistCredit): PlayerArtist? {
+        lastArtist?.takeIf { it.first == credit }?.let { return it.second }
+        val artist = if (credit.catalogId.isNotBlank()) {
+            RemoteArtist(credit.catalogId, credit.name, "")
+        } else {
+            val options = (catalog.artists(credit.name) as? ServerResult.Ok)?.value ?: return null
+            catalog.resolveArtist(options, credit.name, credit.songTitle) ?: return null
+        }
+        val profile = (catalog.profile(artist.id) as? ServerResult.Ok)?.value
+        val songs = profile?.topSongs.orEmpty().ifEmpty {
+            (catalog.songsBy(artist) as? ServerResult.Ok)?.value.orEmpty()
+        }
+        val result = PlayerArtist(artist, profile, songs)
+        if (profile != null) lastArtist = credit to result
+        return result
+    }
+
+    internal suspend fun playSuggestion(song: PlayerSuggestion): Boolean {
+        val from = PlaybackContext(PlaybackContextType.Songs, "", "")
+        song.track?.let {
+            player.play(listOf(it), 0, from)
+            return true
+        }
+        return remotePlayback.play(listOfNotNull(song.remote), 0, from)
+    }
 
     /** The server's download job for the playing stream, if it asked for it. */
     val streamJob: StateFlow<ServerJob?> = combine(queue.jobs, player.state) { jobs, s ->
@@ -136,13 +173,21 @@ class PlayerViewModel @Inject constructor(
         CatalogJson.song(Json.parseToJsonElement(stream.raw) as JsonObject)
     }.getOrNull()
 
-    /** Loads the lyrics of the current track (cached by the repository). */
+    private var lyricsJob: Job? = null
+    private var requestedLyrics: String? = null
+
+    /** One request per track even if the full view opens while the preview is loading. */
     fun loadLyrics() {
-        val id = state.value.track?.id ?: streamTrack.value?.id ?: return
-        val current = lyricsState.value
-        if (current is LyricsState.Loaded && current.trackId == id) return
+        val id = state.value.track?.id ?: streamTrack.value?.id
+        if (requestedLyrics == id && (lyricsJob?.isActive == true || lyricsState.value is LyricsState.Loaded)) return
+        lyricsJob?.cancel()
+        requestedLyrics = id
         lyricsState.value = LyricsState.Loading
-        viewModelScope.launch { lyricsState.value = LyricsState.Loaded(id, library.lyrics(id)) }
+        if (id == null) return
+        lyricsJob = viewModelScope.launch {
+            val result = library.lyrics(id)
+            if (requestedLyrics == id) lyricsState.value = LyricsState.Loaded(id, result)
+        }
     }
 
     /** Moves the shown lyrics [byMs] later (earlier when negative), for an LRC timed to another cut. */

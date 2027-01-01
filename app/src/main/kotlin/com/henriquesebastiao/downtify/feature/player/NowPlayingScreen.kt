@@ -88,6 +88,7 @@ data class NowPlayingActions(
     val onCycleSpeed: () -> Unit = {},
     val onGoToShow: (Long) -> Unit = {},
     val onGoToArtist: (ArtistCredit) -> Unit = {},
+    val onSimilar: (String, String) -> Unit = { _, _ -> },
     val onDownloadStream: () -> Unit = {},
     /** Moves the synced lyrics this many ms later (earlier when negative). */
     val onShiftLyrics: (Long) -> Unit = {},
@@ -96,9 +97,8 @@ data class NowPlayingActions(
 )
 
 /**
- * Now Playing (v3), in the cover's colors: lyrics and the queue as a pair at the top end, the
- * cover as large as the controls leave room for, the title, the wavy seek bar, the expressive transport, and the shuffle / repeat
- * / like toggles (beside a stream's download button).
+ * Now Playing keeps the transport in the first viewport. Songs can continue into [details]
+ * below it, while podcasts retain their single-screen layout.
  *
  * [hasLibraryCopy] is true when the playing stream has since been downloaded (a library track
  * matches it, passed as [libraryTrack]): the stream keeps playing, but the buttons switch to
@@ -118,6 +118,8 @@ fun NowPlayingScreen(
     hasLibraryCopy: Boolean = false,
     libraryTrack: Track? = null,
     coverModifier: Modifier = Modifier,
+    expansion: PlayerExpansion? = null,
+    details: (@Composable () -> Unit)? = null,
 ) {
     val track = state.track
     val episode = state.episode
@@ -147,17 +149,19 @@ fun NowPlayingScreen(
                 val title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty()
                 val artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty()
                 val compact = maxHeight < COMPACT_HEIGHT
-                Column(
-                    Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md),
-                ) {
-                    Header(
-                        context = state.context,
-                        episode = episode,
-                        actions = actions,
-                        onOptions = { menu = true },
-                    )
+                PlayerPage(
+                    height = maxHeight,
+                    compact = compact,
+                    expansion = expansion,
+                    details = details.takeIf { episode == null },
+                    header = { scrolled, backToTop ->
+                        if (scrolled) {
+                            CompactPlayerHeader(title, artist, coverUrl, state.isPlaying, actions, backToTop, coverModifier)
+                        } else {
+                            Header(state.context, episode, actions, onOptions = { menu = true })
+                        }
+                    },
+                ) { scrolled ->
                     // The cover takes whatever the rest leaves, square.
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Artwork(
@@ -169,7 +173,7 @@ fun NowPlayingScreen(
                                 .widthIn(max = MAX_COVER)
                                 .fillMaxWidth()
                                 .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                                .then(coverModifier),
+                                .then(if (scrolled) Modifier else coverModifier),
                         )
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -195,8 +199,8 @@ fun NowPlayingScreen(
                     }
                     SeekBar(state, actions.onSeek)
                     TrackTransport(state, actions, compact)
-                    Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
                     if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
+                    if (details == null || episode != null) Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
                 }
                 if (menu) {
                     PlayerMenu(
