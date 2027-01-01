@@ -21,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.*
 import com.henriquesebastiao.downtify.core.network.*
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
@@ -146,10 +147,8 @@ internal fun FriendsList(
 @Composable
 internal fun FriendsBar(add: () -> Unit, back: () -> Unit) {
     PageHeader("Friends", onBack = back, backLabel = "Back") {
-        FilledTonalButton(onClick = add, modifier = Modifier.padding(end = 8.dp).heightIn(min = 44.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp)) {
-            Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(20.dp))
-            Text("Add friend", Modifier.padding(start = 4.dp))
+        IconButton(onClick = add, modifier = Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_person_add), "Add friend", tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

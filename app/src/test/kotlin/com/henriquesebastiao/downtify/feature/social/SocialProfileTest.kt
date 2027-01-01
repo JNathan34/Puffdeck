@@ -220,12 +220,29 @@ class SocialProfileTest {
         }
         screenshot("friends")
         compose.onNodeWithText("Friend code").assertDoesNotExist()
-        compose.onNodeWithText("Add friend").performClick()
+        compose.onNodeWithText("Add friend").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add friend").assertIsDisplayed().performClick()
         compose.onNodeWithText("Lena Park").performClick()
         compose.onNodeWithContentDescription("Chat with Lena Park").performClick()
         assertEquals(true, adding)
         assertEquals(2, opened)
         assertEquals(2, sent)
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun compactFriendsBarKeepsFullTapTarget() {
+        var adds = 0
+        compose.setContent {
+            DowntifyTheme(darkTheme = false) {
+                FriendsBar({ adds++ }, {})
+            }
+        }
+        screenshot("friends-compact")
+        compose.onNodeWithText("Friends").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Add friend")
+            .assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp).performClick()
+        assertEquals(1, adds)
     }
 
     @Test

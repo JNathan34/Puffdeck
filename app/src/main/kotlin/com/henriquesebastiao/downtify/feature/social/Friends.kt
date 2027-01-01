@@ -52,7 +52,7 @@ internal fun LazyListScope.friendList(
     }
     item { ListLabel("My friends", friends.size) }
     if (friends.isEmpty()) {
-        item { Text("Tap Add friend to find a listener by username and start chatting.",
+        item { Text("Tap the person with a plus at the top to find friends by username.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         return
     }
