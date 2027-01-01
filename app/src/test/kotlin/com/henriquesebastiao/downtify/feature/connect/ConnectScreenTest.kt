@@ -49,6 +49,8 @@ class ConnectScreenTest {
         onEmail: (String) -> Unit = {},
         onSignIn: () -> Unit = {},
         onRequest: () -> Unit = {},
+        onPage: (AccountPage) -> Unit = {},
+        onBackToAddress: () -> Unit = {},
     ) = compose.setContent {
         DowntifyTheme {
             ConnectScreen(
@@ -63,7 +65,8 @@ class ConnectScreenTest {
                 onPasswordChange = {},
                 onSignIn = onSignIn,
                 onRequest = onRequest,
-                onBackToAddress = {},
+                onPage = onPage,
+                onBackToAddress = onBackToAddress,
             )
         }
     }
@@ -172,13 +175,21 @@ class ConnectScreenTest {
         info.copy(capabilities = Capabilities(passwordSignIn = true, accountRequests = true)))
 
     @Test
-    fun showsAccountOptions() {
-        show(ConnectUiState(step = accounts))
+    fun connectingOpensLoginImmediatelyWithoutExposingTheServer() {
+        var next: AccountPage? = null
+        var changeServer = false
+        show(ConnectUiState(step = accounts), onPage = { next = it }, onBackToAddress = { changeServer = true })
         compose.onNodeWithText("Pair with a code").assertDoesNotExist()
-        listOf("Log in", "Sign up").forEach {
+        compose.onNodeWithText("Your music.").assertDoesNotExist()
+        compose.onNodeWithText("music.example.com", substring = true).assertDoesNotExist()
+        compose.onNodeWithText(accounts.info.name, substring = true).assertDoesNotExist()
+        listOf("Email address", "Password", "Log in").forEach {
             compose.onNodeWithText(it).assertIsDisplayed()
         }
-        compose.onNodeWithText("Password").assertDoesNotExist()
+        compose.onNodeWithText("Sign up").assertIsDisplayed().performClick()
+        assertEquals(AccountPage.Signup, next)
+        compose.onNodeWithText("Use another server").assertIsDisplayed().performClick()
+        assertTrue(changeServer)
     }
 
     @Test

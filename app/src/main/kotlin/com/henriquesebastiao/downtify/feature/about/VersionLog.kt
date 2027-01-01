@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.11", "Faster login",
+        improved = "Connect goes straight to email and password. The login form hides the server address and keeps its usual colours after autofill.",
+    ),
+    VersionEntry(
         "0.10.10", "A clearer welcome",
         improved = "A larger Simply Sound logo on the server and welcome screens, with less padding and no ripples.",
     ),

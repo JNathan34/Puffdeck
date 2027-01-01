@@ -15,15 +15,15 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 ## Connect your server
 
-Enter your server address on first launch, then log in with your email address and password. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
+Enter your server address on first launch. **Connect** opens the email and password form directly. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
 
 **[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password. Your username is your public profile name. Older accounts need an email address on file before signing out. The server must support email and password login.
 
 <p align="center">
   <img src="docs/images/address.png" width="23%" alt="Server address">
-  <img src="docs/images/welcome.png" width="23%" alt="Simply Sound welcome screen">
-  <img src="docs/images/signup.png" width="23%" alt="Account request form">
   <img src="docs/images/login.png" width="23%" alt="Email and password login">
+  <img src="docs/images/signup.png" width="23%" alt="Account request form">
+  <img src="docs/images/pending.png" width="23%" alt="Pending approval">
 </p>
 
 ## On your phone
@@ -66,7 +66,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.10 uses `v0.10.10` and `Simply-Sound-29.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.11 uses `v0.10.11` and `Simply-Sound-30.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

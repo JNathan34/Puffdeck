@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.LocalAutofillHighlightBrush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -137,19 +139,18 @@ fun ConnectScreen(
 ) {
     val page = state.page
     val step = state.step
-    val sign = step as? ConnectStep.SignIn
-    val welcome = sign != null && page == AccountPage.Welcome
+    val login = step is ConnectStep.SignIn && page == AccountPage.Login
     val address = step == ConnectStep.Address
     val busy = state.busy
     val scheme = MaterialTheme.colorScheme
     val back: () -> Unit = {
-        if (sign != null && !welcome) onPage(AccountPage.Welcome) else onBackToAddress()
+        if (login) onBackToAddress() else onPage(AccountPage.Login)
     }
     BackHandler(enabled = !address) { if (!busy) back() }
     Surface(modifier.fillMaxSize(), color = scheme.background) {
         Box(
             Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
-                scheme.primary.copy(alpha = if (welcome) 0.14f else 0.07f),
+                scheme.primary.copy(alpha = if (login) 0.14f else 0.07f),
                 Color.Transparent, Color.Transparent,
             ))).safeDrawingPadding().imePadding(),
             contentAlignment = Alignment.Center,
@@ -161,7 +162,7 @@ fun ConnectScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (!address && !welcome) {
+                    if (!address && !login) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = back, enabled = !busy) {
                                 Icon(painterResource(DowntifyIcons.Back), "Back")
@@ -169,8 +170,8 @@ fun ConnectScreen(
                             Text("Simply Sound", fontWeight = FontWeight.Bold)
                         }
                     }
-                    if (address || welcome) SoundMark(welcome)
-                    if (state.revoked && (address || welcome)) Hint(stringResource(R.string.connect_revoked))
+                    if (address || login) SoundMark(login)
+                    if (state.revoked && (address || login)) Hint(stringResource(R.string.connect_revoked))
                     if (state.cleartextWarning) Hint(stringResource(if (address) R.string.connect_cleartext_warning else R.string.sign_in_cleartext_warning), true)
                     when (step) {
                         ConnectStep.Address -> {
@@ -197,20 +198,6 @@ fun ConnectScreen(
                             val signup = page == AccountPage.Signup
                             val canRequest = capabilities.accountRequests && !state.cleartextWarning
                             when (page) {
-                                AccountPage.Welcome -> {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Headline("Your music.")
-                                        Headline("All in one place.", scheme.primary)
-                                    }
-                                    Hint(step.info.name + "  \u00b7  " + step.baseUrl.substringAfter("://").substringBefore("/"))
-                                    Spacer(Modifier.height(24.dp))
-                                    Feedback(state)
-                                    if (canRequest) MainAction("Sign up", !busy, false) { onPage(AccountPage.Signup) }
-                                    if (canRequest) OutlinedButton({ onPage(AccountPage.Login) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = !busy) {
-                                        Text("Log in", color = scheme.onSurface, fontWeight = FontWeight.Bold)
-                                    } else MainAction("Log in", !busy, busy) { onPage(AccountPage.Login) }
-                                    if (busy && canRequest) CircularProgressIndicator(Modifier.size(24.dp))
-                                }
                                 AccountPage.Pending -> {
                                     Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.size(56.dp), tint = scheme.primary)
                                     Headline("Request sent")
@@ -218,22 +205,24 @@ fun ConnectScreen(
                                     MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
                                 }
                                 AccountPage.Login, AccountPage.Signup -> {
-                                    Headline(if (signup) "Sign up" else "Log in")
-                                    Hint(when {
-                                        signup -> "Your account needs approval from the server owner."
-                                        else -> step.baseUrl.substringAfter("://")
-                                    })
-                                    Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
-                                        KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
                                     if (signup) {
-                                        Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
-                                            KeyboardType.Text, !busy, autofill = ContentType.NewUsername)
+                                        Headline("Sign up")
+                                        Hint("Your account needs approval from the server owner.")
                                     }
                                     val valid = if (signup) canRequest && state.canRequest else state.canSignIn
                                     val submit = if (signup) onRequest else onSignIn
-                                    Entry(state.password, onPasswordChange, stringResource(R.string.sign_in_password),
-                                        KeyboardType.Password, !busy, autofill = if (signup) ContentType.NewPassword else ContentType.Password,
-                                        submit = { if (valid) submit() })
+                                    // Keep password manager support without Compose's yellow fill.
+                                    CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
+                                        Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
+                                            KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
+                                        if (signup) {
+                                            Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
+                                                KeyboardType.Text, !busy, autofill = ContentType.NewUsername)
+                                        }
+                                        Entry(state.password, onPasswordChange, stringResource(R.string.sign_in_password),
+                                            KeyboardType.Password, !busy, autofill = if (signup) ContentType.NewPassword else ContentType.Password,
+                                            submit = { if (valid) submit() })
+                                    }
                                     if (signup) Hint(when {
                                         state.username.isNotEmpty() && !state.username.matches(Regex("[A-Za-z0-9._-]{3,32}")) ->
                                             "Use 3 to 32 letters, numbers, dots, underscores or dashes."
@@ -243,11 +232,20 @@ fun ConnectScreen(
                                     Feedback(state)
                                     MainAction(if (signup) "Request approval" else "Log in",
                                         valid, busy, submit, if (signup) "Request approval" else stringResource(R.string.sign_in_action))
+                                    if (!signup && canRequest) {
+                                        OutlinedButton(
+                                            onClick = { onPage(AccountPage.Signup) },
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                            enabled = !busy,
+                                        ) {
+                                            Text("Sign up", color = scheme.onSurface, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    if (!address && (welcome || page == AccountPage.Login)) {
+                    if (login) {
                         TextButton(onBackToAddress, enabled = !busy) {
                             Text(stringResource(R.string.connect_other_server), color = scheme.onSurfaceVariant)
                         }

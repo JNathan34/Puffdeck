@@ -47,10 +47,10 @@ sealed interface ConnectError {
     data class TooManyAttempts(val secondsLeft: Int) : ConnectError
 }
 
-enum class AccountPage { Welcome, Login, Signup, Pending }
+enum class AccountPage { Login, Signup, Pending }
 
 data class ConnectUiState(
-    val page: AccountPage = AccountPage.Welcome,
+    val page: AccountPage = AccountPage.Login,
     val email: String = "",
     val message: String? = null,
     val step: ConnectStep = ConnectStep.Address,
@@ -233,7 +233,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun backToAddress() {
         if (form.value.busy) return
-        changePage(AccountPage.Welcome)
+        changePage(AccountPage.Login)
         form.update { it.copy(step = ConnectStep.Address, error = null) }
     }
 
