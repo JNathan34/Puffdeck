@@ -58,6 +58,10 @@ interface DowntifyApi {
     @GET("api/auth/status")
     suspend fun authStatus(): AuthStatusDto
 
+    @POST("api/auth/browser/phone")
+    suspend fun browserLogin(@Body body: com.henriquesebastiao.downtify.core.network.dto.BrowserLoginRequest):
+        com.henriquesebastiao.downtify.core.network.dto.BrowserLoginReply
+
     @POST("api/auth/password-reset/request")
     suspend fun requestReset(@Body body: ResetRequest): ResetResponse
 

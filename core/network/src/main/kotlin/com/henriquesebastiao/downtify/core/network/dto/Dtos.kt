@@ -113,6 +113,20 @@ data class Approval(val pending: Boolean)
 
 @Serializable
 data class ResetRequest(val email: String)
+
+@Serializable
+data class BrowserLoginRequest(val scan: String, val action: String)
+
+@Serializable
+data class BrowserLoginReply(
+    val device: String = "",
+    val country: String = "",
+    val zone: String = "",
+    val number: String = "",
+    val seconds: Int = 0,
+    val state: String = "",
+)
+
 @Serializable
 data class ResetConfirmation(val email: String, val code: String, val password: String)
 @Serializable

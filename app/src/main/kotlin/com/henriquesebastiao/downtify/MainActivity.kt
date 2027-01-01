@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
             }
             SoundTheme(appearance, darkTheme) {
                 DowntifyApp(viewModel = viewModel)
+                BrowserLoginHost(viewModel)
                 if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()
             }
         }
@@ -112,6 +113,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            val request = browserScanId(intent.dataString) ?: return
+            intent.data = null
+            viewModel.browserScan.value = request
+            return
+        }
         if (intent?.getBooleanExtra("openPlayer", false) == true) {
             intent.removeExtra("openPlayer")
             viewModel.openPlayer.value = true

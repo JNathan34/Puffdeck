@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.34", "Log in with your phone",
+        improved = "Choose QR code on the web login screen, scan with your camera and check the device and matching number before approving.",
+    ),
+    VersionEntry(
         "0.10.33", "Forgot your password?",
         improved = "Request a six-digit code at your linked email address and choose a new password on servers with email recovery enabled.",
     ),

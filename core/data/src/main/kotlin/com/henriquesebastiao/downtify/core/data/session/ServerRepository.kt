@@ -89,6 +89,14 @@ class ServerRepository @Inject constructor(
     suspend fun signIn(baseUrl: String, info: ServerInfo, email: String, password: String): SignInClient.Result =
         adopt(info, auth.signIn(baseUrl, email, password, deviceName()))
 
+    suspend fun browserLogin(session: Session, scan: String, action: String): com.henriquesebastiao.downtify.core.network.dto.BrowserLoginReply {
+        // Never use a URL from a scanned link as the destination for authenticated traffic.
+        check(sessions.session.value == session)
+        return apis.create(session.baseUrl).browserLogin(
+            com.henriquesebastiao.downtify.core.network.dto.BrowserLoginRequest(scan, action),
+        )
+    }
+
     suspend fun requestReset(url: String, email: String) =
         apis.create(url).requestReset(com.henriquesebastiao.downtify.core.network.dto.ResetRequest(email.trim())).accepted
 

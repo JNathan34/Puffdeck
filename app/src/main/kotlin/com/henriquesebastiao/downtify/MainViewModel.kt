@@ -26,6 +26,15 @@ sealed interface AppState {
 class MainViewModel @Inject constructor(private val server: ServerRepository, settings: SettingsRepository) :
     ViewModel() {
     val openPlayer = MutableStateFlow(false)
+    internal val browserScan = MutableStateFlow<String?>(null)
+    internal val signedInSession = server.session
+
+    internal suspend fun browserLogin(
+        session: com.henriquesebastiao.downtify.core.network.session.Session,
+        scan: String,
+        action: String,
+    ) = server.browserLogin(session, scan, action)
+
     private val loaded = MutableStateFlow(false)
 
     val settings: StateFlow<UserSettings?> = settings.settings
