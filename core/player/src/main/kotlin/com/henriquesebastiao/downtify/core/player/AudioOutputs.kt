@@ -22,6 +22,7 @@ data class OutputState(
     val playing: Boolean = false,
     val pending: Boolean = false,
     val failed: Boolean = false,
+    val failedDevice: Int? = null,
 )
 
 /** Owned by PlaybackService. A preference is not proof of where Android routed playback. */
@@ -35,21 +36,21 @@ object AudioOutputs {
     private var preferred: Int? = null
     private var pending = false
     private var failed = false
+    private var failedDevice: Int? = null
     private val changes = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = refresh()
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = refresh()
     }
     private val playback = object : androidx.media3.common.Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            // A selection made while paused cannot be confirmed until the track starts.
+            pending = isPlaying && preferred != null
+            scheduleCheck()
             refresh()
-            if (isPlaying) scheduleCheck()
         }
     }
     private val route = AudioRouting.OnRoutingChangedListener { if (it === track.get()) refresh() }
-    private val check = Runnable {
-        pending = false
-        refresh()
-    }
+    private val check = Runnable { refresh(timedOut = true) }
 
     @UnstableApi
     internal fun connect(context: Context, engine: ExoPlayer) {
@@ -81,6 +82,7 @@ object AudioOutputs {
         preferred = null
         pending = false
         failed = false
+        failedDevice = null
         mutable.value = OutputState()
     }
 
@@ -89,42 +91,58 @@ object AudioOutputs {
 
     private fun scheduleCheck() {
         main.removeCallbacks(check)
-        main.postDelayed(check, 1500)
+        if (pending) main.postDelayed(check, 2500)
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
     fun choose(id: Int?) {
         val engine = player ?: return
         val target = outputs().firstOrNull { it.id == id }
-        if (id != null && target == null) {
-            failed = true
-        } else {
-            failed = runCatching { engine.setPreferredAudioDevice(target) }.isFailure
-            if (!failed) {
-                preferred = id
-                pending = engine.isPlaying && id != null
-                scheduleCheck()
-            }
+        failed = (id != null && target == null) || runCatching {
+            engine.setPreferredAudioDevice(target)
+        }.isFailure
+        failedDevice = if (failed) id else null
+        if (!failed) {
+            preferred = id
+            pending = engine.isPlaying && id != null
+            scheduleCheck()
         }
         refresh()
     }
 
+    /** Read the track again after a system transfer, even if the vendor missed its callback. */
+    fun recheck() = refresh()
+
     @androidx.annotation.OptIn(UnstableApi::class)
-    private fun refresh() {
+    private fun refresh(timedOut: Boolean = false) {
         val engine = player ?: return
         val devices = outputs()
-        if (preferred != null && devices.none { it.id == preferred }) {
-            engine.setPreferredAudioDevice(null)
-            preferred = null
-            pending = false
-            failed = false
-        }
         val playing = engine.isPlaying
         val actual = if (playing) track.get()?.routedDevice?.id else null
+        val requested = preferred
+        if (failedDevice != null && actual == failedDevice) {
+            failed = false
+            failedDevice = null
+        }
+        if (requested != null) {
+            val removed = devices.none { it.id == requested }
+            val rejected = playing && actual != requested && timedOut && pending
+            // If the user moved playback elsewhere after a successful transfer, follow Android.
+            val moved = playing && !pending && actual != null && actual != requested
+            if (removed || rejected || moved) {
+                // A stale override can steal playback back from the system switcher on the next song.
+                engine.setPreferredAudioDevice(null)
+                preferred = null
+                pending = false
+                failed = rejected && !removed
+                failedDevice = requested.takeIf { failed }
+            }
+        }
         if (!playing || actual == preferred) pending = false
+        if (!pending) main.removeCallbacks(check)
         mutable.value = OutputState(
             devices.map { OutputDevice(it.id, it.productName.toString(), it.type) },
-            preferred, actual, playing, pending, failed,
+            preferred, actual, playing, pending, failed, failedDevice,
         )
     }
 

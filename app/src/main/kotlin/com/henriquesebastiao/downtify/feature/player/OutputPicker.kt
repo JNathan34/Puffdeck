@@ -15,6 +15,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -92,6 +94,7 @@ internal fun OutputButton(modifier: Modifier = Modifier, onDevices: (() -> Unit)
 
 @Composable
 internal fun OutputPicker(dismiss: () -> Unit) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { AudioOutputs.recheck() }
     val state by AudioOutputs.state.collectAsStateWithLifecycle()
     PuffSheet(dismiss) { OutputList(state, AudioOutputs::choose) }
 }
@@ -99,8 +102,7 @@ internal fun OutputPicker(dismiss: () -> Unit) {
 @Composable
 internal fun OutputList(state: OutputState, select: (Int?) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val mismatch = !state.pending && state.playing && state.preferred != null &&
-        state.routed != null && state.routed != state.preferred
+    val target = state.devices.firstOrNull { it.id == state.failedDevice }
     val active = state.devices.firstOrNull { it.id == state.routed }
     val localName = state.devices.firstOrNull { it.type == Device.TYPE_BUILTIN_SPEAKER }?.name
     val ordered = state.devices.sortedBy { it.type != Device.TYPE_BUILTIN_SPEAKER }
@@ -115,20 +117,25 @@ internal fun OutputList(state: OutputState, select: (Int?) -> Unit) {
                     fontWeight = FontWeight.Bold)
                 Text(
                     when {
-                        state.failed -> "Couldn't select that device. Try another output."
-                        mismatch -> "Android kept the previous output. Try Automatic or reconnect your device."
+                        state.failed && target != null && active != null ->
+                            "Still playing on " + active.title(localName) + "."
+                        state.failed && target != null -> "Android couldn't confirm the switch."
+                        state.failed -> "That output is unavailable. Choose another device."
                         state.pending -> "Switching output..."
                         state.playing && active == null -> "Waiting for Android to confirm the output."
                         state.playing -> "Choose where to listen."
                         else -> "Your choice applies when playback starts."
                     },
                     Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.failed || mismatch) colors.error else colors.onSurfaceVariant,
+                    color = colors.onSurfaceVariant,
                 )
+                if (state.failed && state.playing && target != null) {
+                    OutputRecovery(target, active)
+                }
             }
         }
         item {
-            OutputRow(OutputKind.Automatic, "Automatic", "Follow Android's media output", state.preferred == null,
+            OutputRow(OutputKind.Automatic, "Automatic", "Follow Android's media output", state.preferred == null && active == null,
                 playing = false, highlightChoice = active == null, onClick = { select(null) })
         }
         item {
@@ -137,27 +144,31 @@ internal fun OutputList(state: OutputState, select: (Int?) -> Unit) {
         }
         items(ordered, key = { it.id }) { device ->
             val kind = device.kind()
-            val systemName = device.name.takeUnless { it.isBlank() || it == localName || it == "null" }
             val local = device.type == Device.TYPE_BUILTIN_SPEAKER
-            val title = if (local) "This phone" else systemName ?: kind.label
+            val title = device.title(localName)
             val playing = device.id == state.routed && state.playing
             val preferred = device.id == state.preferred
             val detail = when {
                 playing -> "Playing here"
                 preferred && state.pending -> "Connecting..."
-                preferred && mismatch -> "Requested"
-                preferred -> "Preferred output"
+                preferred && !state.playing -> "Preferred output"
                 local -> "Built-in speaker"
                 title != kind.label -> kind.label
                 else -> "Connected"
             }
-            OutputRow(kind, title, detail, preferred, playing, highlightChoice = active == null) { select(device.id) }
+            val chosen = playing || (preferred && !state.playing)
+            OutputRow(kind, title, detail, chosen, playing, highlightChoice = active == null) { select(device.id) }
         }
         item {
             Text("To add a device, connect it via Bluetooth, USB or an audio cable.",
                 Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
+}
+
+private fun OutputDevice.title(localName: String?): String {
+    if (type == Device.TYPE_BUILTIN_SPEAKER) return "This phone"
+    return name.takeUnless { it.isBlank() || it == localName || it == "null" } ?: kind().label
 }
 
 @Composable

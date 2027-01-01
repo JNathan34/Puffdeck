@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.5", "Switching audio output",
+        fixed = "The checkmark follows the device playing your music. Failed switches no longer leave an unwanted preference behind.",
+        improved = "If a headset stays active, you can switch Android media output from the picker on supported phones.",
+    ),
+    VersionEntry(
         "0.10.4", "A more personal side menu",
         improved = "Your profile banner now tops the menu. Social and Your music group the shortcuts, with Settings at the bottom. Home tabs line up with the cards and Recently added fades where you can scroll.",
     ),
