@@ -30,6 +30,10 @@ import com.henriquesebastiao.downtify.core.network.dto.AccountRequest
 import com.henriquesebastiao.downtify.core.network.dto.Approval
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistAudience
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistTitle
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistSharing
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -71,6 +75,21 @@ interface DowntifyApi {
 
     @POST("api/v1/playlists/tracks")
     suspend fun addPlaylistTracks(@Body body: AddPlaylistTracksRequest): PlaylistDto
+
+    @POST("api/v1/playlists/title")
+    suspend fun changeTitle(@Body body: PlaylistTitle): PlaylistDto
+
+    @PUT("api/v1/playlists/cover")
+    suspend fun uploadCover(@Query("name") name: String, @Body image: RequestBody): JsonObject
+
+    @DELETE("api/v1/playlists/cover")
+    suspend fun resetCover(@Query("name") name: String): JsonObject
+
+    @GET("api/v1/usernames")
+    suspend fun playlistAudience(): PlaylistAudience
+
+    @PUT("api/v1/playlists/visibility")
+    suspend fun sharePlaylist(@Body body: PlaylistSharing): PlaylistSharing
 
     @PUT("api/v1/playlists/favorite")
     suspend fun setPlaylistFavorite(@Body body: PlaylistFavoriteRequest): PlaylistFavoriteResponse

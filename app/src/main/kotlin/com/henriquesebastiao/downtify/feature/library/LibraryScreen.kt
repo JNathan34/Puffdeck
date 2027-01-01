@@ -417,6 +417,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                 items(state.playlists, key = { it.playlist.name }) { item ->
                     CoverCard(
                         title = item.playlist.title,
+                        tiles = item.tiles,
                         subtitle = songsCount(item.playlist.trackIds.size),
                         coverUrl = covers.playlist(item.playlist, item.coverTrackId, 300),
                         onClick = { navigation.onPlaylist(item.playlist.name) },
@@ -431,6 +432,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                 items(state.playlists, key = { it.playlist.name }) { item ->
                     CoverItem(
                         title = item.playlist.title,
+                        tiles = item.tiles,
                         subtitle = songsCount(item.playlist.trackIds.size),
                         coverUrl = covers.playlist(item.playlist, item.coverTrackId, 150),
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,

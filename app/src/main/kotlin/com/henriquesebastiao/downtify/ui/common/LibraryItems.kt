@@ -85,13 +85,16 @@ fun CoverCard(
     placeholderIcon: Int = DowntifyIcons.Album,
     titleColor: Color = Color.Unspecified,
     centered: Boolean = false,
+    tiles: List<String>? = null,
 ) {
     Column(
         modifier = modifier.clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(
+        if (tiles != null) {
+            PlaylistArtwork(tiles, coverUrl, shape, Modifier.fillMaxWidth().aspectRatio(1f), 300)
+        } else Artwork(
             url = coverUrl,
             contentDescription = null,
             shape = shape,
@@ -242,6 +245,7 @@ fun CoverItem(
     meta: String? = null,
     subtitleLines: Int = 1,
     compact: Boolean = false,
+    tiles: List<String>? = null,
     shape: Shape = ListStyle.Separated.shapeOf(0, 1),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -258,7 +262,10 @@ fun CoverItem(
         containerColor = containerColor,
         modifier = modifier,
         leading = {
-            Artwork(
+            if (tiles != null) {
+                PlaylistArtwork(tiles, coverUrl, DowntifyShape.ArtworkThumb,
+                    Modifier.size(if (compact) COMPACT_COVER else ITEM_COVER), 150)
+            } else Artwork(
                 url = coverUrl,
                 contentDescription = null,
                 shape = if (round) CircleShape else DowntifyShape.ArtworkThumb,

@@ -203,12 +203,7 @@ private fun MainShell(main: MainViewModel) {
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
-    // An artist, an album or a playlist takes the phone's whole height: no bar, only the mini player.
-    val onDetail = destination?.hasRoute<AlbumRoute>() == true ||
-        destination?.hasRoute<PlaylistRoute>() == true ||
-        destination?.hasRoute<LikedRoute>() == true ||
-        destination?.hasRoute<ArtistDestination>() == true
-    val noBar = onSettings || (onDetail && phone)
+    val noBar = onSettings
     val miniPlayer = hasMedia && !onSettings
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
@@ -429,7 +424,14 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
         }
         composable<PlaylistRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(
+                onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum,
+                inJam = social.room != null,
+                onJam = {
+                    if (social.room == null) social.start(true, "")
+                    navController.navigate(RoomsRoute) { launchSingleTop = true }
+                },
+            )
         }
         composable<LikedRoute> {
             CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)

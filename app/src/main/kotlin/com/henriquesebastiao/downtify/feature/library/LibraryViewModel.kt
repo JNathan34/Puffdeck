@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 enum class LibraryTab { Songs, Albums, Artists, Playlists, Liked }
 
-data class PlaylistItem(val playlist: Playlist, val coverTrackId: String?)
+data class PlaylistItem(val playlist: Playlist, val coverTrackId: String?, val tiles: List<String> = emptyList())
 
 data class LibraryUiState(
     val loading: Boolean = true,
@@ -166,7 +166,9 @@ class LibraryViewModel @Inject constructor(
     private fun playlistItems(snapshot: LibrarySnapshot?, playlists: List<Playlist>): List<PlaylistItem> =
         playlists.filterNot { it.liked }.sortedByDescending { it.favorite }.map { playlist ->
             val cover = playlist.trackIds.firstOrNull { snapshot?.byId?.get(it)?.hasCover == true }
-            PlaylistItem(playlist, cover)
+            val tiles = com.henriquesebastiao.downtify.ui.common.mosaicIds(playlist,
+                playlist.trackIds.asSequence().mapNotNull { snapshot?.byId?.get(it) })
+            PlaylistItem(playlist, cover, tiles)
         }
 
     private companion object {

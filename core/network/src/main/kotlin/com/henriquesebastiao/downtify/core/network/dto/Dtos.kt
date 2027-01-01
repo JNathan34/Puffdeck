@@ -227,6 +227,19 @@ data class CreatePlaylistRequest(val name: String)
 data class AddPlaylistTracksRequest(val name: String, val add: List<String>)
 
 @Serializable
+data class PlaylistTitle(val name: String, @SerialName("new_name") val title: String)
+
+@Serializable
+data class PlaylistAudience(val enabled: Boolean, val usernames: List<String>)
+
+@Serializable
+data class PlaylistSharing(
+    val name: String,
+    val visibility: String,
+    @SerialName("shared_with") val users: List<String>,
+)
+
+@Serializable
 data class PlaylistDto(
     val name: String,
     val liked: Boolean = false,
@@ -238,8 +251,16 @@ data class PlaylistDto(
     @SerialName("can_edit_tracks") val canEditTracks: Boolean = false,
     val manual: Boolean = false,
     val mine: Boolean = false,
+    val visibility: String = "private",
+    @SerialName("shared_with") val sharedWith: List<String> = emptyList(),
+    @SerialName("custom_cover") val customCover: String = "",
 ) {
-    fun toModel() = Playlist(name, liked, cover, trackIds, favorite == true, displayName, favorite != null)
+    // Keep the photo version with the existing offline cover reference, never a server address or token.
+    val coverRef: String get() = when {
+        customCover.isNotBlank() -> "photo:$customCover"
+        else -> cover
+    }
+    fun toModel() = Playlist(name, liked, coverRef, trackIds, favorite == true, displayName, favorite != null)
 }
 
 @Serializable

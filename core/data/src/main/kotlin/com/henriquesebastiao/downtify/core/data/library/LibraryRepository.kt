@@ -24,6 +24,11 @@ import com.henriquesebastiao.downtify.core.network.dto.PlaylistFavoriteRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistTitle
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistSharing
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +128,40 @@ class LibraryRepository @Inject constructor(
         return lists.filter { !it.liked && it.manual && (it.mine || it.canEditTracks) }.map { it.toModel() }
     }
 
+    suspend fun playlistDetails(name: String): PlaylistDto {
+        val session = checkNotNull(sessions.current)
+        val result = apis.create(session.baseUrl).playlists().first { it.name == name }
+        check(sessions.current == session)
+        return result
+    }
+
+    suspend fun playlistAudience() = checkNotNull(api()).playlistAudience()
+
+    suspend fun sharePlaylist(body: PlaylistSharing) = checkNotNull(api()).sharePlaylist(body)
+
+    suspend fun updatePlaylist(name: String, title: String?, image: ByteArray?, reset: Boolean) {
+        val session = checkNotNull(sessions.current)
+        val api = apis.create(session.baseUrl)
+        if (title != null) {
+            val result = api.changeTitle(PlaylistTitle(name, title))
+            db.withTransaction {
+                check(sessions.current == session)
+                val dao = db.playlists()
+                dao.findByName(name)?.let { dao.upsert(listOf(it.copy(displayName = result.displayName))) }
+            }
+        }
+        if (image != null || reset) {
+            check(sessions.current == session)
+            if (image != null) {
+                api.uploadCover(name, image.toRequestBody("image/jpeg".toMediaType()))
+            } else {
+                api.resetCover(name)
+            }
+            check(sessions.current == session)
+            refreshPlaylists(api)
+        }
+    }
+
     suspend fun createPlaylist(title: String): String {
         val session = checkNotNull(sessions.current)
         val result = apis.create(session.baseUrl).createPlaylist(CreatePlaylistRequest(title.trim()))
@@ -212,15 +251,17 @@ class LibraryRepository @Inject constructor(
     suspend fun resetLyricsOffset(trackId: String) = db.lyricsOffsets().delete(trackId)
 
     private suspend fun refreshPlaylists(api: DowntifyApi) {
+        val session = sessions.current ?: return
         val remote = api.playlists()
         db.withTransaction {
+            if (sessions.current != session) return@withTransaction
             db.playlists().deleteAll()
             db.playlists().upsert(
                 remote.mapIndexed { index, p ->
                     PlaylistEntity(
                         p.name,
                         p.liked,
-                        p.cover,
+                        p.coverRef,
                         index,
                         p.trackIds,
                         p.favorite == true,

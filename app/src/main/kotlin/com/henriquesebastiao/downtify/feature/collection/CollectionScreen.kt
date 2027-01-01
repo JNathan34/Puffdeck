@@ -14,11 +14,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,13 +27,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.henriquesebastiao.downtify.ui.common.PlaylistArtwork
+import com.henriquesebastiao.downtify.ui.common.mosaicIds
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -102,18 +100,28 @@ fun CollectionRoute(
     onAlbum: (String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CollectionViewModel = hiltViewModel(),
+    inJam: Boolean = false,
+    onJam: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val favoriteBusy by viewModel.favoriteBusy.collectAsStateWithLifecycle()
-    val favoriteError by viewModel.favoriteError.collectAsStateWithLifecycle()
+    var confirmRemove by remember { mutableStateOf(false) }
+    val download: () -> Unit = { if (state.offline.kept) confirmRemove = true else viewModel.toggleOffline() }
+    if (confirmRemove) {
+        ConfirmRemove(state.title.ifBlank { stringResource(R.string.liked_songs) },
+            { confirmRemove = false }, viewModel::toggleOffline)
+    }
+    PlaylistSheets(state, viewModel.tools, inJam, jam = {
+        if (!inJam && (!state.isCurrentContext || !state.isPlaying)) viewModel.playOrPause()
+        onJam()
+    }, download = download)
     CollectionScreen(
-        state = state.copy(favoriteBusy = favoriteBusy, favoriteError = favoriteError),
+        state = state,
         onBack = onBack,
         onArtist = onArtist,
         onPlay = viewModel::play,
         onPlayOrPause = viewModel::playOrPause,
         onShuffle = viewModel::shuffle,
-        onToggleOffline = viewModel::toggleOffline,
+        onToggleOffline = download,
         trackActions = TrackActions(
             onToggleLike = viewModel::toggleLike,
             onAddToQueue = viewModel::addToQueue,
@@ -122,14 +130,13 @@ fun CollectionRoute(
             onMoveToTrash = LocalMoveToTrash.current,
         ),
         modifier = modifier,
-        onToggleFavorite = viewModel::toggleFavorite,
+        onOptions = { state.playlist?.let { viewModel.tools.open(PlaylistPanel.Menu, it.name) } },
+        onShare = { state.playlist?.let { viewModel.tools.open(PlaylistPanel.Share, it.name) } },
     )
 }
 
 /**
- * An album, a playlist or Liked songs (v3): the header and its top bar take the cover's colors
- * ([CoverTheme]), fading into the app's surface; the songs are cards of a separated list in the
- * app's own scheme (pure black included), the duration of each in tabular figures.
+ * The artwork colours fade into the app surface above the compact track list.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -143,12 +150,14 @@ fun CollectionScreen(
     modifier: Modifier = Modifier,
     onToggleOffline: () -> Unit = {},
     trackActions: TrackActions = TrackActions(),
-    onToggleFavorite: () -> Unit = {},
+    onOptions: () -> Unit = {},
+    onShare: () -> Unit = {},
 ) {
     val covers = LocalCoverUrls.current
     val coverUrl = state.playlist?.let { covers.playlist(it, state.coverTrackId, ServerUrls.COVER_LARGE) }
         ?: covers.track(state.coverTrackId, ServerUrls.COVER_LARGE)
-    val seedUrl = covers.track(state.coverTrackId, ServerUrls.COVER_SMALL)
+    val seedUrl = if (state.playlist?.cover?.startsWith("photo:") == true) coverUrl
+        else covers.track(state.coverTrackId, ServerUrls.COVER_SMALL)
     val title = if (state.kind == CollectionKind.Liked) stringResource(R.string.liked_songs) else state.title
     // Captured outside the cover's theme: the header fades into the app's surface, not the cover's.
     val appSurface = MaterialTheme.colorScheme.surface
@@ -172,8 +181,12 @@ fun CollectionScreen(
                         )
                     },
                     actions = {
-                        state.playlist?.takeIf { it.favoriteSupported }?.let { playlist ->
-                            FavoriteButton(playlist.favorite, enabled = !state.favoriteBusy, onClick = onToggleFavorite)
+                        if (state.playlist != null) {
+                            CircleButton(
+                                DowntifyIcons.MoreVert, "Playlist options", onOptions, Modifier.padding(end = Spacing.xs),
+                                containerColor = scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
+                                contentColor = scheme.onPrimaryContainer,
+                            )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.primaryContainer),
@@ -216,15 +229,7 @@ fun CollectionScreen(
                                 onPlayOrPause,
                                 onShuffle,
                                 onToggleOffline,
-                            )
-                        }
-                    }
-                    if (state.favoriteError) {
-                        item(key = "favorite-error") {
-                            Text(
-                                stringResource(R.string.playlist_favorite_failed),
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(Spacing.screen),
+                                onShare,
                             )
                         }
                     }
@@ -243,11 +248,11 @@ fun CollectionScreen(
                             isLiked = track.id in state.likedIds,
                             downloaded = track.id in state.offline.downloadedIds,
                             actions = trackActions,
+                            compact = true,
+                            containerColor = Color.Transparent,
                             modifier = Modifier.padding(horizontal = Spacing.screen),
                         )
                     }
-                    // No navigation bar here: the list clears the system's, unless the mini player under it does.
-                    item(key = "system-bar") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars)) }
                 }
                 Scrollbar(list)
             }
@@ -255,22 +260,15 @@ fun CollectionScreen(
     }
 }
 
-/** A playlist's favorite (the server's pin on the home screen), on the cover's colors. */
 @Composable
-private fun FavoriteButton(favorite: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    CircleButton(
-        if (favorite) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite,
-        stringResource(if (favorite) R.string.playlist_remove_favorite else R.string.playlist_add_favorite),
-        onClick,
-        Modifier.padding(end = Spacing.sm),
-        enabled = enabled,
-        containerColor = if (favorite) scheme.primary else scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
-        contentColor = if (favorite) scheme.onPrimary else scheme.onPrimaryContainer,
-    )
+internal fun PlaylistHero(state: CollectionUiState, modifier: Modifier, reset: Boolean = false) {
+    val original = state.playlist ?: return
+    val list = if (reset) original.copy(cover = "") else original
+    val ids = remember(list, state.tracks) { mosaicIds(list, state.tracks.asSequence()) }
+    val fallback = LocalCoverUrls.current.playlist(list, state.coverTrackId, ServerUrls.COVER_LARGE)
+    PlaylistArtwork(ids, fallback, RoundedCornerShape(22.dp), modifier, 600)
 }
 
-@Suppress("LongParameterList")
 @Composable
 private fun Header(
     state: CollectionUiState,
@@ -281,23 +279,24 @@ private fun Header(
     onPlayOrPause: () -> Unit,
     onShuffle: () -> Unit,
     onToggleOffline: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(scheme.primaryContainer, appSurface)))
-            .padding(horizontal = Spacing.xl, vertical = Spacing.xs),
+            .padding(horizontal = Spacing.screen, vertical = Spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Artwork(
+        if (state.playlist != null) {
+            PlaylistHero(state, Modifier.size(220.dp))
+        } else Artwork(
             url = coverUrl,
             contentDescription = null,
             shape = DowntifyShape.Artwork,
-            placeholderIcon = if (state.kind ==
-                CollectionKind.Liked
-            ) {
+            placeholderIcon = if (state.kind == CollectionKind.Liked) {
                 DowntifyIcons.FavoriteFilled
             } else {
                 DowntifyIcons.Album
@@ -306,14 +305,15 @@ private fun Header(
             modifier = Modifier.size(COVER_SIZE),
         )
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (state.playlist != null) Alignment.Start else Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(
                 title,
-                style = MaterialTheme.typography.headlineMediumEmphasized,
+                style = if (state.playlist != null) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.headlineMediumEmphasized,
                 color = scheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
+                textAlign = if (state.playlist != null) TextAlign.Start else TextAlign.Center,
                 modifier = Modifier.semantics { heading() },
             )
             if (state.artist.isNotBlank()) {
@@ -325,9 +325,14 @@ private fun Header(
                     modifier = Modifier.clickable(enabled = state.artistId.isNotEmpty()) { onArtist(state.artistId) },
                 )
             }
-            Details(state)
+            if (state.playlist == null) Details(state) else {
+                val mins = totalMinutes(state.durationSeconds)
+                val duration = if (mins >= 60) (mins / 60).toString() + " h " + (mins % 60) + " min" else "$mins min"
+                Text(songsCount(state.tracks.size) + "  \u00b7  " + duration,
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.78f))
+            }
         }
-        Actions(state, title, onPlayOrPause, onShuffle, onToggleOffline)
+        Actions(state, title, onPlayOrPause, onShuffle, onToggleOffline, onShare)
     }
 }
 
@@ -356,10 +361,10 @@ private fun Actions(
     onPlayOrPause: () -> Unit,
     onShuffle: () -> Unit,
     onToggleOffline: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val playing = state.isCurrentContext && state.isPlaying
     val scheme = MaterialTheme.colorScheme
-    var confirmRemove by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -367,11 +372,22 @@ private fun Actions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        OfflineChip(
-            offline = state.offline,
-            enabled = state.tracks.isNotEmpty() || state.offline.kept,
-            onClick = { if (state.offline.kept) confirmRemove = true else onToggleOffline() },
-        )
+        val offline = state.offline
+        val description = when {
+            !offline.kept -> stringResource(R.string.collection_download)
+            offline.isComplete -> stringResource(R.string.collection_on_phone)
+            else -> stringResource(R.string.collection_downloading, offline.downloaded, offline.total)
+        }
+        IconButton(onClick = onToggleOffline, enabled = state.tracks.isNotEmpty() || offline.kept) {
+            Icon(painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
+                description, tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer)
+        }
+        if (offline.kept && !offline.isComplete) {
+            Text(offline.downloaded.toString() + "/" + offline.total, style = MaterialTheme.typography.labelSmall)
+        }
+        if (state.playlist != null) IconButton(onClick = onShare) {
+            Icon(painterResource(R.drawable.ic_player_share), "Share playlist", tint = scheme.onPrimaryContainer)
+        }
         Spacer(Modifier.weight(1f))
         CircleButton(
             DowntifyIcons.Shuffle,
@@ -384,12 +400,12 @@ private fun Actions(
         FilledIconButton(
             onClick = onPlayOrPause,
             enabled = state.tracks.isNotEmpty(),
-            shapes = IconButtonShapes(shape = DowntifyShape.Fab, pressedShape = RoundedCornerShape(16.dp)),
+            shapes = IconButtonShapes(shape = CircleShape, pressedShape = RoundedCornerShape(16.dp)),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = scheme.primary,
                 contentColor = scheme.onPrimary,
             ),
-            modifier = Modifier.size(64.dp),
+            modifier = Modifier.size(56.dp),
         ) {
             Icon(
                 painterResource(if (playing) DowntifyIcons.Pause else DowntifyIcons.Play),
@@ -401,52 +417,25 @@ private fun Actions(
             )
         }
     }
-    if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { Text(stringResource(R.string.collection_remove_title)) },
-            text = { Text(stringResource(R.string.collection_remove_message, title)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmRemove = false
-                        onToggleOffline()
-                    },
-                ) { Text(stringResource(R.string.collection_remove_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
 }
 
-/** "Download", then "Downloading 3 of 10", then "On this phone" — the design's offline toggle. */
 @Composable
-private fun OfflineChip(offline: CollectionOffline, enabled: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = offline.kept,
-        onClick = onClick,
-        enabled = enabled,
-        label = {
-            Text(
-                when {
-                    !offline.kept -> stringResource(R.string.collection_download)
-                    offline.isComplete -> stringResource(R.string.collection_on_phone)
-                    else -> stringResource(R.string.collection_downloading, offline.downloaded, offline.total)
+private fun ConfirmRemove(title: String, dismiss: () -> Unit, remove: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(stringResource(R.string.collection_remove_title)) },
+        text = { Text(stringResource(R.string.collection_remove_message, title)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    dismiss()
+                    remove()
                 },
-            )
+            ) { Text(stringResource(R.string.collection_remove_confirm)) }
         },
-        leadingIcon = {
-            Icon(
-                painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
-                contentDescription = null,
-                tint = if (offline.kept) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                modifier = Modifier.size(FilterChipDefaults.IconSize),
-            )
+        dismissButton = {
+            TextButton(onClick = dismiss) { Text(stringResource(R.string.action_cancel)) }
         },
-        shape = CircleShape,
-        modifier = Modifier.heightIn(min = 40.dp),
     )
 }
 

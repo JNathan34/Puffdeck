@@ -36,7 +36,7 @@ class CollectionScreenTest {
         onPlayOrPause: () -> Unit = {},
         onShuffle: () -> Unit = {},
         onToggleOffline: () -> Unit = {},
-        onToggleFavorite: () -> Unit = {},
+        onOptions: () -> Unit = {},
     ) {
         compose.setContent {
             DowntifyTheme {
@@ -48,7 +48,7 @@ class CollectionScreenTest {
                     onPlayOrPause = onPlayOrPause,
                     onShuffle = onShuffle,
                     onToggleOffline = onToggleOffline,
-                    onToggleFavorite = onToggleFavorite,
+                    onOptions = onOptions,
                 )
             }
         }
@@ -62,7 +62,7 @@ class CollectionScreenTest {
         show(state, onPlayOrPause = { played++ }, onShuffle = { shuffled++ }, onToggleOffline = { offline++ })
         compose.onNodeWithContentDescription("Play ${album.title}").performClick()
         compose.onNodeWithContentDescription("Shuffle").performClick()
-        compose.onNodeWithText("Download").performClick()
+        compose.onNodeWithContentDescription("Download").performClick()
         assertEquals(listOf(1, 1, 1), listOf(played, shuffled, offline))
     }
 
@@ -83,12 +83,14 @@ class CollectionScreenTest {
     }
 
     @Test
-    fun aPlaylistTheServerCanPinOffersTheFavorite() {
+    fun playlistOpensOptionsInsteadOfShowingAFavorite() {
         var toggled = 0
         val playlist =
             Playlist("mix", false, "", album.tracks.map { it.id }, favorite = false, favoriteSupported = true)
-        show(state.copy(kind = CollectionKind.Playlist, playlist = playlist), onToggleFavorite = { toggled++ })
-        compose.onNodeWithContentDescription("Add playlist to favorites").performClick()
+        show(state.copy(kind = CollectionKind.Playlist, playlist = playlist), onOptions = { toggled++ })
+        compose.onNodeWithContentDescription("Add playlist to favorites").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Share playlist").assertExists()
+        compose.onNodeWithContentDescription("Playlist options").performClick()
         assertEquals(1, toggled)
     }
 }

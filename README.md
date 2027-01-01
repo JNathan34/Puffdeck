@@ -40,6 +40,14 @@ Enter your server address on first launch. **Connect** opens the email and passw
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
 - **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
 
+## Playlists
+
+<img src="docs/images/playlist.png" width="240" alt="Playlist detail with sample cover art and compact controls">
+
+Open a playlist and tap **⋮ → Edit playlist** to change the title, choose a photo or restore the collage. The automatic cover uses up to four different albums. **Start a Jam** opens a listening room with the playlist. Tap **Share** to send a text track list or give selected listeners on the same server access to the playlist.
+
+Title, photo and access changes require a recent [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server) and owner or administrator permissions. A display title leaves the original playlist file and offline references in place.
+
 ## Home screen widgets
 
 Long-press an empty spot on your Android home screen, choose **Widgets**, then find **Simply Sound**. Both sizes use the current album colours. Tap the artwork or title to open Now Playing.
@@ -77,7 +85,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.12 uses `v0.10.12` and `Simply-Sound-31.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.13 uses `v0.10.13` and `Simply-Sound-32.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

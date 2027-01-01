@@ -11,10 +11,13 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
 /** Bound decode memory even for panoramas, rotate and centre-crop, then drop all EXIF metadata. */
-internal fun profilePhoto(resolver: ContentResolver, uri: Uri, banner: Boolean): String {
+internal fun profilePhoto(resolver: ContentResolver, uri: Uri, banner: Boolean): String =
+    Base64.encodeToString(photoJpeg(resolver, uri, banner), Base64.NO_WRAP)
+
+internal fun photoJpeg(resolver: ContentResolver, uri: Uri, banner: Boolean = false, squareSize: Int = 256): ByteArray {
     fun stream() = requireNotNull(resolver.openInputStream(uri))
-    val width = if (banner) 1080 else 256
-    val height = if (banner) 432 else 256
+    val width = if (banner) 1080 else squareSize
+    val height = if (banner) 432 else squareSize
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     stream().use { BitmapFactory.decodeStream(it, null, options) }
     val longest = max(options.outWidth, options.outHeight)
@@ -43,8 +46,8 @@ internal fun profilePhoto(resolver: ContentResolver, uri: Uri, banner: Boolean):
     for (quality in listOf(88, 76, 60)) {
         bytes.reset()
         check(output.compress(Bitmap.CompressFormat.JPEG, quality, bytes))
-        if (bytes.size() < (if (banner) 430000 else 89000)) break
+        if (bytes.size() < (if (banner || squareSize > 256) 430000 else 89000)) break
     }
     output.recycle()
-    return Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+    return bytes.toByteArray()
 }

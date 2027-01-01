@@ -15,6 +15,8 @@ class CoverUrls(private val baseUrl: String?) {
     /** A playlist's own cover when the server has one, else [fallbackTrackId]'s. */
     fun playlist(playlist: Playlist, fallbackTrackId: String?, size: Int = ServerUrls.COVER_MEDIUM): String? = when {
         baseUrl == null -> null
+        playlist.cover.startsWith("photo:") -> baseUrl + "/api/v1/playlists/cover?name=" +
+            java.net.URLEncoder.encode(playlist.name, "UTF-8") + "&v=" + android.net.Uri.encode(playlist.cover.removePrefix("photo:"))
         playlist.cover.isNotBlank() -> ServerUrls.playlistCover(baseUrl, playlist.cover)
         else -> track(fallbackTrackId, size)
     }

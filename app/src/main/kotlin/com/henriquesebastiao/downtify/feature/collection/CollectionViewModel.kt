@@ -12,10 +12,8 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -40,8 +38,6 @@ data class CollectionUiState(
     val isCurrentContext: Boolean = false,
     val likedIds: Set<String> = emptySet(),
     val offline: CollectionOffline = CollectionOffline(),
-    val favoriteBusy: Boolean = false,
-    val favoriteError: Boolean = false,
 ) {
     val durationSeconds: Double get() = tracks.sumOf { it.duration }
 }
@@ -80,10 +76,7 @@ class CollectionViewModel @Inject constructor(
     }
 
     private val refId: String = albumId ?: playlistName.orEmpty()
-    private val mutableFavoriteBusy = MutableStateFlow(false)
-    val favoriteBusy = mutableFavoriteBusy.asStateFlow()
-    private val mutableFavoriteError = MutableStateFlow(false)
-    val favoriteError = mutableFavoriteError.asStateFlow()
+    internal val tools = PlaylistTools(library, viewModelScope)
 
     val uiState: StateFlow<CollectionUiState> = combine(
         library.library,
@@ -131,7 +124,7 @@ class CollectionViewModel @Inject constructor(
         } ?: base.copy(notFound = true)
         val kept = offlineState?.kept(contextType, refId)
         state.copy(
-            isCurrentContext = playing.context == context(state.title),
+            isCurrentContext = playing.context?.let { it.type == contextType && it.refId == refId } == true,
             offline = CollectionOffline(
                 kept = kept != null,
                 downloaded = kept?.progress?.downloaded ?: 0,
@@ -164,20 +157,6 @@ class CollectionViewModel @Inject constructor(
 
     fun toggleLike(track: Track) {
         viewModelScope.launch { library.setLiked(track.id, track.id !in uiState.value.likedIds) }
-    }
-
-    fun toggleFavorite() {
-        val playlist = uiState.value.playlist ?: return
-        if (!playlist.favoriteSupported || mutableFavoriteBusy.value) return
-        mutableFavoriteBusy.value = true
-        mutableFavoriteError.value = false
-        viewModelScope.launch {
-            try {
-                mutableFavoriteError.value = !library.setPlaylistFavorite(playlist.name, !playlist.favorite)
-            } finally {
-                mutableFavoriteBusy.value = false
-            }
-        }
     }
 
     /** Keeps this collection on the phone, or removes its copies. */
