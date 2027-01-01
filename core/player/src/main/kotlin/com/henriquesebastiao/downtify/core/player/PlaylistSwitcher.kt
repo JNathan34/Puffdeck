@@ -50,6 +50,23 @@ internal class PlaylistSwitcher(
 ) {
     private val commands = Mutex()
 
+    suspend fun playNamed(
+        player: Player,
+        paired: Session,
+        catalog: CarLibrary,
+        text: String,
+        androidSearch: Boolean,
+        active: () -> Boolean,
+    ): Boolean = commands.withLock {
+        fun allowed() = active() && sessions.current?.token == paired.token &&
+            catalog.snapshot === library.library.value && catalog.playlists == library.playlists.value &&
+            catalog.likedIds == library.likedIds.value
+        if (!allowed()) return@withLock false
+        replaceQueue(player, paired, ::allowed) {
+            catalog.spokenMusic(text, androidSearch)
+        }
+    }
+
     suspend fun run(player: Player, paired: Session, active: () -> Boolean): Boolean = commands.withLock {
         fun allowed() = sessions.current?.token == paired.token && active()
         if (!allowed()) return@withLock false
@@ -59,26 +76,37 @@ internal class PlaylistSwitcher(
             return@withLock resumeQueue(player)
         }
 
+        replaceQueue(player, paired, ::allowed) { original ->
+            // Room publishes tracks and playlists separately on a cold start.
+            val (snapshot, lists) = withTimeoutOrNull(1_500L) {
+                combine(library.library, library.playlists, ::Pair).first { it.first != null && it.second.isNotEmpty() }
+            } ?: return@replaceQueue null
+            nextMusicPlaylist(checkNotNull(snapshot), lists, original)
+        }
+    }
+
+    private suspend fun replaceQueue(
+        player: Player,
+        paired: Session,
+        allowed: () -> Boolean,
+        select: suspend (PlaybackContext?) -> MusicPlaylist?,
+    ): Boolean {
         val original = MediaItems.contextOf(player.playlistMetadata)
         val item = player.currentMediaItem?.mediaId
         val playing = player.playWhenReady
-        // Room publishes tracks and playlists separately on a cold start.
-        val (snapshot, lists) = withTimeoutOrNull(1_500L) {
-            combine(library.library, library.playlists, ::Pair).first { it.first != null && it.second.isNotEmpty() }
-        } ?: return@withLock false
         val (next, items) = withContext(Dispatchers.Default) {
-            val next = nextMusicPlaylist(checkNotNull(snapshot), lists, original) ?: return@withContext null
+            val next = select(original) ?: return@withContext null
             next to next.tracks.map { MediaItems.from(it, paired.baseUrl) }
-        } ?: return@withLock false
+        } ?: return false
         // Never undo a pause, account change, lost route, or manual selection during the lookup.
         if (!allowed() || player.playWhenReady != playing || player.currentMediaItem?.mediaId != item ||
-            MediaItems.contextOf(player.playlistMetadata) != original) return@withLock false
+            MediaItems.contextOf(player.playlistMetadata) != original) return false
         player.setMusicQueue(items)
         player.setPlaybackSpeed(1f)
         player.playlistMetadata = MediaItems.contextMetadata(next.context)
         player.prepare()
         player.play()
         recents.record(paired, next.context, next.tracks.firstOrNull { it.hasCover }?.id)
-        true
+        return true
     }
 }

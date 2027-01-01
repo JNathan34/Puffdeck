@@ -71,7 +71,7 @@ class DevicesTest {
         compose.onNodeWithText("Playing here · Bluetooth").assertIsDisplayed()
         link.value = MetaStatus(linked = true, connected = true, battery = 82)
         compose.onNodeWithText("Meta AI linked · 82%").assertIsDisplayed()
-        compose.onNodeWithText("Set up remote").performClick()
+        compose.onNodeWithText("Music controls").performClick()
         link.value = link.value.copy(remote = RemoteState.Ready)
         compose.onNodeWithText("Hold the capture button").assertIsDisplayed()
         compose.onNodeWithText("Stop remote").performClick()
@@ -79,6 +79,26 @@ class DevicesTest {
         capture("routed")
         link.value = MetaStatus(linked = true)
         compose.onNodeWithText("Meta AI linked · Offline").assertIsDisplayed()
+    }
+
+    @Test fun voiceLaunchOptInIsSeparateFromOneShotListeningAndRequiresBeta() {
+        val beta = mutableStateOf(false)
+        val enabled = mutableStateOf(false)
+        var requests = 0
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                Surface { Column { RequestControls(beta.value, enabled.value, true, { enabled.value = it }, { requests++ }) } }
+            }
+        }
+        compose.onNodeWithText("Listen after voice launch").assertDoesNotExist()
+        compose.onNodeWithText("Request music").performClick()
+        assertEquals(1, requests)
+        beta.value = true
+        compose.onNodeWithText("Listen after voice launch").assertIsDisplayed()
+        compose.onNode(isToggleable()).assertIsOff().performClick()
+        compose.onNode(isToggleable()).assertIsOn()
+        assertEquals(1, requests)
+        capture("voice-options")
     }
 
     @Test fun customActionsUpdateWhenReset() {

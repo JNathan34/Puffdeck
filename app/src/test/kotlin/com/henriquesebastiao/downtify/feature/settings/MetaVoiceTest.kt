@@ -33,17 +33,17 @@ class MetaVoiceTest {
         override suspend fun sendFailure(actionOutput: String?) = answers.add(false)
     }
 
-    @Test fun warmIntentsReuseOneStreamAndOnlySdkRequestsPlay() = runTest {
+    @Test fun warmIntentsReuseOneStreamAndOnlySdkActionsInvokeLaunch() = runTest {
         val streams = mutableListOf<Stream>()
         val window = VoiceWindow(this) { Stream().also { streams.add(it) } }
         var calls = 0
-        val play: suspend () -> Boolean = {
+        val onLaunch: suspend () -> Boolean = {
             calls++
             true
         }
-        window.listen(play)
+        window.listen(onLaunch)
         advanceTimeBy(14_000)
-        window.listen(play)
+        window.listen(onLaunch)
         advanceTimeBy(2_000)
         val stream = streams.single()
         assertEquals(1, stream.invocations.subscriptionCount.value)
@@ -59,14 +59,14 @@ class MetaVoiceTest {
         assertEquals(listOf(true), second.answers)
         assertEquals(1, stream.closes)
         assertEquals(0, stream.invocations.subscriptionCount.value)
-        window.listen(play)
+        window.listen(onLaunch)
         advanceUntilIdle()
         assertEquals(2, streams.size)
         assertEquals(1, streams.last().closes)
         assertEquals(2, calls)
     }
 
-    @Test fun rejectedFailedAndStalledPlaybackEachGetOneFailure() = runTest {
+    @Test fun rejectedFailedAndStalledLaunchEachGetOneFailure() = runTest {
         val stream = Stream()
         val window = VoiceWindow(this) { stream }
         val replies = List(3) { Reply() }
@@ -74,7 +74,7 @@ class MetaVoiceTest {
         window.listen {
             when (++calls) {
                 1 -> false
-                2 -> error("Playback unavailable")
+                2 -> error("Launch unavailable")
                 else -> awaitCancellation()
             }
         }

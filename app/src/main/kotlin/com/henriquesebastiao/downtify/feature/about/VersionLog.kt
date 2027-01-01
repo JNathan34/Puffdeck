@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.16", "Ask for music",
+        added = "Connect your glasses in Devices and try a spoken request for a song, artist, album or playlist from your library. You choose when the glasses listen.",
+        improved = "Add friend shows a small spinner in the middle while results load.",
+    ),
+    VersionEntry(
         "0.11.15", "Smoother side menu",
         improved = "A shorter swipe from a wider area near the edge opens the menu. Rows that fit on screen let the swipe through.",
         fixed = "The menu slides into place without bouncing or restarting when you tap your profile picture twice.",

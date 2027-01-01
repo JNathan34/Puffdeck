@@ -21,7 +21,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Meta AI opens the app. Only a subsequent SDK LaunchApp request can start music. */
+/** An intent only opens the stream. A verified LaunchApp action is not a transport command. */
 internal object MetaVoice {
     private val window by lazy {
         VoiceWindow(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
@@ -30,9 +30,9 @@ internal object MetaVoice {
     }
 
     @MainThread
-    fun handle(intent: Intent, play: suspend () -> Boolean): Boolean {
+    fun handle(intent: Intent, onLaunch: suspend () -> Boolean): Boolean {
         if (!BuildConfig.META_BETA || !isVoiceInvocationsIntent(intent)) return false
-        window.listen(play)
+        window.listen(onLaunch)
         return true
     }
 }
@@ -48,8 +48,8 @@ internal class VoiceWindow(
     private var responding = false
 
     @MainThread
-    fun listen(play: suspend () -> Boolean) {
-        action = play
+    fun listen(onLaunch: suspend () -> Boolean) {
+        action = onLaunch
         if (collector?.isActive != true) {
             collector = scope.launch {
                 try {
@@ -86,7 +86,7 @@ internal class VoiceWindow(
     }
 
     private suspend fun answer(handle: ResponseHandle) {
-        val played = try {
+        val opened = try {
             withTimeoutOrNull(10_000) { action?.invoke() } == true
         } catch (_: Exception) {
             currentCoroutineContext().ensureActive()
@@ -95,7 +95,7 @@ internal class VoiceWindow(
         // Never retry an action when only the reply failed to reach the glasses.
         try {
             withTimeoutOrNull(3_000) {
-                if (played) handle.sendSuccess(null) else handle.sendFailure(null)
+                if (opened) handle.sendSuccess(null) else handle.sendFailure(null)
             }
         } catch (_: Exception) {
             currentCoroutineContext().ensureActive()

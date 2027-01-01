@@ -48,8 +48,36 @@ class PlaylistSwitcherTest {
     private val library = mockk<LibraryRepository>().also {
         every { it.library } returns MutableStateFlow<LibrarySnapshot?>(snapshot)
         every { it.playlists } returns lists
+        every { it.likedIds } returns MutableStateFlow(emptyList())
     }
     private val switcher = PlaylistSwitcher(library, recents, sessions)
+
+    @Test fun namedRequestChangesTheQueueOnlyForAnActiveListenerAndAUniqueMatch() = runTest {
+        val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).setLooper(Looper.getMainLooper()).build()
+        val catalog = CarLibrary(snapshot, lists.value, emptyList(), emptySet())
+        try {
+            player.setMediaItems(listOf(MediaItems.from(song, paired.baseUrl)), 0, 12_345L)
+            assertFalse(switcher.playNamed(player, paired, catalog, "play song First", false) { true })
+            assertFalse(switcher.playNamed(player, paired, catalog, "play playlist B", false) { false })
+            var checks = 0
+            assertFalse(switcher.playNamed(player, paired, catalog, "play playlist B", false) { ++checks == 1 })
+            every { sessions.current } returns null
+            assertFalse(switcher.playNamed(player, paired, catalog, "play playlist B", false) { true })
+            every { sessions.current } returns paired.copy(token = "other")
+            assertFalse(switcher.playNamed(player, paired, catalog, "play playlist B", false) { true })
+            assertEquals("one", player.currentMediaItem?.mediaId)
+            assertEquals(12_345L, player.currentPosition)
+            assertFalse(player.playWhenReady)
+            every { sessions.current } returns paired
+            assertTrue(switcher.playNamed(player, paired, catalog, "play playlist B", false) { true })
+            assertEquals("two", player.currentMediaItem?.mediaId)
+            assertEquals(bContext, MediaItems.contextOf(player.playlistMetadata))
+            assertTrue(player.playWhenReady)
+            coVerify(exactly = 1) { recents.record(paired, bContext, null, any()) }
+        } finally {
+            player.release()
+        }
+    }
 
     @Test fun cycleSkipsUnplayableListsAndNeverRestartsTheOnlyEligiblePlaylist() {
         val all = listOf(

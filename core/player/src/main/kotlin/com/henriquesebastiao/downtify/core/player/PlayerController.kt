@@ -183,38 +183,48 @@ class PlayerController @Inject constructor(
         }
     }
 
-    /** Voice intents use the same local search resolver as Android Auto. Never search or download online. */
+    /** Keep the existing blank resume shortcut. Android can also send a partial search. */
     suspend fun playLibrarySearch(query: String) {
+        if (query.isNotBlank()) {
+            playbackCommand(spokenCommand, query, androidSearch = true)
+            return
+        }
         val owner = withContext(Dispatchers.IO) {
             sessions.ensureLoaded()
             sessions.current?.playbackOwner
         } ?: return
         val player = connect()
         if (sessions.current?.playbackOwner != owner) return
-        if (query.isBlank()) {
-            // Generic assistant "play" and pinned shortcuts resume the queue via Media3.
-            player.sendCustomCommand(resumeCommand, Bundle().apply { putString("owner", owner) }).await()
-            return
-        }
-        val request = MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()
-        player.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
-        player.prepare()
-        player.play()
+        player.sendCustomCommand(resumeCommand, Bundle().apply { putString("owner", owner) }).await()
     }
 
-    /** Explicit app action. A voice request can arrive without an activity to release a controller. */
-    suspend fun resumeOrSwitchPlaylist(): Boolean = withContext(Dispatchers.Main.immediate) {
+    /** True only when the service accepted a named selection from this account's synced library. */
+    suspend fun playSpokenRequest(text: String): Boolean = playbackCommand(spokenCommand, text)
+
+    suspend fun resumeOrSwitchPlaylist(): Boolean = playbackCommand(smartCommand)
+
+    /** An explicit request can arrive without an activity to release a controller. */
+    private suspend fun playbackCommand(
+        command: SessionCommand,
+        text: String? = null,
+        androidSearch: Boolean = false,
+    ): Boolean = withContext(Dispatchers.Main.immediate) {
+        if (text != null && (inRoom || text.isBlank() || text.length > MAX_MUSIC_REQUEST)) return@withContext false
         val paired = withContext(Dispatchers.IO) { sessions.current } ?: return@withContext false
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
         try {
             val remote = future.await()
-            if (sessions.current?.token != paired.token) return@withContext false
+            if (sessions.current?.token != paired.token || (text != null && inRoom)) return@withContext false
             val args = Bundle().apply {
                 putString("owner", paired.playbackOwner)
                 putString("account", paired.accountOwner)
+                if (text != null) {
+                    putString("query", text)
+                    putBoolean("androidSearch", androidSearch)
+                }
             }
-            remote.sendCustomCommand(smartCommand, args).await().resultCode == SessionResult.RESULT_SUCCESS
+            remote.sendCustomCommand(command, args).await().resultCode == SessionResult.RESULT_SUCCESS
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

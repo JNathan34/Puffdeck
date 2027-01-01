@@ -176,9 +176,8 @@ internal fun DevicesSection(actions: SettingsActions) {
             when {
                 remoteOn -> link?.stopRemote()
                 !supported -> controls()
-                !status.linked || !context.nearbyGranted() -> sheet = DeviceSheet.Connect
-                !status.connected -> openMeta()
-                else -> sheet = DeviceSheet.Remote
+                status.linked && context.nearbyGranted() && !status.connected -> openMeta()
+                else -> sheet = DeviceSheet.Connect
             }
         })
     val destination = when {
@@ -214,13 +213,22 @@ internal fun DevicesSection(actions: SettingsActions) {
                     DeviceSheet.Connect -> {
                         if (status.linked && context.nearbyGranted()) {
                             Hint(if (status.connected) "Connected through Meta AI" else "Paired in Meta AI · Offline")
+                            if (link != null && !remoteOn) {
+                                GlassesRequestOptions(link, dismiss = { sheet = null })
+                                HorizontalDivider()
+                            }
                             DeviceRow(R.drawable.output_glasses, "Open Meta AI", "Glasses and gesture settings", ::openMeta)
+                            if (status.connected && !remoteOn) DeviceRow(DowntifyIcons.Graphic, "Capture button", "Optional music remote") {
+                                sheet = DeviceSheet.Remote
+                            }
                             TextButton(onClick = { request(true) }, enabled = !status.pending && !remoteOn) {
                                 Text("Disconnect Simply Sound", color = colors.error)
                             }
                         } else {
-                            Hint("Pair in Meta AI to use the capture button for music. The Spotify Tap gesture stays with Meta.")
-                            if (!BuildConfig.META_BETA) {
+                            Hint("Connect through Meta AI to request music from your library. Meta controls Assign defaults and the Music touchpad shortcut.")
+                            if (BuildConfig.META_BETA) {
+                                Hint("Accept the Simply Sound beta invite for your Meta account and turn off Developer Mode before connecting.")
+                            } else {
                                 Text("Developer Mode", fontWeight = FontWeight.Bold)
                                 Hint("In Meta AI, go to App info and tap App version five times. Turn on Developer Mode for your glasses.")
                                 Hint("Connecting may replace another developer app, such as Dotcha. Bluetooth controls work without this step.")
@@ -396,7 +404,7 @@ internal fun GlassesCard(
         device != null -> "Bluetooth connected"
         profile.name.isNotEmpty() -> "Bluetooth disconnected"
         !supported -> "Bluetooth controls"
-        else -> "Use your glasses as a remote"
+        else -> "Request music from your library"
     }
     Surface(Modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(26.dp), color = colors.surfaceContainer) {
         Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
@@ -414,7 +422,7 @@ internal fun GlassesCard(
                     Text(detail, color = if (status.connected || playing) colors.primary else colors.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                if (status.linked) IconButton(onClick = manage) {
+                if (status.linked && (!status.connected || remoteOn)) IconButton(onClick = manage) {
                     Icon(painterResource(DowntifyIcons.Settings), "Manage Meta AI")
                 }
             }
@@ -425,7 +433,7 @@ internal fun GlassesCard(
                     !supported -> "Bluetooth controls"
                     !status.linked -> "Connect Meta AI"
                     !status.connected -> "Open Meta AI"
-                    else -> "Set up remote"
+                    else -> "Music controls"
                 })
             }
         }

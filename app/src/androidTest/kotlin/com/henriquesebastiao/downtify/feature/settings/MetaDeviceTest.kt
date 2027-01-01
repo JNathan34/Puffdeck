@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 /** The kit loads Meta's ARM64 Android native libraries when pairing a virtual device. */
 @RunWith(AndroidJUnit4::class)
 class MetaDeviceTest {
-    @Test fun captureHoldInAnExplicitSession() {
+    @Test fun captureHoldAndOneShotRequestInSeparateSessions() {
         assumeTrue(supportsMeta)
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -56,6 +56,14 @@ class MetaDeviceTest {
                     session.cancelAndJoin()
                     input.capture(CapturePressType.HOLD)
                     assertEquals(1, holds)
+                    val speech = pair.services.speech
+                    val listening = CompletableDeferred<Unit>()
+                    val spoken = async { requestFromGlasses { listening.complete(Unit) } }
+                    listening.await()
+                    speech.simulateTranscription("Play a", false, .75f)
+                    speech.simulateTranscription("Play album Sunrise", true, .98f)
+                    assertEquals("Play album Sunrise", spoken.await())
+                    while (speech.isListening) delay(10)
                     pair.powerOff()
                 }
             } finally {

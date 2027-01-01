@@ -10,6 +10,8 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import com.henriquesebastiao.downtify.feature.settings.supportsMeta
 import com.henriquesebastiao.downtify.feature.settings.MetaRemote
+import com.henriquesebastiao.downtify.feature.settings.MetaRegistrationHost
+import com.henriquesebastiao.downtify.feature.settings.GlassesRequestHost
 import com.henriquesebastiao.downtify.feature.settings.MetaVoice
 import android.provider.MediaStore
 import android.util.Log
@@ -107,6 +109,10 @@ class MainActivity : ComponentActivity() {
                     val scan by viewModel.browserScan.collectAsStateWithLifecycle()
                     if (scan == null) com.henriquesebastiao.downtify.updates.UpdatePrompt()
                 }
+                if (supportsMeta) {
+                    if (BuildConfig.META_BETA) MetaRegistrationHost(glasses, this@MainActivity)
+                    GlassesRequestHost(glasses.requests)
+                }
             }
         }
     }
@@ -120,12 +126,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
-        if (BuildConfig.META_BETA && supportsMeta && intent != null &&
-            glasses.initialize() && MetaVoice.handle(intent, player::resumeOrSwitchPlaylist)) return
+        if (BuildConfig.META_BETA && supportsMeta && intent != null) {
+            if (glasses.handleRegistration(intent)) return
+            if (glasses.initialize() && MetaVoice.handle(intent, glasses::onVoiceLaunch)) return
+        }
         val peer = intent?.getIntExtra(EXTRA_CHAT, 0) ?: 0
         if (peer > 0 && intent != null) {
             viewModel.chatTarget.value = ChatTarget(peer, intent.getStringExtra(EXTRA_OWNER).orEmpty())

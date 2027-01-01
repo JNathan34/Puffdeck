@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.feature.settings
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -18,6 +19,7 @@ import com.henriquesebastiao.downtify.core.player.OutputState
 import com.henriquesebastiao.downtify.core.player.GlassesControls
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.meta.wearable.dat.core.Wearables
+import com.meta.wearable.dat.core.registration.RegistrationRequest
 import com.meta.wearable.dat.core.selectors.AutoDeviceSelector
 import com.meta.wearable.dat.core.selectors.SpecificDeviceSelector
 import com.meta.wearable.dat.core.session.DeviceSessionState
@@ -109,9 +111,22 @@ internal class MetaRemote @Inject constructor(
     private var remote: Job? = null
     private var selected: DeviceIdentifier? = null
     private var visible = false
+    val registrations = MetaRegistrations()
+    val requests = GlassesRequests(app, sessions, player, viewModelScope) {
+        !status.pending && remote?.isCompleted != false && app.nearbyGranted()
+    }
 
-    fun initialize(): Boolean {
-        if (!app.nearbyGranted()) return false
+    suspend fun onVoiceLaunch(): Boolean {
+        // The activity is already open. Only an opted-in user can start a separate music request.
+        requests.onVoiceLaunch()
+        return true
+    }
+
+    fun initialize(): Boolean = app.nearbyGranted() && prepareSdk()
+
+    // DAT must be initialized to recognize an incoming request, even before the
+    // wearer has granted Nearby devices. Only the confirmed flow uses Bluetooth.
+    private fun prepareSdk(): Boolean {
         if (initialized) return true
         try {
             Wearables.initialize(app).onFailure { error, _ ->
@@ -130,6 +145,7 @@ internal class MetaRemote @Inject constructor(
         visible = true
         if (!app.nearbyGranted()) {
             stopRemote()
+            requests.disable()
             status = MetaStatus()
         } else if (preferences.getBoolean("requested", false) && initialize()) observe()
     }
@@ -164,7 +180,10 @@ internal class MetaRemote @Inject constructor(
                 if (selected != id || !linked) stopRemote()
                 selected = id
                 if ((linked && !unlinking) || (state == RegistrationState.AVAILABLE && unlinking)) {
-                    if (!linked) preferences.edit().remove("requested").apply()
+                    if (!linked) {
+                        preferences.edit().remove("requested").apply()
+                        requests.disable()
+                    }
                     if (status.pending) finishRequest("")
                 }
                 if (id == null) return@collectLatest
@@ -186,12 +205,43 @@ internal class MetaRemote @Inject constructor(
 
     private var unlinking = false
 
+    fun handleRegistration(intent: Intent): Boolean {
+        if (!prepareSdk()) return false
+        return try {
+            Wearables.handleIntent(intent) { registrations.offer(it, status.pending) }
+                .fold({ it }, { error, _ ->
+                    status = status.copy(message = error.getLocalizedDescription(app))
+                    true // A rejected registration is never a playback or sign-in request.
+                })
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun confirmRegistration(incoming: RegistrationRequest, activity: Activity) {
+        if (status.pending || activity.isFinishing || activity.isDestroyed || !initialize()) {
+            registrations.cancel(incoming)
+            return
+        }
+        if (registrations.take(incoming)) beginRegistration(activity, remove = false, incoming = incoming)
+    }
+
+    override fun onCleared() {
+        registrations.pending?.let(registrations::cancel)
+        super.onCleared()
+    }
+
     fun register(activity: Activity, remove: Boolean = false) {
-        if (status.pending || !initialize()) return
+        if (registrations.pending != null || status.pending || !initialize()) return
+        beginRegistration(activity, remove, incoming = null)
+    }
+
+    private fun beginRegistration(activity: Activity, remove: Boolean, incoming: RegistrationRequest?) {
         unlinking = remove
+        requests.disable()
         stopRemote()
         observe()
-        if (status.linked != remove) return
+        if (incoming == null && status.linked != remove) return
         preferences.edit().putBoolean("requested", true).apply()
         status = status.copy(pending = true, message = "")
         request = viewModelScope.launch {
@@ -199,7 +249,17 @@ internal class MetaRemote @Inject constructor(
             finishRequest("Meta AI hasn’t confirmed. Open Meta AI and try again.")
         }
         try {
-            if (remove) Wearables.startUnregistration(activity) else Wearables.startRegistration(activity)
+            when {
+                incoming != null -> {
+                    val result = incoming.continueRegistration(activity)
+                    result.onFailure { error, _ -> finishRequest(error.getLocalizedDescription(app)) }
+                    if (result.isSuccess && Wearables.registrationState.value == RegistrationState.REGISTERED) {
+                        finishRequest("")
+                    }
+                }
+                remove -> Wearables.startUnregistration(activity)
+                else -> Wearables.startRegistration(activity)
+            }
         } catch (_: Exception) {
             finishRequest("Check Meta AI and try again.")
         }
@@ -219,7 +279,7 @@ internal class MetaRemote @Inject constructor(
     fun startRemote() {
         val id = selected ?: return
         val owner = sessions.current?.token ?: return
-        if (remote?.isCompleted == false || !status.connected || !app.nearbyGranted()) return
+        if (requests.busy || remote?.isCompleted == false || !status.connected || !app.nearbyGranted()) return
         val profile = GlassesControls.profile.value
         val output = profile.connected(AudioOutputs.state.value.devices) ?: return
         if (AudioOutputs.state.value.playing && !profile.active(AudioOutputs.state.value)) {

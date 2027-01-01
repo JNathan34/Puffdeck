@@ -10,9 +10,9 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 83
-        versionName = "0.11.15"
-        // A Wearables Developer Center beta has its own package and signing identity.
+        versionCode = 84
+        versionName = "0.11.16"
+        // A test channel must match the installed package and signing certificate.
         val metaId = providers.gradleProperty("mwdat_application_id").orNull?.ifBlank { null } ?: "0"
         val metaToken = providers.gradleProperty("mwdat_client_token").orNull?.ifBlank { null } ?: "0"
         require((metaId == "0") == (metaToken == "0")) { "Configure both Meta beta values or neither" }
@@ -91,6 +91,7 @@ dependencies {
 
     implementation("com.meta.wearable:mwdat-core:1.2.0")
     implementation("com.meta.wearable:mwdat-inputs:1.2.0")
+    implementation("com.meta.wearable:mwdat-speech:1.2.0")
     debugImplementation("com.meta.wearable:mwdat-mockdevice:1.2.0")
 
     testImplementation(libs.junit)

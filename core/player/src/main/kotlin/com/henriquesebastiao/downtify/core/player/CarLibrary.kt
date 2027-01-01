@@ -10,8 +10,8 @@ import java.util.Locale
 /** Immutable index rebuilt on local library changes, never on each car browse request. */
 internal class CarLibrary(
     val snapshot: LibrarySnapshot,
-    playlists: List<Playlist>,
-    likedIds: List<String>,
+    val playlists: List<Playlist>,
+    val likedIds: List<String>,
     offlineIds: Set<String>,
     private val shuffleTitle: String = "Shuffle all",
 ) {

@@ -48,6 +48,7 @@ import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.PlayQueue
 import com.henriquesebastiao.downtify.core.model.StreamIds
 import com.henriquesebastiao.downtify.core.network.di.StreamingClient
+import com.henriquesebastiao.downtify.core.network.session.Session
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -98,6 +99,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var podcasts: PodcastsRepository
 
     @Inject lateinit var sessions: SessionStore
+
+    @Inject lateinit var appPlayer: dagger.Lazy<PlayerController>
 
     @Inject lateinit var catalog: CatalogRepository
 
@@ -379,14 +382,28 @@ class PlaybackService : MediaLibraryService() {
     private inner class SessionCallback : CarBrowser(this@PlaybackService, library, offline, sessions, artwork, scope) {
         private val switcher = PlaylistSwitcher(library, recents, sessions)
 
-        private suspend fun resumeOrSwitch(player: Player, request: Bundle?, active: () -> Boolean): Boolean {
-            val saved = persistence ?: return false
+        private suspend fun queueSession(request: Bundle?): Session? {
+            val saved = persistence ?: return null
             saved.awaitReady()
-            val paired = sessions.current ?: return false
-            if (saved.queueSession?.token != paired.token) return false
+            val paired = sessions.current ?: return null
+            if (saved.queueSession?.token != paired.token) return null
             if (request != null && (request.getString("owner") != paired.playbackOwner ||
-                    request.getString("account") != paired.accountOwner)) return false
+                    request.getString("account") != paired.accountOwner)) return null
+            return paired
+        }
+
+        private suspend fun resumeOrSwitch(player: Player, request: Bundle?, active: () -> Boolean): Boolean {
+            val paired = queueSession(request) ?: return false
             return switcher.run(player, paired, active)
+        }
+
+        private suspend fun playRequest(player: Player, args: Bundle): Boolean {
+            val query = args.getString("query") ?: return false
+            val paired = queueSession(args) ?: return false
+            val catalog = awaitIndex() ?: return false
+            return switcher.playNamed(player, paired, catalog, query, args.getBoolean("androidSearch")) {
+                !appPlayer.get().inRoom
+            }
         }
 
         override fun onMediaButtonEvent(
@@ -458,7 +475,7 @@ class PlaybackService : MediaLibraryService() {
             commands.add(likeCommand)
             notificationCommands.values.forEach { commands.add(it) }
             if (own(controller)) {
-                commands.add(widgetCommand).add(resumeCommand).add(smartCommand)
+                commands.add(widgetCommand).add(resumeCommand).add(smartCommand).add(spokenCommand)
                     .add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
@@ -477,6 +494,12 @@ class PlaybackService : MediaLibraryService() {
             }
             if (!own(controller) && customCommand.customAction != ACTION_TOGGLE_LIKE) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            if (customCommand.customAction == spokenCommand.customAction) {
+                return scope.future {
+                    if (playRequest(session.player, args)) SessionResult(SessionResult.RESULT_SUCCESS)
+                    else SessionResult(SessionError.ERROR_INVALID_STATE)
+                }
             }
             if (customCommand.customAction == smartCommand.customAction) {
                 return scope.future {

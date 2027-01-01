@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.items
@@ -222,7 +223,14 @@ internal fun AddFriendScreen(
                         Text("Search unavailable. Check your connection and server version.")
                         TextButton(onClick = { retry++ }) { Text("Retry") }
                     }
-                    results == null -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                    results == null -> item(key = "friend-search-loading") {
+                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(32.dp).semantics { contentDescription = "Searching for friends" },
+                                strokeWidth = 3.dp,
+                            )
+                        }
+                    }
                     results.isNullOrEmpty() -> item { Text("No matching usernames. Try a shorter name.") }
                     else -> items(results.orEmpty(), key = { it.id }) { match ->
                         val status = people.find { it.id == match.id }?.state ?: match.state

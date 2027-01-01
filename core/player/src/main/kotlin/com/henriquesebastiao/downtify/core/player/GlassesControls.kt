@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal val resumeCommand = SessionCommand("uk.plexpoint.puffdeck.RESUME_QUEUE", Bundle.EMPTY)
 internal val smartCommand = SessionCommand("uk.plexpoint.puffdeck.RESUME_OR_SWITCH_PLAYLIST", Bundle.EMPTY)
+internal val spokenCommand = SessionCommand("uk.plexpoint.puffdeck.PLAY_LIBRARY_REQUEST", Bundle.EMPTY)
 
 internal fun resumeQueue(player: Player): Boolean {
     if (player.mediaItemCount == 0) return false

@@ -361,7 +361,7 @@ internal open class CarBrowser(
         }
     }
 
-    private suspend fun awaitIndex(): CarLibrary? {
+    protected suspend fun awaitIndex(): CarLibrary? {
         current()?.let { return it }
         if (sessions.current == null) return null
         val expected = sessions.current?.artworkOwner

@@ -311,6 +311,33 @@ class SocialProfileTest {
     }
 
     @Test
+    fun friendSearchSpinnerIsCenteredUntilTheRequestFinishes() {
+        val response = kotlinx.coroutines.CompletableDeferred<List<Person>>()
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                CompositionLocalProvider(com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset provides 64.dp) {
+                    AddFriendScreen(emptyList(), false, "", {}, { response.await() }, { _, _ -> })
+                }
+            }
+        }
+        val spinner = compose.onNodeWithContentDescription("Searching for friends")
+        spinner.assertDoesNotExist()
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput("alex")
+        compose.mainClock.advanceTimeBy(800)
+        spinner.assertIsDisplayed().assertWidthIsEqualTo(32.dp).assertHeightIsEqualTo(32.dp)
+        val center = spinner.fetchSemanticsNode().boundsInRoot.center
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertEquals(screen.center.x, center.x, 1f)
+        assertEquals((field.fetchSemanticsNode().boundsInRoot.bottom + screen.bottom - 64f) / 2f, center.y, 1f)
+        screenshot("friend-search-loading")
+        response.complete(listOf(Person(5, "Alex Rivera", "new", "alex")))
+        compose.waitForIdle()
+        spinner.assertDoesNotExist()
+        compose.onNodeWithText("Alex Rivera").assertIsDisplayed()
+    }
+
+    @Test
     fun searchAsYouTypeAndRequest() {
         var invited = 0
         val users = listOf(Person(5, "Alex Rivera", "new", "alex"),
