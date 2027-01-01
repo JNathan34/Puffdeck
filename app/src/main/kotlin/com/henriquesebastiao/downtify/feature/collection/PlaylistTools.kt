@@ -1,7 +1,7 @@
 package com.henriquesebastiao.downtify.feature.collection
 
+import com.henriquesebastiao.downtify.feature.share.*
 import android.content.ContentResolver
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -25,22 +25,18 @@ import coil3.compose.AsyncImage
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
-import com.henriquesebastiao.downtify.core.network.dto.PlaylistAudience
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
-import com.henriquesebastiao.downtify.core.network.dto.PlaylistSharing
 import com.henriquesebastiao.downtify.feature.social.photoJpeg
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import kotlinx.coroutines.*
 import retrofit2.HttpException
 
-internal enum class PlaylistPanel { Menu, Edit, Share }
+internal enum class PlaylistPanel { Menu, Edit }
 
 internal class PlaylistTools(private val library: LibraryRepository, private val scope: CoroutineScope) {
     var panel by mutableStateOf<PlaylistPanel?>(null)
         private set
     var details by mutableStateOf<PlaylistDto?>(null)
-        private set
-    var audience by mutableStateOf<PlaylistAudience?>(null)
         private set
     var busy by mutableStateOf(false)
         private set
@@ -49,7 +45,6 @@ internal class PlaylistTools(private val library: LibraryRepository, private val
     var title by mutableStateOf("")
     var photo by mutableStateOf<ByteArray?>(null)
     var reset by mutableStateOf(false)
-    var selected by mutableStateOf(setOf<String>())
     private var loading: Job? = null
 
     fun close() {
@@ -66,17 +61,12 @@ internal class PlaylistTools(private val library: LibraryRepository, private val
         close()
         panel = which
         details = null
-        audience = null
         reset = false
         loading = scope.launch {
             try {
                 val current = previous ?: library.playlistDetails(name)
                 title = current.toModel().title
                 details = current
-                selected = current.sharedWith.toSet()
-                if (which == PlaylistPanel.Share && current.mine && current.visibility != "public") {
-                    audience = library.playlistAudience()
-                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -123,14 +113,6 @@ internal class PlaylistTools(private val library: LibraryRepository, private val
             library.updatePlaylist(info.name, name, photo, reset)
         }
     }
-
-    fun share() {
-        val info = details?.takeIf { it.mine && it.visibility != "public" } ?: return
-        val recipients = selected.toList()
-        submit("Could not update access. Check the server sharing settings.") {
-            library.sharePlaylist(PlaylistSharing(info.name, if (recipients.isEmpty()) "private" else "shared", recipients))
-        }
-    }
 }
 
 @Composable
@@ -153,6 +135,7 @@ internal fun PlaylistSheets(
     val panel = tools.panel ?: return
     val info = tools.details
     val context = LocalContext.current
+    val share = LocalShare.current
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) tools.choose(context.contentResolver, uri)
     }
@@ -164,7 +147,6 @@ internal fun PlaylistSheets(
             Text(when (panel) {
                 PlaylistPanel.Menu -> list.title
                 PlaylistPanel.Edit -> "Edit playlist"
-                PlaylistPanel.Share -> "Share playlist"
             }, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (tools.busy || info == null && tools.error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
             tools.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -180,7 +162,10 @@ internal fun PlaylistSheets(
                                 download()
                             }
                         }
-                        Option(R.drawable.ic_player_share, "Share playlist") { tools.open(PlaylistPanel.Share, list.name) }
+                        Option(R.drawable.ic_player_share, "Share playlist") {
+                            tools.close()
+                            share(MusicShare.collection(state))
+                        }
                         if (state.tracks.isNotEmpty() || inJam) {
                             Option(DowntifyIcons.Graphic, stringResource(if (inJam) R.string.open_jam else R.string.start_jam)) {
                                 tools.close()
@@ -212,46 +197,6 @@ internal fun PlaylistSheets(
                     Button(onClick = tools::save, enabled = !tools.busy && tools.title.isNotBlank() &&
                         (tools.title.trim() != list.title || tools.photo != null || tools.reset),
                         modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Save changes") }
-                }
-                PlaylistPanel.Share -> {
-                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Option(R.drawable.ic_player_share, "Share track list") {
-                            val text = buildString {
-                                appendLine(list.title)
-                                for (track in state.tracks) {
-                                    if (length > 48000) { appendLine("..."); break }
-                                    appendLine(track.displayTitle + " - " + track.displayArtist)
-                                }
-                            }
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND)
-                                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
-                        }
-                    }
-                    val audience = tools.audience
-                    when {
-                        info?.visibility == "public" -> Text("Everyone on your server can already open this playlist.")
-                        info?.mine == false -> Text("Only the owner can change who has access.")
-                        audience?.enabled == false -> Text("Playlist sharing is switched off on this server.")
-                        audience != null -> {
-                            Text("On this server", style = MaterialTheme.typography.titleMedium)
-                            Text("Selected listeners can open this playlist in their Library.",
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (audience.usernames.isEmpty()) Text("There are no other listeners yet.")
-                            for (name in audience.usernames) {
-                                val checked = name in tools.selected
-                                Row(Modifier.fillMaxWidth().clickable(enabled = !tools.busy) {
-                                    tools.selected = if (checked) tools.selected - name else tools.selected + name
-                                }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked, null)
-                                    Text(name, Modifier.padding(start = 12.dp))
-                                }
-                            }
-                            Button(onClick = tools::share, enabled = !tools.busy && tools.selected != info?.sharedWith?.toSet(),
-                                modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                                Text(if (tools.selected.isEmpty()) "Make private" else "Save access")
-                            }
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(12.dp))

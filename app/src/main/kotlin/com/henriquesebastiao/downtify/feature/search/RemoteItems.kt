@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.search
 
+import com.henriquesebastiao.downtify.feature.share.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -149,10 +150,23 @@ private fun RemoteSongMenu(
     onToggleLike: (Track) -> Unit,
     onShowLyrics: (Track) -> Unit,
 ) {
+    val share = LocalShare.current
     var open by remember { mutableStateOf(false) }
     Box {
         CircleButton(DowntifyIcons.MoreVert, stringResource(R.string.track_more, song.title), { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (libraryTrack != null || song.url.startsWith("https://")) {
+                DropdownMenuItem(
+                    text = { Text("Share song") },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_player_share), null) },
+                    onClick = {
+                        open = false
+                        share(libraryTrack?.let { MusicShare.song(it) } ?: MusicShare(
+                            ShareKind.Song, song.id, song.title, song.artist, coverUrl = song.coverUrl, catalogUrl = song.url,
+                        ))
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.search_similar, song.title)) },
                 leadingIcon = { Icon(painterResource(DowntifyIcons.Explore), contentDescription = null) },
@@ -400,6 +414,20 @@ internal fun LinkHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+        }
+        if (link.kind != LinkKind.Artist && link.url.startsWith("https://")) {
+            val share = LocalShare.current
+            val kind = when (link.kind) {
+                LinkKind.Album -> ShareKind.Album
+                LinkKind.Playlist -> ShareKind.Playlist
+                else -> ShareKind.Song
+            }
+            androidx.compose.material3.TextButton(onClick = {
+                share(MusicShare(kind, link.url, link.name, link.subtitle, coverUrl = link.coverUrl, catalogUrl = link.url))
+            }) {
+                Icon(painterResource(R.drawable.ic_player_share), null, Modifier.size(20.dp))
+                Text("Share " + kind.label.lowercase(), Modifier.padding(start = Spacing.sm))
             }
         }
         if (link.tracks.size > 1) {

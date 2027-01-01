@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.36", "Share music with friends",
+        improved = "Search your friends, send songs, albums and playlists to recent chats, or copy a link and share it in another app.",
+    ),
+    VersionEntry(
         "0.10.35", "One player for every home screen",
         improved = "Resize the widget in either direction. It picks up the colours of your cover art and makes room for playable albums as it grows.",
     ),

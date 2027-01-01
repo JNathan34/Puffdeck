@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.ui
 
+import com.henriquesebastiao.downtify.feature.share.*
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -146,7 +147,7 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
             is AppState.SignedIn -> {
                 CompositionLocalProvider(LocalCoverUrls provides remember(state.baseUrl) { CoverUrls(state.baseUrl) }) {
-                    MainShell(viewModel)
+                    ShareHost { MainShell(viewModel) }
                 }
             }
         }
@@ -362,8 +363,12 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             )
         }
         composable<FriendsRoute> {
-            SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
-                openProfile = { navController.navigate(ProfileRoute(it)) })
+            CompositionLocalProvider(LocalOpenCollection provides { item ->
+                if (item.playlist) toPlaylist(item.id) else toAlbum(item.id)
+            }) {
+                SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
+                    openProfile = { navController.navigate(ProfileRoute(it)) })
+            }
         }
         composable<ProfileRoute> {
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)

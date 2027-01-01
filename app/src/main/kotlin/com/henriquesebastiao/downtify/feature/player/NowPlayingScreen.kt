@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.player
 
+import com.henriquesebastiao.downtify.feature.share.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,6 +128,7 @@ fun NowPlayingScreen(
         artistCredits(track, stream, libraryTrack)
     }
     val coverUrl = playingCoverUrl(state, ServerUrls.COVER_LARGE)
+    val share = LocalShare.current
 
     CoverTheme(playingCoverUrl(state)) {
         val scheme = MaterialTheme.colorScheme
@@ -199,6 +201,16 @@ fun NowPlayingScreen(
                 if (menu) {
                     PlayerMenu(
                         title, artist, song = episode == null,
+                        share = {
+                            val local = track ?: libraryTrack
+                            when {
+                                episode != null -> share(MusicShare(ShareKind.Episode, episode.showId.toString(),
+                                    title, artist, coverUrl = coverUrl))
+                                local != null -> share(MusicShare.song(local))
+                                stream != null -> share(MusicShare(ShareKind.Song, stream.videoId,
+                                    title, artist, coverUrl = coverUrl, videoId = stream.videoId))
+                            }
+                        },
                         lyrics = episode == null && (stream == null || hasLibraryCopy),
                         jam = track != null, seconds = sleepSeconds, actions = actions,
                         dismiss = { menu = false }, timer = { timerOpen = true }, devices = { devices = true },

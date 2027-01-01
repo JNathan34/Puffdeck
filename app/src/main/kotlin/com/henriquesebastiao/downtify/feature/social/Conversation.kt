@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import androidx.compose.foundation.layout.*
+import com.henriquesebastiao.downtify.feature.share.*
+import com.henriquesebastiao.downtify.core.model.CatalogLinks
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -262,6 +264,17 @@ private fun Bubble(
 ) {
     val scheme = MaterialTheme.colorScheme
     val mine = entry.mine
+    val server = LocalShareServer.current
+    val openCollection = LocalOpenCollection.current
+    val shared = remember(entry, server) {
+        if (entry.kind == "text") sharedCollection(entry.body, server) else null
+    }
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    val web = remember(entry, server) {
+        entry.body.substringAfterLast('\n').takeIf {
+            entry.kind == "text" && (CatalogLinks.isLink(it) || server.isNotEmpty() && it.startsWith(server + "/podcasts/show?"))
+        }
+    }
     val stamp = remember(entry.time) {
         val day = DateFormat.getDateInstance(DateFormat.SHORT)
         val date = Date(entry.time)
@@ -278,13 +291,24 @@ private fun Bubble(
                     when (entry.kind) {
                         "video", "photo", "gif" -> view()
                         "song" -> track?.let(play)
+                        "text" -> if (shared != null) openCollection(shared) else if (web != null) {
+                            runCatching { links.openUri(web) }
+                        }
                         else -> Unit
                     }
                 },
             )) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (entry.kind) {
-                    "text" -> Text(entry.body)
+                    "text" -> if (shared != null) {
+                        Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(painterResource(if (shared.playlist) DowntifyIcons.Playlist else DowntifyIcons.Album), null)
+                            Identity(entry.body.substringBefore('\n').takeUnless { it == entry.body } ?: shared.id,
+                                if (shared.playlist) "Open playlist" else "Open album")
+                            Icon(painterResource(DowntifyIcons.ChevronRight), null)
+                        }
+                    } else Text(entry.body)
                     "song" -> Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(painterResource(DowntifyIcons.Song), null)

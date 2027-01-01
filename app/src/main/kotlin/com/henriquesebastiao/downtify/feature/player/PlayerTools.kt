@@ -1,6 +1,5 @@
 package com.henriquesebastiao.downtify.feature.player
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,8 +85,8 @@ internal fun ArtistPicker(credits: List<ArtistCredit>, dismiss: () -> Unit, open
 internal fun PlayerMenu(
     title: String, artist: String, song: Boolean, lyrics: Boolean, jam: Boolean,
     seconds: Int, actions: NowPlayingActions, dismiss: () -> Unit, timer: () -> Unit, devices: () -> Unit,
+    share: () -> Unit,
 ) {
-    val context = LocalContext.current
     PuffSheet(dismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Column(Modifier.padding(start = 12.dp, bottom = 16.dp, end = 12.dp)) {
@@ -111,11 +109,7 @@ internal fun PlayerMenu(
                             if (label == R.string.sleep_timer && seconds > 0) Text(formatDuration(seconds.toDouble()))
                         }
                     }
-                    option(R.drawable.ic_player_share, R.string.player_share) {
-                        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, listOf(title, artist).filter(String::isNotBlank).joinToString(" - "))
-                        context.startActivity(Intent.createChooser(share, null))
-                    }
+                    option(R.drawable.ic_player_share, R.string.player_share, share)
                     if (lyrics) option(DowntifyIcons.Lyrics, R.string.player_lyrics, actions.onOpenLyrics)
                     if (song) option(DowntifyIcons.Queue, R.string.player_queue, actions.onOpenQueue)
                     if (jam) option(DowntifyIcons.Graphic, if (actions.inJam) R.string.open_jam else R.string.start_jam, actions.onJam)

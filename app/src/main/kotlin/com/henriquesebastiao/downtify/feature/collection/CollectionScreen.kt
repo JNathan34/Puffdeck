@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.collection
 
+import com.henriquesebastiao.downtify.feature.share.*
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -98,6 +99,7 @@ fun CollectionRoute(
     onJam: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val share = LocalShare.current
     var confirmRemove by remember { mutableStateOf(false) }
     val download: () -> Unit = { if (state.offline.kept) confirmRemove = true else viewModel.toggleOffline() }
     if (confirmRemove) {
@@ -125,7 +127,7 @@ fun CollectionRoute(
         ),
         modifier = modifier,
         onOptions = { state.playlist?.let { viewModel.tools.open(PlaylistPanel.Menu, it.name) } },
-        onShare = { state.playlist?.let { viewModel.tools.open(PlaylistPanel.Share, it.name) } },
+        onShare = { share(MusicShare.collection(state)) },
     )
 }
 
@@ -387,8 +389,8 @@ private fun Actions(
                 maxLines = 1, modifier = Modifier.widthIn(max = 68.dp),
             )
         }
-        if (state.playlist != null) IconButton(onClick = onShare) {
-            Icon(painterResource(R.drawable.ic_player_share), "Share playlist", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)
+        if (state.kind != CollectionKind.Liked) IconButton(onClick = onShare) {
+            Icon(painterResource(R.drawable.ic_player_share), if (state.playlist != null) "Share playlist" else "Share album", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)
         }
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onShuffle, enabled = state.tracks.isNotEmpty()) {

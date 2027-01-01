@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.ui.common
 
+import com.henriquesebastiao.downtify.feature.share.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -303,6 +304,7 @@ private data class TrackMenuColors(val container: Color, val content: Color)
 @Composable
 private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, colors: TrackMenuColors, compact: Boolean) {
     if (actions == TrackActions()) return
+    val share = LocalShare.current
     var open by remember { mutableStateOf(false) }
     Box {
         val label = stringResource(R.string.track_more, track.displayTitle)
@@ -357,6 +359,11 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                     },
                 )
             }
+            DropdownMenuItem(
+                text = { Text("Share song") },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_player_share), null) },
+                onClick = { open = false; share(MusicShare.song(track)) },
+            )
             if (track.albumId.isNotEmpty()) {
                 actions.onGoToAlbum?.let { go ->
                     DropdownMenuItem(

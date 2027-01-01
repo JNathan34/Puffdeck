@@ -35,7 +35,7 @@ Enter your server address on first launch. **Connect** opens the email and passw
 - **[App name and icon](docs/images/launcher.png)** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, sign-in and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
 - **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the device icon to choose an output, or tap the title to open Now Playing. After a restart the player restores the saved queue paused. If the queue is missing, it looks for the last counted song in this pairing’s local library.
-- **Now Playing** cycles through normal playback, shuffle and repeat one on the left. The three-dot menu includes a sleep timer, sharing the title and artist, lyrics, queue, audio output and Start a Jam for library songs. Scroll the hours, minutes and seconds wheels to choose when playback pauses.
+- **Now Playing** cycles through normal playback, shuffle and repeat one on the left. The three-dot menu includes a sleep timer, music sharing, lyrics, queue, audio output and Start a Jam for library songs. Scroll the hours, minutes and seconds wheels to choose when playback pauses.
 - **[Audio output](docs/images/output.png)** opens from either player. Choose a connected device or use Automatic to follow Android. The sheet shows where audio is playing when Android confirms a route. Icons use the device type and model name. If Android declines an app-only switch, Android 15+ can offer a second transfer for Bluetooth and phone audio. This changes system media output and only asks for Nearby devices when you choose that option. Android 14+ also provides a system picker fallback. Simply Sound does not discover separate Wi-Fi players or control Spotify Connect sessions.
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
 - **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
@@ -84,6 +84,12 @@ Long-press your home screen and select **Widgets → Simply Sound → Now playin
 The smallest size has a play or pause button. As you make more room, the player adds cover art, track details and skip controls. Wide layouts can also show playback mode and a heart for library songs. Tap the title or main artwork to open Now Playing.
 
 Large layouts show up to six other albums with artwork cached on this device. Recently played albums come first, followed by recent additions. Tap a cover to play that album from the first track. The colours follow the current cover. The examples above use sample artwork.
+
+## Share music
+
+Tap **Share** in Now Playing, the song menu or a collection. Search by name or username, select a friend and confirm with **Send**. The row only appears when you have confirmed friends and puts recent chats first. Sending your playlist to a friend grants them access while keeping existing listeners.
+
+**Copy link** and external apps leave permissions unchanged. Library links require access to your Simply Sound server. Update the web player to version 3002459d or later to open individual song links. WhatsApp and Snapchat come first when installed. If Snapchat cannot accept text directly, Simply Sound copies the link and opens Snapchat.
 
 ## Listen together
 
