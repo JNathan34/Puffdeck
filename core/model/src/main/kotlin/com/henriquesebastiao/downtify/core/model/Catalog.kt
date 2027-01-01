@@ -58,6 +58,14 @@ data class RemoteAlbum(
     val releaseType: String,
 )
 
+data class RemoteArtist(val id: String, val name: String, val coverUrl: String)
+
+data class ArtistProfile(
+    val bio: String,
+    val topSongs: List<RemoteSong>,
+    val related: List<RemoteArtist>,
+)
+
 enum class LinkKind { Track, Album, Playlist, Artist }
 
 /** What a pasted Spotify or YouTube Music link points at (`GET /api/url/resolve`). */

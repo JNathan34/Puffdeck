@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.21", "Explore artists",
+        added = "Search your library first, then explore artists, songs and releases beyond it. Open a release for the full tracklist.",
+    ),
+    VersionEntry(
         "0.10.20", "Swipe through Home",
         added = "Swipe left or right between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there.",
     ),

@@ -17,7 +17,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -46,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.ServerResult
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
@@ -78,6 +86,8 @@ data class SearchNavigation(
     val onSimilar: (artist: String, title: String) -> Unit = { _, _ -> },
     /** Open a server link (a release from an artist page) as a search. */
     val onOpenLink: (String) -> Unit = {},
+    val onCatalogArtist: (RemoteArtist) -> Unit = {},
+    val onBack: () -> Unit = {},
 )
 
 @Composable
@@ -85,6 +95,7 @@ fun SearchRoute(
     navigation: SearchNavigation,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
+    showArtist: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.queryText.collectAsStateWithLifecycle()
@@ -114,27 +125,32 @@ fun SearchRoute(
             )
         }
     }
-    SearchScreen(
-        query = query,
-        state = state,
-        navigation = navigation,
-        onQueryChange = viewModel::onQueryChange,
-        onFilterChange = viewModel::onFilterChange,
-        onPlaySong = viewModel::playSong,
-        trackActions = TrackActions(onAddToQueue = viewModel::addToQueue),
-        remote = RemoteActions(
-            onRetry = viewModel::retry,
-            onPlay = viewModel::playRemote,
-            onDownload = viewModel::download,
-            onDownloadAlbum = viewModel::downloadAlbum,
-            onDownloadLink = viewModel::downloadLink,
-            onPlayLink = viewModel::playLink,
-            onToggleLike = viewModel::toggleLike,
-            onShowLyrics = viewModel::showLyrics,
-        ),
-        snackbarHostState = snackbar,
-        modifier = modifier,
+    val remote = RemoteActions(
+        onRetry = viewModel::retry,
+        onPlay = viewModel::playRemote,
+        onDownload = viewModel::download,
+        onDownloadAlbum = viewModel::downloadAlbum,
+        onDownloadLink = viewModel::downloadLink,
+        onPlayLink = viewModel::playLink,
+        onToggleLike = viewModel::toggleLike,
+        onShowLyrics = viewModel::showLyrics,
     )
+    if (showArtist) {
+        CatalogArtistPage(state, navigation, remote, snackbar, modifier)
+    } else {
+        SearchScreen(
+            query = query,
+            state = state,
+            navigation = navigation,
+            onQueryChange = viewModel::onQueryChange,
+            onFilterChange = viewModel::onFilterChange,
+            onPlaySong = viewModel::playSong,
+            trackActions = TrackActions(onAddToQueue = viewModel::addToQueue),
+            remote = remote,
+            snackbarHostState = snackbar,
+            modifier = modifier,
+        )
+    }
     val lyrics by viewModel.lyricsFor.collectAsStateWithLifecycle()
     lyrics?.let {
         LyricsSheet(lyrics = it, onDismiss = viewModel::hideLyrics)
@@ -222,26 +238,32 @@ fun SearchScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 items(SearchFilter.entries) { filter ->
-                    val selected = filter == state.filter
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onFilterChange(filter) },
-                        label = { Text(stringResource(filter.label)) },
-                        leadingIcon = if (selected) {
-                            {
-                                Icon(
-                                    painterResource(DowntifyIcons.Check),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                    )
+                    SearchPill(stringResource(filter.label), filter == state.filter) { onFilterChange(filter) }
                 }
             }
-            Results(query, state, navigation, onPlaySong, trackActions, remote)
+            if (query == state.query) {
+                androidx.compose.runtime.key(query, state.filter) {
+                    Results(query, state, navigation, onPlaySong, trackActions, remote)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = if (selected) colors.primary else colors.surfaceContainerHigh,
+        contentColor = if (selected) colors.onPrimary else colors.onSurface,
+    ) {
+        Box(
+            Modifier.selectable(selected, role = Role.Tab, onClick = onClick)
+                .heightIn(min = 40.dp).widthIn(min = 40.dp).padding(horizontal = Spacing.sm),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -257,8 +279,9 @@ private fun Results(
 ) {
     val covers = LocalCoverUrls.current
     val results = state.results
-    val showServer = state.isLink || state.filter == SearchFilter.All || state.filter == SearchFilter.Songs ||
-        state.filter == SearchFilter.Albums
+    val showServer = state.isLink || state.filter != SearchFilter.Playlists
+    val artists = (state.artistResults as? ServerResult.Ok)?.value.orEmpty()
+    val profiles = results.profileMatches(artists)
     when {
         query.isBlank() -> EmptyState(
             icon = DowntifyIcons.Search,
@@ -275,11 +298,34 @@ private fun Results(
             contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
             verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
         ) {
-            if (!results.isEmpty) {
+            if (!state.isLink) {
                 item(key = "library") { SectionTitle(stringResource(R.string.search_in_library)) }
+                if (results.isEmpty) {
+                    item { StatusLine(stringResource(R.string.search_no_results, query)) }
+                }
+            }
+            items(results.artists, key = { "artist:${it.id}" }) { artist ->
+                CoverItem(
+                    compact = true,
+                    modifier = Modifier.padding(horizontal = Spacing.screen),
+                    title = artist.name,
+                    subtitle = stringResource(
+                        R.string.album_subtitle,
+                        stringResource(R.string.search_kind_artist),
+                        artistSubtitle(artist),
+                    ),
+                    coverUrl = covers.track(artist.coverTrackId, ServerUrls.COVER_SMALL),
+                    onClick = {
+                        val profile = profiles[artist.id]
+                        if (profile == null) navigation.onArtist(artist.id) else navigation.onCatalogArtist(profile)
+                    },
+                    round = true,
+                    placeholderIcon = DowntifyIcons.Artist,
+                )
             }
             items(results.albums, key = { "album:${it.id}" }) { album ->
                 CoverItem(
+                    compact = true,
                     modifier = Modifier.padding(horizontal = Spacing.screen),
                     title = album.title,
                     subtitle = stringResource(
@@ -291,23 +337,9 @@ private fun Results(
                     onClick = { navigation.onAlbum(album.id) },
                 )
             }
-            items(results.artists, key = { "artist:${it.id}" }) { artist ->
-                CoverItem(
-                    modifier = Modifier.padding(horizontal = Spacing.screen),
-                    title = artist.name,
-                    subtitle = stringResource(
-                        R.string.album_subtitle,
-                        stringResource(R.string.search_kind_artist),
-                        artistSubtitle(artist),
-                    ),
-                    coverUrl = covers.track(artist.coverTrackId, ServerUrls.COVER_SMALL),
-                    onClick = { navigation.onArtist(artist.id) },
-                    round = true,
-                    placeholderIcon = DowntifyIcons.Artist,
-                )
-            }
             items(results.playlists, key = { "playlist:${it.name}" }) { playlist ->
                 CoverItem(
+                    compact = true,
                     modifier = Modifier.padding(horizontal = Spacing.screen),
                     title = playlist.name,
                     subtitle = stringResource(
@@ -322,6 +354,7 @@ private fun Results(
             }
             itemsIndexed(results.songs, key = { _, t -> "song:${t.id}" }) { index, track ->
                 TrackItem(
+                    compact = true,
                     track = track,
                     onClick = { onPlaySong(index) },
                     modifier = Modifier.padding(horizontal = Spacing.screen),
@@ -331,7 +364,9 @@ private fun Results(
                     actions = trackActions,
                 )
             }
-            if (showServer) serverSection(query, state, navigation, remote, divider = !results.isEmpty)
+            if (showServer) {
+                serverSection(query, state, navigation, remote, artists.filterNot { it in profiles.values })
+            }
         }
     }
 }
@@ -341,14 +376,34 @@ private fun LazyListScope.serverSection(
     state: SearchUiState,
     navigation: SearchNavigation,
     remote: RemoteActions,
-    divider: Boolean,
+    artists: List<RemoteArtist>,
 ) {
     val server = state.server
-    if (server == ServerResults.Idle) return
-    val showSongs = state.isLink || state.filter != SearchFilter.Albums
-    val showAlbums = state.isLink || state.filter != SearchFilter.Songs
+    val showSongs = state.filter == SearchFilter.All || state.filter == SearchFilter.Songs
+    val showAlbums = state.filter == SearchFilter.All || state.filter == SearchFilter.Albums
+    val showArtists = !state.isLink && (state.filter == SearchFilter.All || state.filter == SearchFilter.Artists)
+    if (!showArtists && server == ServerResults.Idle) return
     if (!state.isLink) {
-        item(key = "server") { ServerHeader(divider) }
+        item(key = "server") { SectionTitle(stringResource(R.string.search_not_in_library)) }
+    }
+    if (showArtists) {
+        val visible = if (state.filter == SearchFilter.All) artists.take(3) else artists
+        items(visible, key = { "profile:${it.id}" }) { artist ->
+            CatalogArtistRow(artist, navigation.onCatalogArtist)
+        }
+        val artistsOnly = state.filter == SearchFilter.Artists || query.trim().length < 2
+        when (state.artistResults) {
+            null -> if (server != ServerResults.Loading || artistsOnly) {
+                item { StatusLine(stringResource(R.string.catalog_finding_artists), loading = true) }
+            }
+            is ServerResult.Ok -> if (artistsOnly && artists.isEmpty()) {
+                item { StatusLine(stringResource(R.string.search_server_nothing, query)) }
+            }
+            else -> if (artistsOnly || server is ServerResults.Found) {
+                item { StatusLine(stringResource(R.string.catalog_artist_error), onRetry = remote.onRetry) }
+            }
+        }
+        if (artistsOnly) return
     }
     when (server) {
         ServerResults.Idle -> Unit
@@ -369,7 +424,9 @@ private fun LazyListScope.serverSection(
         }
 
         is ServerResults.Found -> {
-            if (server.songs.isEmpty() && server.albums.isEmpty()) {
+            if ((!showSongs || server.songs.isEmpty()) && (!showAlbums || server.albums.isEmpty()) &&
+                (!showArtists || (state.artistResults is ServerResult.Ok && artists.isEmpty()))
+            ) {
                 item(key = "server-nothing") { StatusLine(stringResource(R.string.search_server_nothing, query)) }
             }
             if (showSongs) remoteSongs(server.songs, state, navigation, remote)
@@ -413,13 +470,13 @@ private fun FailedLine(status: Int?, isLink: Boolean, onRetry: () -> Unit) {
     )
 }
 
-private fun LazyListScope.remoteSongs(
+internal fun LazyListScope.remoteSongs(
     songs: List<RemoteSong>,
     state: SearchUiState,
     navigation: SearchNavigation,
     remote: RemoteActions,
 ) {
-    items(songs, key = { "remote:${it.id}" }) { song ->
+    itemsIndexed(songs, key = { index, song -> "remote:${song.id}:$index" }) { _, song ->
         val libraryTrack = state.library?.findSong(song)
         val playing = state.playingStreamId?.let { StreamVideo.videoIdOf(song) == it } == true
         RemoteSongRow(
@@ -469,43 +526,10 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** Where the server's results start: what they are, and that they aren't on the server yet. */
-@Composable
-private fun ServerHeader(divider: Boolean) {
-    Column(
-        Modifier.padding(
-            start = Spacing.screen + Spacing.xs,
-            end = Spacing.screen,
-            top = if (divider) Spacing.lg else 0.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Icon(
-                painterResource(DowntifyIcons.Cloud),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                stringResource(R.string.search_not_in_library),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        Text(
-            stringResource(R.string.search_server_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 /** The server's state in words; [loading] adds the indicator, [onRetry] the way out. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatusLine(text: String, onRetry: (() -> Unit)? = null, loading: Boolean = false) {
+internal fun StatusLine(text: String, onRetry: (() -> Unit)? = null, loading: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,

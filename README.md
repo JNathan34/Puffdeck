@@ -40,6 +40,12 @@ Enter your server address on first launch. **Connect** opens the email and passw
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
 - **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
 
+## Artist search
+
+Search shows library matches first. Open **Artists** for more results, then tap a profile to browse songs, releases and similar artists. Tap a release for its tracklist, including songs outside the provider's main artist results. For a matching saved artist, **View in your library** takes you to your local collection.
+
+Discovery uses the server's existing Finder endpoints and depends on catalogue availability. Your synced library remains searchable offline.
+
 ## Playlists
 
 <img src="docs/images/playlist.png" width="240" alt="Playlist detail with sample cover art and compact controls">

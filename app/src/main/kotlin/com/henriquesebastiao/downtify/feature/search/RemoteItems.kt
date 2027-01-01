@@ -85,6 +85,7 @@ internal fun RemoteSongRow(
 ) {
     val active = job?.status == ServerJobStatus.Queued || job?.status == ServerJobStatus.Downloading
     MediaListItem(
+        compact = true,
         title = song.title,
         subtitle = song.artist,
         meta = song.durationSeconds.takeIf { it > 0 }?.let { formatDuration(it.toDouble()) },
@@ -280,6 +281,7 @@ internal fun RemoteAlbumRow(
     modifier: Modifier = Modifier,
 ) {
     MediaListItem(
+        compact = true,
         title = album.title,
         subtitle = listOf(
             album.releaseType.ifBlank {
@@ -419,5 +421,5 @@ internal fun LinkHeader(
     }
 }
 
-private val COVER = 64.dp
+private val COVER = 48.dp
 private const val PERCENT = 100f

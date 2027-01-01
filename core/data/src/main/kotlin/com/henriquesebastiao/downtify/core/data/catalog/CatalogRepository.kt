@@ -2,6 +2,8 @@ package com.henriquesebastiao.downtify.core.data.catalog
 
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.callServer
+import com.henriquesebastiao.downtify.core.model.ArtistProfile
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.ResolvedLink
@@ -46,6 +48,24 @@ class CatalogRepository @Inject constructor(
             val songs = CatalogJson.songs(api.searchSongs(query))
             CatalogSearch(songs, albums.await().orEmpty())
         }
+    }
+
+    // Independent of song search so a slow or unavailable provider cannot hide artist profiles.
+    suspend fun artists(query: String) = call { api -> CatalogJson.artists(api.findArtists(query, 25)) }
+
+    suspend fun profile(id: String): ServerResult<ArtistProfile> =
+        call { api -> CatalogJson.artistProfile(api.artistProfile(id)) }
+
+    suspend fun songsBy(artist: RemoteArtist) = call { api ->
+        CatalogJson.artistSongs(api.artistSongs(artist.id, artist.name))
+    }
+
+    suspend fun releases(id: String) = call { api ->
+        CatalogJson.albums(api.artistReleases(id)).distinctBy { it.id }
+    }
+
+    suspend fun tracksOn(id: String) = call { api ->
+        CatalogJson.similarTracks(api.releaseTracks(id))
     }
 
     suspend fun resolve(url: String): ServerResult<ResolvedLink> = call { api ->

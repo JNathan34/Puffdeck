@@ -2,6 +2,8 @@ package com.henriquesebastiao.downtify.core.network
 
 import com.henriquesebastiao.downtify.core.model.CatalogSource
 import com.henriquesebastiao.downtify.core.model.LinkKind
+import com.henriquesebastiao.downtify.core.model.ArtistProfile
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.ResolvedLink
@@ -22,6 +24,25 @@ import kotlinx.serialization.json.put
  * oddly-typed field becomes a default, never an error.
  */
 object CatalogJson {
+
+    private fun JsonObject.rows(key: String) = this[key] as? JsonArray ?: JsonArray(emptyList())
+
+    fun artists(obj: JsonObject, key: String = "artists"): List<RemoteArtist> =
+        obj.rows(key).mapNotNull { row ->
+            if (row !is JsonObject) return@mapNotNull null
+            val id = row.string("artist_id")
+            val name = row.string("name").trim()
+            if (id.isEmpty() || !id.all { it in '0'..'9' } || name.isBlank()) return@mapNotNull null
+            RemoteArtist(id, name, row.string("cover_url"))
+        }.distinctBy { it.id }
+
+    fun artistProfile(obj: JsonObject) = ArtistProfile(
+        bio = obj.string("bio").trim(),
+        topSongs = songs(obj.rows("top_songs")),
+        related = artists(obj, "related"),
+    )
+
+    fun artistSongs(obj: JsonObject) = songs(obj.rows("songs")).distinctBy { it.id }
 
     fun songs(array: JsonArray): List<RemoteSong> = array.mapNotNull { (it as? JsonObject)?.let(::song) }
 

@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 39
-        versionName = "0.10.20"
+        versionCode = 40
+        versionName = "0.10.21"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

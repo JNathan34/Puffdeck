@@ -37,6 +37,21 @@ import retrofit2.http.Query
  * (the contract only says devices may use them), so what they answer is read leniently.
  */
 interface WebApi {
+    @GET("api/finder/search")
+    suspend fun findArtists(@Query("query") query: String, @Query("limit") limit: Int): JsonObject
+
+    @GET("api/finder/artist")
+    suspend fun artistProfile(@Query("artist_id") id: String): JsonObject
+
+    @GET("api/finder/artist/songs")
+    suspend fun artistSongs(@Query("artist_id") id: String, @Query("name") name: String): JsonObject
+
+    @GET("api/finder/artist/albums")
+    suspend fun artistReleases(@Query("artist_id") id: String): JsonArray
+
+    @GET("api/finder/album")
+    suspend fun releaseTracks(@Query("album_id") id: String): JsonObject
+
     @GET("api/songs/search")
     suspend fun searchSongs(@Query("query") query: String): JsonArray
 

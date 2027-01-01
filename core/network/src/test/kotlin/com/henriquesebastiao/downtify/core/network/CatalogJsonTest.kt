@@ -20,6 +20,30 @@ import org.junit.Test
 class CatalogJsonTest {
     private fun obj(json: String) = NetworkJson.parseToJsonElement(json) as JsonObject
 
+    @Test
+    fun finderUsesArtistIdsAndKeepsDistinctNamesakes() {
+        val finder = obj("""
+            {"artists":[{"artist_id":"56","name":"Rio","cover_url":"photo"},
+            {"artist_id":56,"name":"Rio"},{"artist_id":90,"name":"Rio"},
+            {"artist_id":"local","name":"Other"},null,{}]}
+        """)
+        assertEquals(listOf("56", "90"), CatalogJson.artists(finder).map { it.id })
+        assertEquals("photo", CatalogJson.artists(finder).first().coverUrl)
+    }
+
+    @Test
+    fun finderProfileAndTracklistUseServerShapes() {
+        val rows = """[{"song_id":"deezer-17","name":"Tides","artists":["Rio"]}]"""
+        val profile = CatalogJson.artistProfile(obj("""
+            {"bio":" Singer ","top_songs":$rows,"related":[{"artist_id":46,"name":"Sky"}]}
+        """))
+        assertEquals("Singer", profile.bio)
+        assertEquals("Sky", profile.related.single().name)
+        assertEquals("Tides", profile.topSongs.single().title)
+        assertEquals(profile.topSongs, CatalogJson.artistSongs(obj("""{"songs":$rows}""")))
+        assertEquals(profile.topSongs, CatalogJson.similarTracks(obj("""{"tracks":$rows}""")))
+    }
+
     private val ytSong = """
         {"song_id":"dQw4w9WgXcQ","name":"Harbor Song","artists":["Nora Vale"],"album_name":"Harbor Nights",
          "cover_url":"https://lh3/x","duration":242,"url":"https://music.youtube.com/watch?v=dQw4w9WgXcQ",

@@ -116,6 +116,7 @@ import com.henriquesebastiao.downtify.ui.navigation.LikedRoute
 import com.henriquesebastiao.downtify.ui.navigation.NavLabel
 import com.henriquesebastiao.downtify.ui.navigation.PlaylistRoute
 import com.henriquesebastiao.downtify.ui.navigation.PodcastsRoute as PodcastsDestination
+import com.henriquesebastiao.downtify.ui.navigation.CatalogArtistRoute
 import com.henriquesebastiao.downtify.ui.navigation.SearchQueryRoute
 import com.henriquesebastiao.downtify.ui.navigation.SearchRoute as SearchDestination
 import com.henriquesebastiao.downtify.ui.navigation.SettingsRoute as SettingsDestination
@@ -328,29 +329,18 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },
             )
         }
-        composable<SearchDestination> {
-            SearchRoute(
-                SearchNavigation(
-                    onAlbum = toAlbum,
-                    onArtist = toArtist,
-                    onPlaylist = toPlaylist,
-                    onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
-                    onOpenLink = { navController.navigate(SearchQueryRoute(it)) },
-                ),
-            )
-        }
-        // The same screen with something typed in (a suggestion from Discover); its query is the route's argument.
-        composable<SearchQueryRoute> {
-            SearchRoute(
-                SearchNavigation(
-                    onAlbum = toAlbum,
-                    onArtist = toArtist,
-                    onPlaylist = toPlaylist,
-                    onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
-                    onOpenLink = { navController.navigate(SearchQueryRoute(it)) },
-                ),
-            )
-        }
+        val searchNavigation = SearchNavigation(
+            onAlbum = toAlbum,
+            onArtist = toArtist,
+            onPlaylist = toPlaylist,
+            onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
+            onOpenLink = { navController.navigate(SearchQueryRoute(it)) },
+            onCatalogArtist = { navController.navigate(CatalogArtistRoute(it.id, it.name, it.coverUrl)) },
+            onBack = { navController.popBackStack() },
+        )
+        composable<SearchDestination> { SearchRoute(searchNavigation) }
+        composable<SearchQueryRoute> { SearchRoute(searchNavigation) }
+        composable<CatalogArtistRoute> { SearchRoute(searchNavigation, showArtist = true) }
         composable<SimilarRoute> {
             SimilarScreenRoute(onBack = navController::popBackStack)
         }

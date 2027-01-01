@@ -125,6 +125,14 @@
     <string name="search_no_results">Nothing in your library matches \"%1$s\".</string>
     <string name="search_prompt">Find music in your library, or new music for the server to download. A Spotify or YouTube Music link works too.</string>
     <string name="search_not_in_library">Not in your library yet</string>
+    <string name="catalog_finding_artists">Finding artists&#8230;</string>
+    <string name="catalog_artist_error">Couldn&#8217;t load artists.</string>
+    <string name="catalog_releases">Releases</string>
+    <string name="catalog_related">Similar artists</string>
+    <string name="catalog_load">Loading&#8230;</string>
+    <string name="catalog_failed">Couldn&#8217;t load this section.</string>
+    <string name="catalog_empty">Nothing listed here yet.</string>
+    <string name="catalog_saved">View in your library</string>
     <string name="search_server_body">Play it in full, or have the server download it.</string>
     <string name="search_server_loading">Searching the server…</string>
     <string name="search_link_loading">Opening the link…</string>

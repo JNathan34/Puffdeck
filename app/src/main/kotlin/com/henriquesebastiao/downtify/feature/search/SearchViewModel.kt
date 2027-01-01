@@ -26,6 +26,8 @@ import com.henriquesebastiao.downtify.core.player.RemotePlayback
 import com.henriquesebastiao.downtify.feature.player.LyricsState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -78,6 +80,7 @@ data class SearchUiState(
     val isPlaying: Boolean = false,
     val isLink: Boolean = false,
     val server: ServerResults = ServerResults.Idle,
+    val artistResults: ServerResult<List<RemoteArtist>>? = ServerResult.Ok(emptyList()),
     /** The server's download queue, by song id. */
     val jobs: Map<String, ServerJob> = emptyMap(),
     /** Albums asked for from here: their songs' ids. */
@@ -91,6 +94,22 @@ data class SearchUiState(
     /** Liked library track ids. */
     val likedIds: Set<String> = emptySet(),
 )
+
+/** Show a saved artist once. A second artist with the same name keeps their own catalogue id. */
+internal fun SearchResults.profileMatches(artistsFound: List<RemoteArtist>): Map<String, RemoteArtist> =
+    artists.mapNotNull { artist ->
+        artistsFound.firstOrNull { it.name.equals(artist.name, ignoreCase = true) }?.let { artist.id to it }
+    }.toMap()
+
+internal fun ServerResults.excludingSaved(library: LibrarySnapshot?): ServerResults {
+    if (this !is ServerResults.Found || library == null || library.isEmpty) return this
+    return copy(
+        songs = songs.filter { library.findSong(it) == null },
+        albums = albums.filterNot { album ->
+            library.albums.any { it.title.equals(album.title, true) && it.artist.equals(album.artist, true) }
+        },
+    )
+}
 
 /** One-off messages for the snackbar. */
 sealed interface SearchMessage {
@@ -122,11 +141,21 @@ class SearchViewModel @Inject constructor(
 
     val messages: Flow<SearchMessage> = messageChannel.receiveAsFlow()
 
-    private val server: Flow<ServerResults> = combine(
-        query.debounce(SERVER_DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged(),
-        retries,
-    ) { q, _ -> q }
-        .flatMapLatest { q -> serverResults(q) }
+    private val terms = combine(query.map { it.trim() }.distinctUntilChanged(), retries) { q, _ -> q }
+
+    private val server = terms.flatMapLatest { q -> serverResults(q).map { q to it } }
+
+    private val artistResults = terms.flatMapLatest { q ->
+        flow<Pair<String, ServerResult<List<RemoteArtist>>?>> {
+            if (q.isBlank() || CatalogLinks.isLink(q)) {
+                emit(q to ServerResult.Ok(emptyList()))
+            } else {
+                emit(q to null)
+                delay(SERVER_DEBOUNCE_MS)
+                emit(q to catalog.artists(q))
+            }
+        }
+    }
 
     private val local = combine(
         query.debounce(DEBOUNCE_MS),
@@ -159,9 +188,16 @@ class SearchViewModel @Inject constructor(
         RemoteState(jobs, albums, playing.streamVideoId, lookup, playing.trackId, playing.isPlaying, liked)
     }
 
-    val uiState: StateFlow<SearchUiState> = combine(local, server, remote) { l, s, r ->
-        l.copy(
-            server = s,
+    private val matches = combine(local, server, artistResults) { local, server, artists ->
+        val q = local.query.trim()
+        local.copy(
+            server = if (q == server.first) server.second.excludingSaved(local.library) else ServerResults.Idle,
+            artistResults = artists.second.takeIf { q == artists.first },
+        )
+    }.flowOn(Dispatchers.Default)
+
+    val uiState: StateFlow<SearchUiState> = combine(matches, remote) { matches, r ->
+        matches.copy(
             jobs = r.jobs,
             requestedAlbums = r.albums,
             playingStreamId = r.playing,
@@ -275,6 +311,7 @@ class SearchViewModel @Inject constructor(
             return@flow
         }
         emit(ServerResults.Loading)
+        delay(SERVER_DEBOUNCE_MS)
         val result = if (isLink) {
             catalog.resolve(q).map(ServerResults::Link)
         } else {
@@ -321,7 +358,7 @@ class SearchViewModel @Inject constructor(
         const val MIN_SERVER_QUERY = 2
         const val STOP_TIMEOUT_MS = 5_000L
         const val ALL_SECTION = 3
-        const val ALL_SONGS = 30
+        const val ALL_SONGS = 5
         const val MAX_RESULTS = 200
     }
 }
