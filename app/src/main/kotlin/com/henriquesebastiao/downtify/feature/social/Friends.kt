@@ -15,7 +15,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.Person
 import com.henriquesebastiao.downtify.core.network.FriendPresence
 import com.henriquesebastiao.downtify.core.network.SocialProfile
-import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.ui.common.asHandle
 
 @Composable
@@ -34,7 +33,7 @@ internal fun FriendsHeader(me: SocialProfile?, open: (Int) -> Unit) {
 
 internal fun LazyListScope.friendList(
     people: List<Person>, busy: Boolean,
-    open: (Int) -> Unit, send: (Int) -> Unit, respond: (String, Int) -> Unit,
+    openChat: (Int) -> Unit, respond: (String, Int) -> Unit,
     inviting: Set<Int> = emptySet(),
     presence: Map<Int, FriendPresence> = emptyMap(),
 ) {
@@ -65,18 +64,15 @@ internal fun LazyListScope.friendList(
     }
     items(friends, key = { it.id }) { person ->
         val invited = person.id in inviting
-        Surface(onClick = { if (invited) send(person.id) else open(person.id) }, shape = MaterialTheme.shapes.large,
+        Surface(onClick = { openChat(person.id) }, shape = MaterialTheme.shapes.large,
             color = if (invited) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
-            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 46.dp)
                 Identity(person.name, if (invited) "Invited you to a room" else person.preview.ifBlank { person.handle.asHandle() },
                     presence[person.id], keepDetail = invited || person.unread > 0)
                 if (person.unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) {
                     Text(if (person.unread > 99) "99+" else person.unread.toString())
-                }
-                FilledTonalIconButton(onClick = { send(person.id) }, enabled = !busy) {
-                    Icon(painterResource(R.drawable.ic_chat_bubble), "Chat with " + person.name, Modifier.size(20.dp))
                 }
             }
         }

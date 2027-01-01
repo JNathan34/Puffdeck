@@ -173,11 +173,11 @@ internal fun Conversation(
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CircleButton(DowntifyIcons.Back, "Back", back)
-            Row(Modifier.weight(1f).clickable(onClick = profile).heightIn(min = 48.dp),
+            Row(Modifier.weight(1f).clickable(onClickLabel = "View profile", onClick = profile).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 42.dp)
                 Identity(person.name, person.handle.asHandle(), presence)
-                Icon(painterResource(DowntifyIcons.ChevronRight), "View profile")
+                Icon(painterResource(DowntifyIcons.ChevronRight), null)
             }
         }
     }) { insets ->
@@ -187,8 +187,11 @@ internal fun Conversation(
             if (history?.isEmpty() == true && error.isEmpty() && invitation == null) {
                 Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
-                    Avatar(person.name, person.avatar, 76.dp)
-                    Text(person.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                    Column(Modifier.clickable(onClickLabel = "View profile", onClick = profile),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(person.name, person.avatar, 76.dp)
+                        Text(person.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                    }
                     Text("Say hello or share a song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,

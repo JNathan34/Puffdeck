@@ -197,13 +197,13 @@ class SocialProfileTest {
     }
 
     @Test
-    fun openFriendProfileOrConversation() {
+    fun wholeFriendRowOpensChatAndOwnProfileStaysSeparate() {
         val people = listOf(Person(1, "Kai Jones", "friend", "kjones", preview = "You have to hear this", unread = 2),
             Person(2, "Lena Park", "friend", "lenap", preview = "You · Song"),
             Person(3, "Sam Reid", "friend", "reid", preview = "GIF"),
             Person(4, "Theo", "request", "theo"))
-        var opened = 0
-        var sent = 0
+        var opened = -1
+        val chats = mutableListOf<Int>()
         var adding = false
         compose.setContent {
             DowntifyTheme(groove = true) {
@@ -211,8 +211,8 @@ class SocialProfileTest {
                     Column {
                         FriendsBar({ adding = true }, {})
                         FriendsList(busy = false, onRefresh = {}) {
-                            item { FriendsHeader(me, {}) }
-                            friendList(people, false, { opened = it }, { sent = it }, { _, _ -> }, presence = mapOf(
+                            item { FriendsHeader(me) { opened = it } }
+                            friendList(people, false, { chats.add(it) }, { _, _ -> }, inviting = setOf(3), presence = mapOf(
                                 1 to com.henriquesebastiao.downtify.core.network.FriendPresence(1, "City lights", "North"),
                                 2 to com.henriquesebastiao.downtify.core.network.FriendPresence(2),
                             ))
@@ -228,11 +228,17 @@ class SocialProfileTest {
         compose.onNodeWithText("Friend code").assertDoesNotExist()
         compose.onNodeWithText("Add friend").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add friend").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Lena Park").performClick()
-        compose.onNodeWithContentDescription("Chat with Lena Park").performClick()
         assertEquals(true, adding)
-        assertEquals(2, opened)
-        assertEquals(2, sent)
+        compose.onNodeWithContentDescription("Chat with", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Lena Park").performClick()
+        compose.onNodeWithText("LP", useUnmergedTree = true).performTouchInput { click() }
+        compose.onNodeWithText("Lena Park").performTouchInput { click(centerRight - androidx.compose.ui.geometry.Offset(12f, 0f)) }
+        compose.onNodeWithText("You have to hear this").performClick()
+        compose.onNodeWithText("Invited you to a room").performClick()
+        assertEquals(listOf(2, 2, 2, 1, 3), chats)
+        assertEquals(-1, opened)
+        compose.onNodeWithText("View my profile").performClick()
+        assertEquals(0, opened)
     }
 
     @Test
@@ -293,7 +299,7 @@ class SocialProfileTest {
                     Column {
                         FriendsBar({}, {})
                         FriendsList(busy = false, onRefresh = { requests++ }) {
-                            friendList(emptyList(), false, {}, {}, { _, _ -> })
+                            friendList(emptyList(), false, {}, { _, _ -> })
                         }
                     }
                 }
@@ -352,15 +358,20 @@ class SocialProfileTest {
         }
         var invite by mutableStateOf<RoomInvitation?>(RoomInvitation("abc", person))
         var decision = ""
+        var profiles = 0
         compose.setContent {
             DowntifyTheme(groove = true) {
-                Conversation(person, api, tracks, {}, {}, {}, invitation = invite,
+                Conversation(person, api, tracks, {}, { profiles++ }, {}, invitation = invite,
                     join = { decision = "join $it"; invite = null },
                     decline = { decision = "decline $it"; invite = null })
             }
         }
         compose.onNodeWithText("Join").assertIsDisplayed()
         screenshot("chat-invite")
+        compose.onNodeWithText("LP", useUnmergedTree = true).performTouchInput { click() }
+        compose.onNode(hasText("Lena Park") and hasAnySibling(hasText("@lenap")), useUnmergedTree = true)
+            .performTouchInput { click() }
+        assertEquals(2, profiles)
         compose.onNodeWithText("Decline").performClick()
         assertEquals("decline abc", decision)
         compose.onNodeWithText("Join").assertDoesNotExist()
