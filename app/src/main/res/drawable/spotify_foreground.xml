@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The primary mark has transparent waves. Give them a black backing
+     and match the green edge to the adaptive launcher background. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="14.8%">
+    <layer-list>
+        <item>
+            <inset android:inset="8%">
+                <shape android:shape="oval">
+                    <solid android:color="#000000" />
+                </shape>
+            </inset>
+        </item>
+        <item>
+            <bitmap android:src="@drawable/spotify_primary" android:gravity="fill" android:filter="true" />
+        </item>
+    </layer-list>
+</inset>

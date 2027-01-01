@@ -35,6 +35,7 @@ class AboutScreenTest {
     fun showsTheVersionInTheHeaderAndOnItsRow() {
         show()
         compose.onNodeWithText("Version").assertExists()
+        compose.onNodeWithText("Based on Downtify", substring = true).assertDoesNotExist()
         // Header and row both carry it.
         assertEquals(2, compose.onAllNodesWithText("1.4.0 (14)").fetchSemanticsNodes().size)
     }

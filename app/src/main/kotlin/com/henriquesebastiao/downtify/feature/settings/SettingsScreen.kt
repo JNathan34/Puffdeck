@@ -170,6 +170,7 @@ data class SettingsActions(
 )
 
 private enum class SettingsDialog {
+    Launcher,
     WifiQuality,
     MobileQuality,
     Font,
@@ -183,6 +184,8 @@ private enum class SettingsDialog {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var launcher by androidx.compose.runtime.remember(context) { mutableStateOf(LauncherStyle.current(context)) }
     var section by rememberSaveable { mutableStateOf<Int?>(null) }
     val back = { if (section != null) section = null else actions.onBack() }
     BackHandler(enabled = section != null, onBack = back)
@@ -235,7 +238,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                         GroupedList(bufferRows(state, actions) { dialog = it })
                     }
                     R.string.settings_downloads -> GroupedList(downloadRows(state, actions) { dialog = it })
-                    R.string.settings_appearance -> GroupedList(appearanceRows(state, actions) { dialog = it })
+                    R.string.settings_appearance -> GroupedList(appearanceRows(state, actions, launcher) { dialog = it })
                     R.string.settings_server -> {
                         ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
                         GroupedList(
@@ -270,6 +273,11 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     }
 
     when (dialog) {
+        SettingsDialog.Launcher -> LauncherSheet(
+            selected = launcher,
+            onSelected = { launcher = it },
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.WifiQuality -> ChoiceDialog(
             title = stringResource(R.string.settings_quality_wifi),
             options = state.qualityOptions,
@@ -625,6 +633,7 @@ private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: (
 private fun appearanceRows(
     state: SettingsUiState,
     actions: SettingsActions,
+    launcher: LauncherStyle,
     open: (SettingsDialog) -> Unit,
 ): List<GroupedRow> = buildList {
     add(
@@ -633,6 +642,14 @@ private fun appearanceRows(
             summary = stringResource(R.string.settings_groove_body),
             icon = DowntifyIcons.Song,
             action = RowAction.Toggle(state.settings.groove, actions.onGroove),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.launcher_title),
+            summary = stringResource(launcher.label),
+            icon = DowntifyIcons.GridView,
+            action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
         ),
     )
     if (!state.settings.groove) {

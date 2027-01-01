@@ -87,6 +87,20 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun appearanceShowsLauncherChoices() {
+        show()
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("App name and icon").performScrollTo().performClick()
+        compose.onNode(hasText("Simply Sound") and hasAnyAncestor(isDialog())).assertIsSelected()
+        compose.onNodeWithText("Spotify").assertIsNotSelected().performClick()
+        compose.onNodeWithText("Spotify").performScrollTo().assertExists()
+        compose.onNodeWithText("App name and icon").performClick()
+        compose.onNode(hasText("Spotify") and hasAnyAncestor(isDialog())).assertIsSelected()
+        compose.onNodeWithText("Simply Sound").performClick()
+        compose.onNodeWithText("Simply Sound").performScrollTo().assertExists()
+    }
+
+    @Test
     fun appearanceOnlyOffersDockedNavigation() {
         show()
         compose.onNodeWithText("Appearance").performScrollTo().performClick()

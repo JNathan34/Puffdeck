@@ -322,6 +322,9 @@
     <string name="settings_quality_original">Eredeti · ahogy letöltötték</string>
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbps · a szerver átkódolja</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbps</string>
+    <string name="launcher_title">Alkalmazás neve és ikonja</string>
+    <string name="launcher_hint">Válaszd ki, hogyan jelenjen meg a Simply Sound a kezdőképernyőn és az alkalmazások listáján. Mindkét ikon a Simply Soundot nyitja meg.</string>
+    <string name="launcher_failed">Nem sikerült módosítani az ikont. Próbáld újra.</string>
     <string name="settings_appearance">Megjelenés</string>
     <string name="settings_groove">Groove</string>
     <string name="settings_groove_body">Kisebb betűk, szénszürke háttér, mentazöld kiemelések és rögzített navigációs sáv</string>
@@ -412,7 +415,6 @@
 
     <!-- About -->
     <string name="about_title">Névjegy</string>
-    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Hiba jelentése</string>
     <string name="about_report_bug_body">Hibajegy nyitása a GitHubon</string>
     <string name="about_version">Verzió</string>

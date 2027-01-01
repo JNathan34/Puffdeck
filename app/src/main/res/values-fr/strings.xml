@@ -331,6 +331,9 @@
     <string name="settings_quality_original">Originale · telle que téléchargée</string>
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbit/s · transcodé par le serveur</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbit/s</string>
+    <string name="launcher_title">Nom et icône de l’application</string>
+    <string name="launcher_hint">Choisissez comment afficher Simply Sound sur l’écran d’accueil et dans le tiroir d’applications. Les deux icônes ouvrent Simply Sound.</string>
+    <string name="launcher_failed">Impossible de changer l’icône. Réessayez.</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_groove">Groove</string>
     <string name="settings_groove_body">Texte compact, fond anthracite, touches de vert menthe et barre de navigation fixe</string>
@@ -421,7 +424,6 @@
 
     <!-- About -->
     <string name="about_title">À propos</string>
-    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Signaler un bug</string>
     <string name="about_report_bug_body">Ouvrir un ticket sur GitHub</string>
     <string name="about_version">Version</string>

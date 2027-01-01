@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.henriquesebastiao.downtify.BuildConfig
@@ -177,7 +176,7 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
     }
 }
 
-/** The app's mark, its name, the version as a tag, and what it is. */
+/** The app's mark, name and version. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AboutHeader(versionLabel: String) {
@@ -193,12 +192,6 @@ private fun AboutHeader(versionLabel: String) {
             modifier = Modifier.semantics { heading() },
         )
         Tag(versionLabel, tone = TagTone.Secondary)
-        Text(
-            stringResource(R.string.about_tagline),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

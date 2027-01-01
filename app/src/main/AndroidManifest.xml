@@ -36,10 +36,6 @@
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- The QR code on the web page's Settings › Apps: downtify://pair?url=&sid=&code= -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -50,6 +46,35 @@
                     android:scheme="downtify" />
             </intent-filter>
         </activity>
+
+        <!-- Only launcher entry points change. Pairing and media actions stay on MainActivity. -->
+        <activity-alias
+            android:name="${applicationId}.launcher.SimplySound"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Spotify"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_spotify"
+            android:roundIcon="@mipmap/ic_spotify"
+            android:label="@string/spotify_launcher_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver android:name=".updates.InstallResult" android:exported="false" />
         <provider

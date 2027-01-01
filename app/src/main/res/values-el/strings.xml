@@ -322,6 +322,9 @@
     <string name="settings_quality_original">Αρχική · όπως λήφθηκε</string>
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbps · μετατροπή από τον διακομιστή</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbps</string>
+    <string name="launcher_title">Όνομα και εικονίδιο εφαρμογής</string>
+    <string name="launcher_hint">Επιλέξτε πώς εμφανίζεται το Simply Sound στην αρχική οθόνη και στη λίστα εφαρμογών. Και τα δύο εικονίδια ανοίγουν το Simply Sound.</string>
+    <string name="launcher_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου. Δοκιμάστε ξανά.</string>
     <string name="settings_appearance">Εμφάνιση</string>
     <string name="settings_groove">Groove</string>
     <string name="settings_groove_body">Μικρότερα γράμματα, ανθρακί φόντο, λεπτομέρειες σε πράσινο της μέντας και σταθερή γραμμή πλοήγησης</string>
@@ -412,7 +415,6 @@
 
     <!-- About -->
     <string name="about_title">Σχετικά</string>
-    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Αναφορά σφάλματος</string>
     <string name="about_report_bug_body">Άνοιξε ένα issue στο GitHub</string>
     <string name="about_version">Έκδοση</string>
