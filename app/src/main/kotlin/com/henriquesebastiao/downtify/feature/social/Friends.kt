@@ -3,10 +3,8 @@ package com.henriquesebastiao.downtify.feature.social
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -16,39 +14,24 @@ import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.Person
 import com.henriquesebastiao.downtify.core.network.SocialProfile
-import com.henriquesebastiao.downtify.core.network.SocialState
+import com.henriquesebastiao.downtify.R
 
 @Composable
-internal fun FriendsHeader(
-    me: SocialProfile?, state: SocialState, busy: Boolean, open: (Int) -> Unit, invite: (String) -> Unit,
-) {
-    var adding by rememberSaveable { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (me != null) {
-            Surface(onClick = { open(0) }, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(me.displayName, me.avatar, 52.dp)
-                    Identity(me.displayName, "View my profile")
-                    Icon(painterResource(DowntifyIcons.ChevronRight), null)
-                }
-            }
-        }
-        if (adding || state.people.isEmpty()) {
-            CodeCard("Your friend code", state.code)
-            CodeInput("Friend code", "Add", busy) { invite(it); adding = false }
-            if (state.people.isNotEmpty()) TextButton(onClick = { adding = false }) { Text("Close") }
-        } else {
-            FilledTonalButton(onClick = { adding = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(20.dp))
-                Text("Add friends", Modifier.padding(start = 6.dp))
+internal fun FriendsHeader(me: SocialProfile?, open: (Int) -> Unit) {
+    if (me != null) {
+        Surface(onClick = { open(0) }, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(me.displayName, me.avatar, 52.dp)
+                Identity(me.displayName, "View my profile")
+                Icon(painterResource(DowntifyIcons.ChevronRight), null)
             }
         }
     }
 }
 
 internal fun LazyListScope.friendList(
-    people: List<Person>, filter: String, change: (String) -> Unit, busy: Boolean,
+    people: List<Person>, busy: Boolean,
     open: (Int) -> Unit, send: (Int) -> Unit, respond: (String, Int) -> Unit,
 ) {
     val friends = people.filter { it.state == "friend" }
@@ -69,25 +52,21 @@ internal fun LazyListScope.friendList(
     }
     item { ListLabel("My friends", friends.size) }
     if (friends.isEmpty()) {
-        item { Text("Swap codes with a listener on this server to share songs and see each other’s profiles.",
+        item { Text("Tap Add friend to find a listener by username and start chatting.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         return
     }
-    item {
-        OutlinedTextField(filter, change, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
-            leadingIcon = { Icon(painterResource(DowntifyIcons.Search), null) },
-            placeholder = { Text("Find a friend") })
-    }
-    val visible = friends.filter { it.name.contains(filter.trim(), true) || it.handle.contains(filter.trim().removePrefix("@"), true) }
-    if (visible.isEmpty()) item { Text("No friends match that name.") }
-    items(visible, key = { it.id }) { person ->
+    items(friends, key = { it.id }) { person ->
         Surface(onClick = { open(person.id) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 46.dp)
-                Identity(person.name, if (person.handle.isEmpty()) "Friend" else "@" + person.handle)
+                Identity(person.name, person.preview.ifBlank { "@" + person.handle })
+                if (person.unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) {
+                    Text(if (person.unread > 99) "99+" else person.unread.toString())
+                }
                 FilledTonalIconButton(onClick = { send(person.id) }, enabled = !busy) {
-                    Icon(painterResource(DowntifyIcons.Song), "Send a song to " + person.name, Modifier.size(20.dp))
+                    Icon(painterResource(R.drawable.ic_chat_bubble), "Chat with " + person.name, Modifier.size(20.dp))
                 }
             }
         }
@@ -95,7 +74,7 @@ internal fun LazyListScope.friendList(
 }
 
 @Composable
-private fun RowScope.Identity(name: String, detail: String) {
+internal fun RowScope.Identity(name: String, detail: String) {
     Column(Modifier.weight(1f)) {
         Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         Text(detail, maxLines = 1, overflow = TextOverflow.Ellipsis,

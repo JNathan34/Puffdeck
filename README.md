@@ -79,7 +79,12 @@ Resize either widget horizontally. Some controls hide at narrow widths to keep t
 <p align="center">
   <img src="docs/images/profile.png" width="28%" alt="Listener profile with three pinned songs and listening totals">
   <img src="docs/images/editor.png" width="28%" alt="Profile and banner pencils, name, bio and pins">
-  <img src="docs/images/friends.png" width="28%" alt="Search friends and send songs">
+</p>
+
+<p align="center">
+  <img src="docs/images/friends.png" width="28%" alt="Friends and unread conversations">
+  <img src="docs/images/addfriend.png" width="28%" alt="Search by username and send a request">
+  <img src="docs/images/chat.png" width="31.5%" alt="A conversation with text, emoji and music">
 </p>
 
 *Android component previews with sample listeners.*
@@ -88,7 +93,9 @@ Resize either widget horizontally. Some controls hide at narrow widths to keep t
 
 - Tap your name in the drawer, then **Edit profile**. Use the pencils on your photo and banner to crop and zoom, change your name and bio, and pin up to three songs. Move songs up to change the order, then tap **Save**. Visitors can play pins available in their library.
 - Tap your profile totals for distinct songs, artists, plays and estimated listening time. The estimate adds track lengths for recorded plays. **Share listening stats** is off by default and only shares totals with accepted friends. Three pins and stats require Simply Sound Server b9e35d67 or later.
-- In **Friends**, swap codes with someone on your server and accept their request. Search by name or handle. Tap a friend to see their profile or tap the music note to send a song. Pending requests show your name, handle and thumbnail. Only accepted friends can view your full profile. Removing a friend clears the shared songs between you.
+- In **Friends**, tap **Add friend** and type a username, with or without @. Search shows matching usernames, display names and thumbnails on your server. Tap a friend for their profile or the chat bubble for your conversation. Only accepted friends can view your full profile or send messages.
+- In a chat, type text or emoji, or tap **+** for a photo, GIF, MP4 video or library song. Files are sent as originals (20 MiB each, 256 MiB total per sender). Hold a message you sent to remove it. Removing a friend clears your conversation for both people. Messages are stored on your server without end-to-end encryption. New messages refresh while Friends or a chat is open.
+- Chat and username search require Simply Sound Server 87e17fe3 or newer. Existing friends and shared songs carry over.
 - Choose **Rooms** and **Start a room**, even before you choose a song. Alternatively, choose **Start a Jam** in Now Playing. Anyone on your server with the room code can join and request songs. The host controls playback. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
 
 ## Install and update
@@ -101,7 +108,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.16 uses `v0.10.16` and `Simply-Sound-35.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`. Add the new version at the top of [VersionLog.kt](app/src/main/kotlin/com/henriquesebastiao/downtify/feature/about/VersionLog.kt) with a brief summary of additions, improvements or fixes. Build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.17 uses `v0.10.17` and `Simply-Sound-36.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

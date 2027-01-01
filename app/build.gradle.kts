@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 35
-        versionName = "0.10.16"
+        versionCode = 36
+        versionName = "0.10.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -76,6 +76,7 @@ dependencies {
     implementation(libs.androidx.palette)
     implementation(libs.compose.material3.navigation.suite)
     implementation(libs.coil.compose)
+    implementation("io.coil-kt.coil3:coil-gif:${libs.versions.coil.get()}")
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.coroutines.guava)
 

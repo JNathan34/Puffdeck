@@ -161,13 +161,23 @@ class SocialViewModel @Inject constructor(
         stats = history.report(checkNotNull(server.session.value).playbackOwner, days)
     }
 
-    fun social(action: String = "friends", code: String = "", peer: Int = 0, track: String = "") =
+    internal fun friendApi() = api
+
+    internal suspend fun refreshThreads() {
+        if (busy) return
+        val previous = friends
+        val session = server.session.value ?: return
+        val updated = api.command(SocialCommand("friends"))
+        if (!busy && previous === friends && session == server.session.value) friends = updated
+    }
+
+    fun social(action: String = "friends", peer: Int = 0, track: String = "") =
         submit(
-            if (action == "invite") "Check the friend code and try again." else "Could not refresh friends. Check your connection.",
+            if (action == "invite") "Could not send the request. Try searching again." else "Could not refresh friends. Check your connection.",
             if (action == "friends") "Friends" else "",
             readOnly = action == "friends",
         ) {
-            friends = api.command(SocialCommand(action, code.trim(), peer, track))
+            friends = api.command(SocialCommand(action, peer = peer, track = track))
             mine = mine?.copy(friends = friends?.people.orEmpty().count { it.state == "friend" })
             if (action == "friends" && mine == null) {
                 try {

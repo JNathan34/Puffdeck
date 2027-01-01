@@ -1,4 +1,6 @@
-# Simply Sound companion
+# Simply Sound companion (legacy)
+
+For username search and conversations on Android 0.10.17 and later, use [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server). Route `/api/puffdeck` and its subpaths to that server. The instructions below describe the older code-based companion only.
 
 Use one instance per Downtify server. Friends and Rooms require separate signed-in accounts, a shared library and an upstream that returns a numeric user ID and username at `GET /api/me` for paired devices. Keep the same database volume tied to the same Downtify account database.
 

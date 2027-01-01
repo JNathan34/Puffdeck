@@ -1,0 +1,305 @@
+package com.henriquesebastiao.downtify.feature.social
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.henriquesebastiao.downtify.core.designsystem.component.*
+import com.henriquesebastiao.downtify.core.network.*
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+
+@Composable
+internal fun Conversation(
+    person: Person, api: PuffdeckApi, tracks: List<Track>,
+    play: (Track) -> Unit, profile: () -> Unit, back: () -> Unit,
+) {
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val peer = person.id
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val list = rememberLazyListState()
+    val mutex = remember { Mutex() }
+    val byId = remember(tracks) { tracks.associateBy { it.id } }
+    var history by remember { mutableStateOf<List<ChatMessage>?>(null) }
+    var more by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var paging by remember { mutableStateOf(false) }
+    var offline by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var draft by rememberSaveable { mutableStateOf("") }
+    var menu by remember { mutableStateOf(false) }
+    var songs by remember { mutableStateOf(false) }
+    var attachment by remember { mutableStateOf<Uri?>(null) }
+    var unsend by remember { mutableStateOf<ChatMessage?>(null) }
+    var viewing by remember { mutableStateOf<ChatMessage?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        if (it != null) attachment = it
+    }
+    suspend fun refresh(older: Boolean = false) = mutex.withLock {
+        val previous = history.orEmpty()
+        val before = if (older) previous.lastOrNull()?.id ?: 0L else 0L
+        try {
+            val result = api.command(SocialCommand("messages", peer = peer, before = before))
+            val tail = if (!older && result.more) previous.filter { it.id < result.messages.last().id } else emptyList()
+            history = if (older) previous + result.messages else result.messages + tail
+            if (tail.isEmpty()) more = result.more
+            offline = false
+            if (!older && list.firstVisibleItemIndex == 0 && history?.firstOrNull()?.id != previous.firstOrNull()?.id)
+                list.requestScrollToItem(0)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is HttpException && e.code() == 403) {
+                history = emptyList()
+                more = false
+                viewing = null
+                error = "You need to be friends to chat."
+            } else offline = true
+        }
+    }
+    LaunchedEffect(lifecycle, peer) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                refresh()
+                delay(if (offline) 9000L else 3500L)
+            }
+        }
+    }
+    fun send(block: suspend () -> Unit) {
+        if (sending) return
+        sending = true
+        error = ""
+        scope.launch {
+            try {
+                block()
+                refresh()
+                list.requestScrollToItem(0)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = when ((e as? HttpException)?.code()) {
+                    403 -> "You need to be friends to chat."
+                    413 -> "File too large or storage full. Try a smaller file or remove old attachments."
+                    415 -> "Choose a JPEG, PNG, WebP, GIF or MP4."
+                    else -> if (e is OversizedMedia) "Choose a file up to 20 MB." else "Couldn’t confirm delivery. Check your connection."
+                }
+            } finally {
+                sending = false
+            }
+        }
+    }
+    SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CircleButton(DowntifyIcons.Back, "Back", back)
+            Row(Modifier.weight(1f).clickable(onClick = profile).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(person.name, person.avatar, 42.dp)
+                Identity(person.name, "@" + person.handle)
+                Icon(painterResource(DowntifyIcons.ChevronRight), "View profile")
+            }
+        }
+    }) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).windowInsetsPadding(
+            WindowInsets.ime.union(WindowInsets(bottom = LocalBottomBarsInset.current)).union(WindowInsets.navigationBars)
+        ).padding(horizontal = 12.dp)) {
+            if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
+            if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (history?.isEmpty() == true && error.isEmpty()) {
+                Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Avatar(person.name, person.avatar, 76.dp)
+                    Text(person.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                    Text("Say hello or share a song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
+                contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                items(history.orEmpty(), key = { it.id }) { entry ->
+                    Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry })
+                }
+                if (more) item {
+                    TextButton(onClick = {
+                        paging = true
+                        scope.launch { try { refresh(true) } finally { paging = false } }
+                    }, enabled = !paging, modifier = Modifier.fillMaxWidth()) { Text("Earlier messages") }
+                }
+            }
+            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilledTonalIconButton(onClick = { focus.clearFocus(); menu = true }, enabled = !sending) {
+                    Icon(painterResource(DowntifyIcons.Add), "Attach")
+                }
+                TextField(draft, { if (it.length <= 2000 && !sending) draft = it }, Modifier.weight(1f), maxLines = 4,
+                    readOnly = sending, placeholder = { Text("Message", maxLines = 1) }, shape = RoundedCornerShape(26.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent))
+                FilledIconButton(onClick = {
+                    val text = draft.trim()
+                    send {
+                        api.command(SocialCommand("message", peer = peer, text = text))
+                        draft = ""
+                    }
+                }, enabled = !sending && draft.isNotBlank()) { Icon(painterResource(R.drawable.ic_send_chat), "Send") }
+            }
+        }
+    }
+    if (menu) PuffSheet({ menu = false }) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Share", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            fun choose(mime: String) { menu = false; picker.launch(mime) }
+            ShareRow(R.drawable.ic_chat_photo, "Photo or GIF") { choose("image/*") }
+            ShareRow(R.drawable.ic_chat_video, "Video") { choose("video/*") }
+            ShareRow(DowntifyIcons.Song, "Song") { menu = false; songs = true }
+            Text("Up to 20 MB per file. Original files may include location data.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (songs) PuffSheet({ songs = false }) {
+        var query by remember { mutableStateOf("") }
+        val matches = remember(tracks, query) {
+            tracks.asSequence().filter { it.displayTitle.contains(query, true) || it.displayArtist.contains(query, true) }.take(50).toList()
+        }
+        Column(Modifier.padding(horizontal = 16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Send a song", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
+                placeholder = { Text("Song or artist") })
+            LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (matches.isEmpty()) item { Text("No matching library songs") }
+                items(matches) { track ->
+                    MusicRow(track.displayTitle, track.displayArtist, track.id) {
+                        songs = false
+                        send { api.command(SocialCommand("send", peer = peer, track = track.id)) }
+                    }
+                }
+            }
+        }
+    }
+    attachment?.let { uri ->
+        PuffSheet({ attachment = null }) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Send to " + person.name + "?", style = MaterialTheme.typography.titleLarge)
+                if (context.contentResolver.getType(uri)?.startsWith("video/") == true)
+                    Icon(painterResource(R.drawable.ic_chat_video), "Selected video", Modifier.size(68.dp))
+                else AsyncImage(uri, "Selected image", Modifier.fillMaxWidth().height(210.dp))
+                Button(onClick = {
+                    attachment = null
+                    send { sendFile(context, api, peer, uri) }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Send") }
+                TextButton(onClick = { attachment = null }) { Text("Cancel") }
+            }
+        }
+    }
+    unsend?.let { entry ->
+        AlertDialog(onDismissRequest = { unsend = null }, title = { Text("Remove for both of you?") },
+            text = { Text("This removes the message from this conversation.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    unsend = null
+                    send {
+                        api.command(SocialCommand("unsend", peer = peer, before = entry.id))
+                        history = history?.filterNot { it.id == entry.id }
+                    }
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            }, dismissButton = { TextButton(onClick = { unsend = null }) { Text("Cancel") } })
+    }
+    viewing?.let { MediaViewer(it, api) { viewing = null } }
+}
+
+@Composable
+private fun ShareRow(icon: Int, label: String, click: () -> Unit) {
+    Surface(onClick = click, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
+            Text(label)
+        }
+    }
+}
+
+@Composable
+private fun Bubble(
+    entry: ChatMessage, api: PuffdeckApi, track: Track?, play: (Track) -> Unit,
+    view: () -> Unit, remove: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val mine = entry.mine
+    val stamp = remember(entry.time) {
+        val day = DateFormat.getDateInstance(DateFormat.SHORT)
+        val date = Date(entry.time)
+        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(date)
+        if (day.format(date) == day.format(Date())) time else day.format(date) + " · " + time
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+        Surface(shape = RoundedCornerShape(22.dp, 22.dp, if (mine) 5.dp else 22.dp, if (mine) 22.dp else 5.dp),
+            color = if (mine) scheme.primaryContainer else scheme.surfaceContainerHigh,
+            modifier = Modifier.widthIn(max = 280.dp).combinedClickable(
+                onLongClick = if (mine) remove else null,
+                onLongClickLabel = if (mine) "Remove message" else null,
+                onClick = {
+                    when (entry.kind) {
+                        "video", "photo", "gif" -> view()
+                        "song" -> track?.let(play)
+                        else -> Unit
+                    }
+                },
+            )) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                when (entry.kind) {
+                    "text" -> Text(entry.body)
+                    "song" -> Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(painterResource(DowntifyIcons.Song), null)
+                        Identity(track?.displayTitle ?: "Song unavailable", track?.displayArtist ?: "Outside your library")
+                        if (track != null) Icon(painterResource(DowntifyIcons.Play), "Play song")
+                    }
+                    "video" -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(DowntifyIcons.Play), null)
+                        Text("Play video", Modifier.padding(8.dp))
+                    }
+                    "photo", "gif" -> ChatImage(entry, api, Modifier.width(200.dp).height(164.dp))
+                }
+                Text(stamp, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp,
+                    color = LocalContentColor.current.copy(alpha = 0.78f), modifier = Modifier.align(Alignment.End))
+            }
+        }
+    }
+}

@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -168,32 +169,104 @@ class SocialProfileTest {
     }
 
     @Test
-    fun findFriendThenOpenOrShare() {
-        val people = listOf(Person(1, "Kai Jones", "friend", "kjones"),
-            Person(2, "Lena Park", "friend", "lenap"),
-            Person(3, "Sam Reid", "friend", "reid"),
-            Person(4, "Theo", "friend", "theo"))
+    fun openFriendProfileOrConversation() {
+        val people = listOf(Person(1, "Kai Jones", "friend", "kjones", preview = "You have to hear this", unread = 2),
+            Person(2, "Lena Park", "friend", "lenap", preview = "You · Song"),
+            Person(3, "Sam Reid", "friend", "reid", preview = "GIF"),
+            Person(4, "Theo", "request", "theo"))
         var opened = 0
         var sent = 0
+        var adding = false
         compose.setContent {
-            var filter by remember { mutableStateOf("") }
             DowntifyTheme(groove = true) {
                 Surface(Modifier.fillMaxSize()) {
                     Column {
-                        PageHeader("Friends", onBack = {}, backLabel = "Back")
+                        FriendsBar({ adding = true }, {})
                         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item { FriendsHeader(me, SocialState(people = people), false, {}) {} }
-                            friendList(people, filter, { filter = it }, false, { opened = it }, { sent = it }, { _, _ -> })
+                            item { FriendsHeader(me, {}) }
+                            friendList(people, false, { opened = it }, { sent = it }, { _, _ -> })
                         }
                     }
                 }
             }
         }
-        compose.onNodeWithText("Find a friend").performTextInput("@lenap")
-        compose.onNodeWithText("Kai Jones").assertDoesNotExist()
+        screenshot("friends")
+        compose.onNodeWithText("Friend code").assertDoesNotExist()
+        compose.onNodeWithText("Add friend").performClick()
         compose.onNodeWithText("Lena Park").performClick()
-        compose.onNodeWithContentDescription("Send a song to Lena Park").performClick()
+        compose.onNodeWithContentDescription("Chat with Lena Park").performClick()
+        assertEquals(true, adding)
         assertEquals(2, opened)
         assertEquals(2, sent)
+    }
+
+    @Test
+    fun searchAsYouTypeAndRequest() {
+        var invited = 0
+        val users = listOf(Person(5, "Alex Rivera", "new", "alex"),
+            Person(6, "Alexandra", "pending", "alexandra"),
+            Person(7, "Lex Monroe", "friend", "alexm"),
+            Person(8, "Alex Lane", "request", "alexlane"))
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                AddFriendScreen(emptyList(), false, "", {}, { if (it == "alex") users else emptyList() },
+                    { action, id -> if (action == "invite") invited = id })
+            }
+        }
+        compose.onNodeWithText("Username").performTextInput("@alex")
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("@alexandra").assertIsDisplayed()
+        screenshot("addfriend")
+        compose.onNodeWithText("Add").performClick()
+        assertEquals(5, invited)
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        compose.onNodeWithText("@alexm").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi", sdk = [34])
+    fun chatSendsEmojiTextAndOpensAttachments() {
+        val person = Person(2, "Lena Park", "friend", "lenap")
+        val tracks = PreviewData.tracks
+        var messages = listOf(
+            ChatMessage(3, false, "text", "That bass line 🎧", 1798790460000),
+            ChatMessage(2, true, "song", tracks.first().id, 1798790400000),
+            ChatMessage(1, false, "text", "What are you listening to?", 1798790400000),
+        )
+        val api = object : PuffdeckApi {
+            override suspend fun command(request: SocialCommand): SocialState {
+                assertEquals(2, request.peer)
+                if (request.action == "message") {
+                    messages = listOf(ChatMessage(4, true, "text", request.text, 1798790520000)) + messages
+                }
+                return SocialState(messages = messages)
+            }
+            override suspend fun upload(peer: Int, data: okhttp3.RequestBody): SocialState = error("No upload expected")
+            override suspend fun media(id: Long): okhttp3.ResponseBody = error("No media expected")
+        }
+        compose.setContent {
+            DowntifyTheme(groove = true) {
+                Conversation(person, api, tracks, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Message").performTextInput("On repeat 🔥")
+        compose.onNodeWithContentDescription("Send").performClick()
+        compose.onNodeWithText("On repeat 🔥").assertIsDisplayed()
+        assertEquals("On repeat 🔥", messages.first().body)
+        screenshot("chat")
+        compose.onNodeWithContentDescription("Attach").performClick()
+        compose.onNodeWithText("Photo or GIF").assertIsDisplayed()
+        compose.onNodeWithText("Video").assertIsDisplayed()
+        compose.onNodeWithText("Song").performClick()
+        compose.onNodeWithText("Send a song").assertIsDisplayed()
+    }
+
+    private fun screenshot(name: String) {
+        val dir = System.getenv("SOUND_PREVIEWS") ?: return
+        compose.mainClock.advanceTimeBy(500)
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(dir, "$name.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 }

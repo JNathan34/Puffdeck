@@ -51,7 +51,11 @@ class DowntifyApplication :
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { httpClient.get() })) }
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { httpClient.get() }))
+            if (android.os.Build.VERSION.SDK_INT >= 28) add(coil3.gif.AnimatedImageDecoder.Factory())
+            else add(coil3.gif.GifDecoder.Factory())
+        }
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, MEMORY_CACHE_PERCENT).build() }
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(DISK_CACHE_BYTES).build() }
         .crossfade(true)

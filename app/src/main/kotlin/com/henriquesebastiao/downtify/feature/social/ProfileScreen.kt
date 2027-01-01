@@ -481,7 +481,7 @@ internal fun ProfileContent(
     if (confirm && !own) PuffSheet({ confirm = false }) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Remove " + profile?.displayName + "?", style = MaterialTheme.typography.titleLarge)
-            Text("This also removes songs you shared with each other from both inboxes.")
+            Text("This clears your conversation, attachments and shared songs for both of you.")
             Button(onClick = { confirm = false; remove() }, Modifier.fillMaxWidth()) { Text("Remove friend") }
             TextButton(onClick = { confirm = false }, Modifier.fillMaxWidth()) { Text("Cancel") }
         }

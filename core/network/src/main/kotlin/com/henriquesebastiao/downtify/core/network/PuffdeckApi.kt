@@ -2,11 +2,23 @@ package com.henriquesebastiao.downtify.core.network
 
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
+import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Streaming
 
 interface PuffdeckApi {
     @POST("api/puffdeck")
     suspend fun command(@Body request: SocialCommand): SocialState
+
+    @POST("api/puffdeck/upload/{peer}")
+    suspend fun upload(@Path("peer") peer: Int, @Body data: RequestBody): SocialState
+
+    @GET("api/puffdeck/media/{id}")
+    @Streaming
+    suspend fun media(@Path("id") id: Long): ResponseBody
 }
 
 @Serializable
@@ -20,6 +32,9 @@ data class SocialCommand(
     val queue: List<String> = emptyList(),
     val ack: Int = 0,
     val profile: SocialProfile? = null,
+    val query: String = "",
+    val text: String = "",
+    val before: Long = 0,
 )
 
 @Serializable
@@ -60,6 +75,18 @@ data class Person(
     val state: String,
     val handle: String = "",
     val avatar: String = "",
+    val preview: String = "",
+    val unread: Int = 0,
+    val latest: Long = 0,
+)
+
+@Serializable
+data class ChatMessage(
+    val id: Long,
+    val mine: Boolean,
+    val kind: String,
+    val body: String = "",
+    val time: Long,
 )
 
 @Serializable
@@ -70,6 +97,8 @@ data class SocialState(
     val code: String = "",
     val profile: SocialProfile? = null,
     val people: List<Person> = emptyList(),
+    val messages: List<ChatMessage> = emptyList(),
+    val more: Boolean = false,
     val inbox: List<SharedSong> = emptyList(),
     val host: Boolean = false,
     val members: List<String> = emptyList(),

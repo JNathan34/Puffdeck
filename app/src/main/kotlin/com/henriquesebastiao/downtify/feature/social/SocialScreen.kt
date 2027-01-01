@@ -73,12 +73,13 @@ fun SocialScreen(
     var days by rememberSaveable { mutableIntStateOf(30) }
     val recent by model.recents.collectAsStateWithLifecycle()
     val library by model.library.collectAsStateWithLifecycle()
-    var filter by rememberSaveable { mutableStateOf("") }
-    var showInbox by rememberSaveable { mutableStateOf(false) }
-    var recipient by remember { mutableStateOf<Int?>(null) }
+    if (page == DrawerDestination.Friends) {
+        FriendsScreen(model, back, openProfile)
+        return
+    }
     var query by rememberSaveable { mutableStateOf("") }
-    val matches = remember(library, query, recipient, model.room?.code) {
-        if (recipient == null && page != DrawerDestination.Rooms) {
+    val matches = remember(library, query, model.room?.code) {
+        if (page != DrawerDestination.Rooms) {
             emptyList()
         } else {
             library?.tracks.orEmpty().asSequence().filter {
@@ -87,15 +88,9 @@ fun SocialScreen(
         }
     }
 
-    fun goBack() {
-        if (recipient == null) back() else recipient = null
-    }
-    androidx.activity.compose.BackHandler(enabled = recipient != null) { goBack() }
-
     fun refresh() {
         when (page) {
             DrawerDestination.Stats -> model.loadStats(days)
-            DrawerDestination.Friends -> model.social()
             else -> Unit
         }
     }
@@ -110,8 +105,8 @@ fun SocialScreen(
     SoundScaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            PageHeader(stringResource(page.label), onBack = ::goBack, backLabel = stringResource(R.string.action_back)) {
-                if (page == DrawerDestination.Friends || page == DrawerDestination.Stats) {
+            PageHeader(stringResource(page.label), onBack = back, backLabel = stringResource(R.string.action_back)) {
+                if (page == DrawerDestination.Stats) {
                     CircleButton(DowntifyIcons.Refresh, stringResource(R.string.action_retry), ::refresh, enabled = !model.busy)
                 }
             }
@@ -150,26 +145,6 @@ fun SocialScreen(
                     }
                     model.stats?.let { report -> item { StatsCard(report) } }
                 }
-                DrawerDestination.Friends -> {
-                    model.friends?.takeIf { recipient == null }?.let { social ->
-                        item {
-                            FriendsHeader(model.mine, social, model.busy, openProfile) { model.social("invite", it) }
-                        }
-                        if (social.inbox.isNotEmpty()) item {
-                            TextButton(onClick = { showInbox = !showInbox }) {
-                                Text(if (showInbox) "Hide shared songs" else "Shared with you (" + social.inbox.size + ")")
-                            }
-                        }
-                        if (showInbox) items(social.inbox) { share ->
-                            val track = library?.byId?.get(share.track)
-                            MusicRow(track?.displayTitle ?: "Unavailable", "From " + share.name, track?.id) {
-                                if (track != null) model.play(track)
-                            }
-                        }
-                        friendList(social.people, filter, { filter = it }, model.busy, openProfile,
-                            { recipient = it; query = "" }, { action, id -> model.social(action, peer = id) })
-                    }
-                }
                 DrawerDestination.Rooms -> {
                     val room = model.room
                     if (room == null) {
@@ -203,17 +178,9 @@ fun SocialScreen(
                 else -> Unit
             }
             val adding = page == DrawerDestination.Rooms && model.room != null
-            if (adding || recipient != null) {
+            if (adding) {
                 item {
-                    if (adding) {
-                        Heading("Add a song")
-                    } else {
-                        val name = model.friends?.people?.find { it.id == recipient }?.name.orEmpty()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Send to $name", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            TextButton(onClick = { recipient = null }) { Text(stringResource(R.string.action_cancel)) }
-                        }
-                    }
+                    Heading("Add a song")
                     OutlinedTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
                         placeholder = { Text("Song or artist") }, shape = CircleShape, modifier = Modifier.fillMaxWidth(),
@@ -222,10 +189,7 @@ fun SocialScreen(
                 if (matches.isEmpty()) item { Text("No matching library songs") }
                 items(matches) { song ->
                     MusicRow(song.displayTitle, song.displayArtist, song.id) {
-                        if (!model.busy && adding) model.add(song) else if (!model.busy) recipient?.let {
-                            model.social("send", peer = it, track = song.id)
-                            recipient = null
-                        }
+                        if (!model.busy) model.add(song)
                     }
                 }
             }
