@@ -70,6 +70,18 @@ internal data class NotificationState(
     }
 }
 
+@UnstableApi
+private fun fallbackButton(context: Context, previous: Boolean): CommandButton {
+    val action = if (previous) NOTIFICATION_PREVIOUS else NOTIFICATION_NEXT
+    return CommandButton.Builder(if (previous) CommandButton.ICON_PREVIOUS else CommandButton.ICON_NEXT)
+        .setSessionCommand(notificationCommands.getValue(action))
+        .setDisplayName(context.getString(if (previous) R.string.notification_previous else R.string.notification_next))
+        .setSlots(if (previous) CommandButton.SLOT_BACK else CommandButton.SLOT_FORWARD)
+        .build()
+}
+
+private fun canLike(id: String) = !EpisodeIds.isEpisode(id) && !StreamIds.isStream(id)
+
 /** Native transport actions take priority. Fill a missing transport slot before offering any extras. */
 @UnstableApi
 internal fun notificationButtons(
@@ -79,61 +91,77 @@ internal fun notificationButtons(
     liked: Boolean,
 ): List<CommandButton> = buildList {
     val id = state.id ?: return@buildList
-    fun addButton(action: String, icon: Int, label: Int, slot: Int, left: Boolean = false) {
+    fun addButton(action: String, icon: Int, label: Int, left: Boolean) {
         add(
             CommandButton.Builder(icon)
                 .setDisplayName(context.getString(label))
                 .setSessionCommand(notificationCommands[action] ?: SessionCommand(action, Bundle.EMPTY))
-                .setSlots(slot)
+                .setSlots(CommandButton.SLOT_OVERFLOW)
                 .setExtras(if (left) Bundle().apply { putBoolean(LEFT_EXTRA, true) } else Bundle.EMPTY)
                 .build(),
         )
     }
-    if (!state.previous) {
-        addButton(NOTIFICATION_PREVIOUS, CommandButton.ICON_PREVIOUS, R.string.notification_previous, CommandButton.SLOT_BACK)
-    }
-    if (!state.next) {
-        addButton(NOTIFICATION_NEXT, CommandButton.ICON_NEXT, R.string.notification_next, CommandButton.SLOT_FORWARD)
-    }
+    if (!state.previous) add(fallbackButton(context, previous = true))
+    if (!state.next) add(fallbackButton(context, previous = false))
+    // The system lays out overflow buttons around the fixed transport trio.
+    // A lone extra can otherwise displace a skip button on a compact player.
+    if (!controls.showExtras || controls.left == controls.right) return@buildList
+    val needsLike = controls.left == NotificationAction.Like || controls.right == NotificationAction.Like
+    if (needsLike && !canLike(id)) return@buildList
+
     fun extra(action: NotificationAction, left: Boolean) {
         when (action) {
             NotificationAction.Shuffle -> addButton(
                 NOTIFICATION_SHUFFLE,
                 if (state.shuffle) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
                 if (state.shuffle) R.string.notification_shuffle_off else R.string.notification_shuffle_on,
-                CommandButton.SLOT_OVERFLOW, left,
+                left,
             )
             NotificationAction.Repeat -> addButton(
                 NOTIFICATION_REPEAT,
                 if (state.repeat) CommandButton.ICON_REPEAT_ONE else CommandButton.ICON_REPEAT_OFF,
                 if (state.repeat) R.string.notification_repeat_off else R.string.notification_repeat_on,
-                CommandButton.SLOT_OVERFLOW, left,
+                left,
             )
-            NotificationAction.Like -> if (!EpisodeIds.isEpisode(id) && !StreamIds.isStream(id)) {
-                addButton(
-                    PlaybackService.ACTION_TOGGLE_LIKE,
-                    if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
-                    if (liked) R.string.player_unlike else R.string.player_like,
-                    CommandButton.SLOT_OVERFLOW, left,
-                )
-            }
-            NotificationAction.None -> Unit
+            NotificationAction.Like -> addButton(
+                PlaybackService.ACTION_TOGGLE_LIKE,
+                if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED,
+                if (liked) R.string.player_unlike else R.string.player_like,
+                left,
+            )
         }
     }
     extra(controls.left, true)
-    if (controls.right != controls.left) extra(controls.right, false)
+    extra(controls.right, false)
 }
 
 /** Older media notifications render in list order. Media3 still picks the three transport slots for compact mode. */
 @UnstableApi
-internal class PlayerNotificationProvider(context: Context) : DefaultMediaNotificationProvider(context) {
+internal class PlayerNotificationProvider(private val app: Context) : DefaultMediaNotificationProvider(app) {
     public override fun getMediaButtons(
         session: MediaSession,
         playerCommands: Player.Commands,
         mediaButtonPreferences: ImmutableList<CommandButton>,
         showPauseButton: Boolean,
     ): ImmutableList<CommandButton> {
-        val buttons = super.getMediaButtons(session, playerCommands, mediaButtonPreferences, showPauseButton)
+        val id = session.player.currentMediaItem?.mediaId
+            ?: return super.getMediaButtons(session, playerCommands, mediaButtonPreferences, showPauseButton)
+        // A skip can change the player's commands before the new preferences arrive.
+        // Always resolve the transport against the commands for this notification.
+        val preferences = ImmutableList.builder<CommandButton>()
+        if (!playerCommands.containsAny(Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)) {
+            preferences.add(fallbackButton(app, previous = true))
+        }
+        if (!playerCommands.containsAny(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)) {
+            preferences.add(fallbackButton(app, previous = false))
+        }
+        val extras = mediaButtonPreferences.filter { it.slots[0] == CommandButton.SLOT_OVERFLOW }
+        if (extras.size == 2 && extras.all { it.isEnabled } &&
+            (canLike(id) || extras.none { it.sessionCommand?.customAction == PlaybackService.ACTION_TOGGLE_LIKE })
+        ) {
+            preferences.addAll(extras)
+        }
+        val buttons = super.getMediaButtons(session, playerCommands, preferences.build(), showPauseButton)
         return ImmutableList.copyOf(buttons.sortedByDescending { it.extras.getBoolean(LEFT_EXTRA) })
     }
 }

@@ -25,10 +25,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val sort = enumOr(prefs[LIBRARY_SORT], defaults.librarySort)
         UserSettings(
             looks = LookBook.read(prefs[LOOKS]),
-            notificationControls = NotificationControls(
-                enumOr(prefs[NOTIFICATION_LEFT], defaults.notificationControls.left),
-                enumOr(prefs[NOTIFICATION_RIGHT], defaults.notificationControls.right),
-            ),
+            notificationControls = readNotificationControls(prefs),
             theme = enumOr(prefs[THEME], defaults.theme),
             dynamicColor = prefs[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             amoled = prefs[AMOLED] ?: defaults.amoled,
@@ -57,10 +54,26 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         store.edit { it[LOOKS] = value.encode() }
     }
 
+    private fun readNotificationControls(prefs: Preferences): NotificationControls {
+        val left = prefs[NOTIFICATION_LEFT]
+        val right = prefs[NOTIFICATION_RIGHT]
+        val defaults = NotificationControls()
+        val first = enumOr(left, defaults.left)
+        val second = enumOr(right, defaults.right)
+        // Older versions stored "None" independently. Honour the hidden side and keep
+        // the user's remaining choice available if they switch back to five buttons.
+        if (left == "None" || right == "None" || first == second) {
+            val pair = if (left == "None") defaults.select(false, second) else defaults.select(true, first)
+            return pair.copy(showExtras = false)
+        }
+        return NotificationControls(first, second, showExtras = prefs[NOTIFICATION_EXTRAS] ?: true)
+    }
+
     suspend fun setNotificationControls(value: NotificationControls) {
         store.edit {
             it[NOTIFICATION_LEFT] = value.left.name
             it[NOTIFICATION_RIGHT] = value.right.name
+            it[NOTIFICATION_EXTRAS] = value.showExtras
         }
     }
 
@@ -155,6 +168,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     private companion object {
         val LOOKS = stringPreferencesKey("theme_studio_v1")
+        val NOTIFICATION_EXTRAS = booleanPreferencesKey("notification_extras")
         val NOTIFICATION_LEFT = stringPreferencesKey("notification_left")
         val NOTIFICATION_RIGHT = stringPreferencesKey("notification_right")
         val THEME = stringPreferencesKey("theme")

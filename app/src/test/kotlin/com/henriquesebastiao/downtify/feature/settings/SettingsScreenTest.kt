@@ -50,6 +50,27 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun notificationLayoutChangesBothEdgesAndKeepsTheChosenPair() {
+        var saved: NotificationControls? = null
+        show(actions = SettingsActions(onNotificationControls = { saved = it }))
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
+        compose.onNodeWithText("Notification controls").performScrollTo().performClick()
+        compose.onNodeWithText("5 buttons").assertIsSelected()
+        compose.onNodeWithContentDescription("Right button").performClick()
+        compose.onNodeWithText("Repeat song").performClick()
+        compose.onNodeWithText("3 buttons").performClick()
+        compose.onNodeWithContentDescription("Left button").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Right button").assertDoesNotExist()
+        compose.onNodeWithText("5 buttons").performClick()
+        compose.onNodeWithContentDescription("Left button").assertExists()
+        compose.onNodeWithContentDescription("Right button").assertExists()
+        compose.onNodeWithText("Repeat song").assertIsSelected()
+        compose.onNodeWithText("3 buttons").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals(NotificationControls(NotificationAction.Shuffle, NotificationAction.Repeat, showExtras = false), saved)
+    }
+
+    @Test
     fun groupsTheSettings() {
         show()
         listOf("Playback", "Downloads", "Appearance", "About", "Server").forEach {

@@ -6,16 +6,17 @@ import com.henriquesebastiao.downtify.core.model.OfflinePlanner
 import com.henriquesebastiao.downtify.core.model.ReadAheadPolicy
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 
-enum class NotificationAction { Shuffle, Like, Repeat, None }
+enum class NotificationAction { Shuffle, Like, Repeat }
 
 /** Only the two outer actions are configurable. Choosing a used action swaps the sides. */
 data class NotificationControls(
     val left: NotificationAction = NotificationAction.Shuffle,
     val right: NotificationAction = NotificationAction.Like,
+    val showExtras: Boolean = true,
 ) {
     fun select(onLeft: Boolean, action: NotificationAction): NotificationControls {
         val other = if (onLeft) right else left
-        if (action != NotificationAction.None && other == action) return NotificationControls(right, left)
+        if (other == action) return copy(left = right, right = left)
         return if (onLeft) copy(left = action) else copy(right = action)
     }
 }

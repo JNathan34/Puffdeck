@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.core.data.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.henriquesebastiao.downtify.core.model.AppFont
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,9 +35,22 @@ class AppearanceSettingsTest {
         assertEquals(NotificationControls(NotificationAction.Like, NotificationAction.Shuffle), swapped)
         repository.setNotificationControls(swapped)
         assertEquals(swapped, SettingsRepository(store).settings.first().notificationControls)
-        repository.setNotificationControls(swapped.select(true, NotificationAction.None).select(false, NotificationAction.None))
-        assertEquals(NotificationControls(NotificationAction.None, NotificationAction.None),
-            SettingsRepository(store).settings.first().notificationControls)
+        repository.setNotificationControls(swapped.copy(showExtras = false))
+        assertEquals(swapped.copy(showExtras = false), SettingsRepository(store).settings.first().notificationControls)
+    }
+
+    @Test
+    fun oldSingleButtonSettingsBecomeThreeWithRemainingChoiceRemembered() = runTest {
+        val left = stringPreferencesKey("notification_left")
+        val right = stringPreferencesKey("notification_right")
+        for ((a, b) in listOf("None" to "Repeat", "Like" to "None", "None" to "None", "Shuffle" to "Shuffle")) {
+            store.data.value = preferencesOf(left to a, right to b)
+            val controls = SettingsRepository(store).settings.first().notificationControls
+            assertEquals(false, controls.showExtras)
+            assertTrue(controls.left != controls.right)
+            if (a == "Like") assertEquals(NotificationAction.Like, controls.left)
+            if (b == "Repeat") assertEquals(NotificationAction.Repeat, controls.right)
+        }
     }
 
     @Test

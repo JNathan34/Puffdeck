@@ -61,7 +61,7 @@ class NotificationButtonsTest {
                 val row = buttons(NotificationControls())
                 assertEquals(listOf(CommandButton.ICON_SHUFFLE_OFF) + middle + CommandButton.ICON_HEART_UNFILLED,
                     row.map { it.icon })
-                assertEquals(middle, buttons(NotificationControls(NotificationAction.None, NotificationAction.None)).map { it.icon })
+                assertEquals(middle, buttons(NotificationControls(showExtras = false)).map { it.icon })
                 if (index == size - 1) assertEquals(NOTIFICATION_NEXT, row[3].sessionCommand?.customAction)
                 else assertEquals(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, row[3].playerCommand)
             }
@@ -91,10 +91,56 @@ class NotificationButtonsTest {
             assertEquals(3, indices.size)
             return indices.map { notification.actions[it].title.toString() }
         }
-        val center = compact(NotificationControls(NotificationAction.None, NotificationAction.None))
+        val center = compact(NotificationControls(showExtras = false))
         assertEquals(center, compact(NotificationControls()))
-        assertEquals(center, compact(NotificationControls(left = NotificationAction.None)))
-        assertEquals(center, compact(NotificationControls(right = NotificationAction.None)))
+        assertEquals(center, compact(NotificationControls(left = NotificationAction.Like, right = NotificationAction.Repeat)))
+        player.setMediaItem(song(2).buildUpon().setMediaId("stream:demo").build())
+        assertEquals(center, compact(NotificationControls()))
+    }
+
+    @Test
+    fun bothOptionalButtonsDisappearTogetherWhenEitherCannotBeShown() = withPlayer { player, session ->
+        val app = RuntimeEnvironment.getApplication()
+        val provider = PlayerNotificationProvider(app)
+        for (id in listOf("library", "stream:demo", "episode:81")) {
+            player.setMediaItem(song(1).buildUpon().setMediaId(id).build())
+            for (left in NotificationAction.entries) for (right in NotificationAction.entries) {
+                for (enabled in listOf(true, false)) {
+                    val controls = NotificationControls(left, right, enabled)
+                    val prefs = notificationButtons(app, NotificationState.read(player), controls, false)
+                    val needsLike = left == NotificationAction.Like || right == NotificationAction.Like
+                    val five = enabled && left != right && (id == "library" || !needsLike)
+                    assertEquals(if (five) 2 else 0, prefs.count { it.slots[0] == CommandButton.SLOT_OVERFLOW })
+                    for (paused in listOf(true, false)) {
+                        val row = provider.getMediaButtons(session, player.availableCommands, ImmutableList.copyOf(prefs), !paused)
+                        val icons = row.map { it.icon }
+                        assertEquals(if (five) 5 else 3, icons.size)
+                        assertEquals(CommandButton.ICON_PREVIOUS, icons[icons.size / 2 - 1])
+                        assertEquals(if (paused) CommandButton.ICON_PLAY else CommandButton.ICON_PAUSE, icons[icons.size / 2])
+                        assertEquals(CommandButton.ICON_NEXT, icons[icons.size / 2 + 1])
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun transitionsAndPartiallyFilteredPreferencesKeepTheTransportIntact() = withPlayer { player, session ->
+        val app = RuntimeEnvironment.getApplication()
+        val provider = PlayerNotificationProvider(app)
+        player.setMediaItems(List(3, ::song))
+        player.seekToDefaultPosition(1)
+        val prefs = notificationButtons(app, NotificationState.read(player), NotificationControls(), false)
+        player.seekToDefaultPosition(2)
+        val trio = listOf(CommandButton.ICON_PREVIOUS, CommandButton.ICON_PLAY, CommandButton.ICON_NEXT)
+        fun row(actions: List<CommandButton>) = provider.getMediaButtons(
+            session, player.availableCommands, ImmutableList.copyOf(actions), false,
+        ).map { it.icon }
+        assertEquals(listOf(CommandButton.ICON_SHUFFLE_OFF) + trio + CommandButton.ICON_HEART_UNFILLED, row(prefs))
+        assertEquals(trio, row(prefs.take(1)))
+        assertEquals(trio, row(prefs.takeLast(1)))
+        player.setMediaItem(song(1).buildUpon().setMediaId("episode:9").build())
+        assertEquals(trio, row(prefs))
     }
 
     @Test

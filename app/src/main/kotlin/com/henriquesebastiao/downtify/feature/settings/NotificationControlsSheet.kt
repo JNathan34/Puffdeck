@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
+import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 
@@ -27,18 +28,18 @@ private val NotificationAction.label: Int get() = when (this) {
     NotificationAction.Shuffle -> R.string.notification_shuffle
     NotificationAction.Like -> R.string.notification_like
     NotificationAction.Repeat -> R.string.notification_repeat
-    NotificationAction.None -> R.string.notification_none
 }
 
 private val NotificationAction.icon: Int get() = when (this) {
     NotificationAction.Shuffle -> DowntifyIcons.Shuffle
     NotificationAction.Like -> DowntifyIcons.Favorite
     NotificationAction.Repeat -> DowntifyIcons.RepeatOne
-    NotificationAction.None -> DowntifyIcons.Remove
 }
 
 @Composable
-internal fun notificationSummary(controls: NotificationControls) = stringResource(
+internal fun notificationSummary(controls: NotificationControls) = if (!controls.showExtras) {
+    stringResource(R.string.notification_three)
+} else stringResource(
     R.string.notification_summary, stringResource(controls.left.label), stringResource(controls.right.label),
 )
 
@@ -51,7 +52,8 @@ internal fun NotificationControlsSheet(
     var left by rememberSaveable { mutableStateOf(current.left) }
     var right by rememberSaveable { mutableStateOf(current.right) }
     var editingLeft by rememberSaveable { mutableStateOf(true) }
-    val controls = NotificationControls(left, right)
+    var showExtras by rememberSaveable { mutableStateOf(current.showExtras) }
+    val controls = NotificationControls(left, right, showExtras)
     val colors = MaterialTheme.colorScheme
     val selected = if (editingLeft) left else right
     val other = if (editingLeft) right else left
@@ -61,10 +63,19 @@ internal fun NotificationControlsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.notification_controls), style = MaterialTheme.typography.headlineSmall)
+            ChoiceGroup(
+                options = listOf(false, true),
+                selected = showExtras,
+                label = { stringResource(if (it) R.string.notification_five else R.string.notification_three) },
+                onSelect = { showExtras = it },
+                containerColor = colors.surfaceContainerHigh,
+            )
             Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh) {
                 Row(
                     Modifier.fillMaxWidth().padding(12.dp).selectableGroup(),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (showExtras) Arrangement.SpaceBetween
+                        else Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
                 ) {
                     @Composable
                     fun edge(isLeft: Boolean) {
@@ -84,38 +95,40 @@ internal fun NotificationControlsSheet(
                             }
                         }
                     }
-                    edge(true)
+                    if (showExtras) edge(true)
                     Icon(painterResource(DowntifyIcons.Previous), null)
                     Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(48.dp)) {
                         Box(contentAlignment = Alignment.Center) { Icon(painterResource(DowntifyIcons.Pause), null) }
                     }
                     Icon(painterResource(DowntifyIcons.Next), null)
-                    edge(false)
+                    if (showExtras) edge(false)
                 }
             }
-            Text(stringResource(R.string.notification_hint), color = colors.onSurfaceVariant,
+            Text(stringResource(if (showExtras) R.string.notification_hint else R.string.notification_trio_hint), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(if (editingLeft) R.string.notification_left else R.string.notification_right),
-                style = MaterialTheme.typography.titleMedium)
-            Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
-                Column(Modifier.selectableGroup()) {
-                    NotificationAction.entries.forEach { action ->
-                        val active = selected == action
-                        Row(
-                            Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) {
-                                val updated = controls.select(editingLeft, action)
-                                left = updated.left
-                                right = updated.right
-                            }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(painterResource(action.icon), null, tint = if (active) colors.primary else colors.onSurfaceVariant)
-                            Text(stringResource(action.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            if (active) Icon(painterResource(DowntifyIcons.Check), null, tint = colors.primary)
-                            else if (action == other && action != NotificationAction.None) {
-                                Text(stringResource(R.string.notification_swap), style = MaterialTheme.typography.labelMedium,
-                                    color = colors.onSurfaceVariant)
+            if (showExtras) {
+                Text(stringResource(if (editingLeft) R.string.notification_left else R.string.notification_right),
+                    style = MaterialTheme.typography.titleMedium)
+                Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+                    Column(Modifier.selectableGroup()) {
+                        NotificationAction.entries.forEach { action ->
+                            val active = selected == action
+                            Row(
+                                Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) {
+                                    val updated = controls.select(editingLeft, action)
+                                    left = updated.left
+                                    right = updated.right
+                                }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(painterResource(action.icon), null, tint = if (active) colors.primary else colors.onSurfaceVariant)
+                                Text(stringResource(action.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                if (active) Icon(painterResource(DowntifyIcons.Check), null, tint = colors.primary)
+                                else if (action == other) {
+                                    Text(stringResource(R.string.notification_swap), style = MaterialTheme.typography.labelMedium,
+                                        color = colors.onSurfaceVariant)
+                                }
                             }
                         }
                     }
@@ -123,6 +136,7 @@ internal fun NotificationControlsSheet(
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TextButton(onClick = {
+                    showExtras = true
                     left = NotificationControls().left
                     right = NotificationControls().right
                 }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.notification_reset)) }
