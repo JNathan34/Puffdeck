@@ -146,7 +146,7 @@ class NowPlayingStreamTest {
         val transport = listOf(x("Previous"), x("Pause"), x("Next"))
         assertEquals(transport.sorted(), transport)
         assertTrue(x("Shuffle, off") < x("Previous"))
-        assertTrue(x("Next") < x("Sleep timer"))
+        assertTrue(x("Next") < x("Audio output"))
         compose.onNodeWithContentDescription("Add to Liked songs").assertDoesNotExist()
     }
 }

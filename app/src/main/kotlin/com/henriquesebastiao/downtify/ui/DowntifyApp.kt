@@ -559,7 +559,6 @@ private fun NowPlayingOverlay(
         exit = slideOutVertically { it },
     ) {
         QueueScreen(
-                sleepSeconds = sleepSeconds,
             state = state,
             actions = QueueActions(
                 onClose = { queueOpen = false },

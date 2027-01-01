@@ -58,7 +58,7 @@ class TransportLayoutTest {
     fun aSongsButtonsDoNotTouchOnA360dpScreen() {
         show(songState)
         assertGaps(listOf("Previous", "Pause", "Next"), 7.5f * 2)
-        assertGaps(listOf("Shuffle, off", "Previous", "Pause", "Next", "Sleep timer"), 7.5f * 2)
+        assertGaps(listOf("Shuffle, off", "Previous", "Pause", "Next", "Audio output"), 7.5f * 2)
     }
 
     @Config(qualifiers = "w360dp-h800dp-xhdpi")

@@ -77,7 +77,8 @@ class NowPlayingTrackTest {
     fun timerSendsExactSecondsAndRejectsZero() {
         var duration = -1
         show(playing(), NowPlayingActions(onSleepTimer = { duration = it }))
-        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Sleep timer").performClick()
         select("Minutes", 0)
         compose.onNodeWithText("Set timer").assertIsNotEnabled()
         select("Hours", 1)
@@ -91,7 +92,8 @@ class NowPlayingTrackTest {
     fun draggingSecondsLeavesOtherWheelsInPlace() {
         var duration = -1
         show(playing(), NowPlayingActions(onSleepTimer = { duration = it }))
-        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Sleep timer").performClick()
         compose.onNodeWithContentDescription("Seconds").performTouchInput {
             swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 650)
         }
@@ -152,11 +154,12 @@ class NowPlayingTrackTest {
     }
 
     @Test
-    fun thePlayerHasOneMenuAndNoExtraHeadphoneButton() {
+    fun thePlayerHasOutputAndKeepsTimerInMenu() {
         show(playing())
         compose.onNodeWithContentDescription("Add to Liked songs").assertIsDisplayed()
         compose.onNodeWithContentDescription("More options").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Audio output").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Audio output").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sleep timer").assertDoesNotExist()
         compose.onNodeWithContentDescription("Tracks like ${track.displayTitle}").assertDoesNotExist()
     }
 }

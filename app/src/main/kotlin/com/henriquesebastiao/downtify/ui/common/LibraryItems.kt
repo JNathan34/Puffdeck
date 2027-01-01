@@ -300,7 +300,12 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
             containerColor = colors.container,
             contentColor = colors.content,
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             actions.onAddToQueue?.let { add ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.track_add_to_queue)) },

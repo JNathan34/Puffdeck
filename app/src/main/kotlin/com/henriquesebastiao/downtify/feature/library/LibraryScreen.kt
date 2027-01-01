@@ -166,28 +166,43 @@ fun LibraryScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
-                Header(onSearch = navigation.onSearch, onLiked = navigation.onLiked, showHeart = state.tab != LibraryTab.Songs)
-                LazyRow(
-                    Modifier.fillMaxWidth().selectableGroup(),
-                    contentPadding = PaddingValues(horizontal = Spacing.screen),
+                Header(onSearch = navigation.onSearch)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(LibraryTab.entries.size) { index ->
-                        val tab = LibraryTab.entries[index]
-                        val active = tab == state.tab
-                        Surface(
-                            shape = CircleShape,
-                            color = if (active) scheme.primary else scheme.surfaceContainerHigh,
-                            contentColor = if (active) scheme.onPrimary else scheme.onSurface,
-                        ) {
-                            Box(
-                                Modifier.selectable(selected = active, role = Role.Tab) { onSelectTab(tab) }
-                                    .heightIn(min = 40.dp).padding(horizontal = 12.dp),
-                                contentAlignment = Alignment.Center,
+                    LazyRow(
+                        Modifier.weight(1f, fill = false).selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        items(LibraryTab.entries.size) { index ->
+                            val tab = LibraryTab.entries[index]
+                            val active = tab == state.tab
+                            Surface(
+                                shape = CircleShape,
+                                color = if (active) scheme.primary else scheme.surfaceContainerHigh,
+                                contentColor = if (active) scheme.onPrimary else scheme.onSurface,
                             ) {
-                                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
+                                Box(
+                                    Modifier.selectable(selected = active, role = Role.Tab) { onSelectTab(tab) }
+                                        .heightIn(min = 40.dp).padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
+                                }
                             }
                         }
+                    }
+                    Surface(
+                        onClick = navigation.onLiked,
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                        color = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                    ) {
+                        Icon(painterResource(DowntifyIcons.FavoriteFilled), stringResource(R.string.liked_songs),
+                            Modifier.padding(10.dp))
                     }
                 }
             }
@@ -214,7 +229,7 @@ fun LibraryScreen(
                                 LibraryTab.Albums -> Albums(state, navigation)
                                 LibraryTab.Artists -> Artists(state, navigation)
                                 LibraryTab.Playlists -> Playlists(state, navigation)
-                                LibraryTab.Songs -> Songs(state, onPlaySong, trackActions, navigation.onLiked)
+                                LibraryTab.Songs -> Songs(state, onPlaySong, trackActions)
                             }
                         }
                     }
@@ -225,7 +240,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun Header(onSearch: () -> Unit, onLiked: () -> Unit, showHeart: Boolean) {
+private fun Header(onSearch: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().windowInsetsPadding(TopAppBarDefaults.windowInsets)
@@ -240,10 +255,6 @@ private fun Header(onSearch: () -> Unit, onLiked: () -> Unit, showHeart: Boolean
             color = scheme.onSurface, maxLines = 1,
             autoSize = TextAutoSize.StepBased(16.sp, 24.sp, 1.sp),
             modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        if (showHeart) CircleButton(
-            DowntifyIcons.FavoriteFilled, stringResource(R.string.liked_songs), onLiked,
-            containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer,
         )
         CircleButton(
             DowntifyIcons.Search, stringResource(R.string.library_search), onSearch,
@@ -615,29 +626,11 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
 }
 
 @Composable
-private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackActions, onLiked: () -> Unit) {
+private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackActions) {
     val covers = LocalCoverUrls.current
     Box(Modifier.fillMaxSize()) {
         val list = rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = songsGap) {
-            item(key = "pinned-likes") {
-                val label = stringResource(R.string.liked_songs)
-                Surface(onClick = onLiked, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(Modifier.size(46.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                            Icon(painterResource(DowntifyIcons.FavoriteFilled), label, Modifier.padding(11.dp),
-                                tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(label, style = MaterialTheme.typography.titleMedium)
-                            Text(songsCount(state.likedIds.size), style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Icon(painterResource(DowntifyIcons.ChevronRight), null)
-                    }
-                }
-            }
             if (state.songs.isEmpty()) item {
                 EmptyState(DowntifyIcons.Song, stringResource(R.string.library_empty_songs), body = stringResource(R.string.library_empty_body))
             }

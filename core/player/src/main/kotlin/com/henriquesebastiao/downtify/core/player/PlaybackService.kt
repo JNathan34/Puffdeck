@@ -146,6 +146,11 @@ class PlaybackService : MediaLibraryService() {
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setAudioCapabilities(AudioCapabilities.DEFAULT_AUDIO_CAPABILITIES)
                 .setAudioProcessors(arrayOf(normalizer))
+                .setAudioTrackProvider { config, attributes, sessionId, audioContext ->
+                    DefaultAudioSink.AudioTrackProvider.DEFAULT
+                        .getAudioTrack(config, attributes, sessionId, audioContext)
+                        .also(AudioOutputs::observe)
+                }
                 .setEnableFloatOutput(false)
                 .setAudioOffloadSupportProvider { _, _ -> AudioOffloadSupport.DEFAULT_UNSUPPORTED }
                 .build()
@@ -163,6 +168,7 @@ class PlaybackService : MediaLibraryService() {
             .setSeekForwardIncrementMs(SKIP_FORWARD_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        AudioOutputs.connect(this, player)
 
         val callback = SessionCallback()
         session = MediaLibrarySession.Builder(this, player, callback)
@@ -252,6 +258,7 @@ class PlaybackService : MediaLibraryService() {
         syncCoordinator.setMediaServiceActive(false)
         artworkTracker?.stop()
         readAhead.stop()
+        AudioOutputs.disconnect()
         persistence?.stop()
         listens?.stop()
         activity?.stop()

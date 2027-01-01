@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -92,6 +93,28 @@ class MiniPlayerTest {
         assertEquals(0, opened)
         assertEquals(1, previous)
         assertEquals(1, next)
+    }
+
+    @Test
+    fun shortDragSpringsBackWithoutSkippingOrOpening() {
+        var actions = 0
+        compose.setContent {
+            DowntifyTheme {
+                MiniPlayer(
+                    state = PlayerState(track = PreviewData.tracks[1]),
+                    onOpen = { actions++ }, onTogglePlay = { actions++ },
+                    onNext = { actions++ }, onPrevious = { actions++ },
+                    modifier = Modifier.testTag("mini"),
+                )
+            }
+        }
+        compose.onNodeWithTag("mini").performTouchInput {
+            swipe(center, center.copy(x = center.x - 32f * density))
+        }
+        compose.waitForIdle()
+        assertEquals(0, actions)
+        compose.onNodeWithText(PreviewData.tracks[1].displayTitle).performClick()
+        assertEquals(1, actions)
     }
 
     @Test

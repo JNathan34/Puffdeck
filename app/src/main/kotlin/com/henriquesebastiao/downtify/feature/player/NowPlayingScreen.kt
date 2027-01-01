@@ -134,6 +134,7 @@ fun NowPlayingScreen(
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
                 var timerOpen by rememberSaveable { mutableStateOf(false) }
+                var devices by rememberSaveable { mutableStateOf(false) }
                 var menu by rememberSaveable { mutableStateOf(false) }
                 val title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty()
                 val artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty()
@@ -184,7 +185,7 @@ fun NowPlayingScreen(
                         }
                     }
                     SeekBar(state, actions.onSeek)
-                    TrackTransport(state, actions, compact, sleepSeconds)
+                    TrackTransport(state, actions, compact)
                     Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
                     if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
                 }
@@ -193,9 +194,10 @@ fun NowPlayingScreen(
                         title, artist, song = episode == null,
                         lyrics = episode == null && (stream == null || hasLibraryCopy),
                         jam = track != null, seconds = sleepSeconds, actions = actions,
-                        dismiss = { menu = false }, timer = { timerOpen = true },
+                        dismiss = { menu = false }, timer = { timerOpen = true }, devices = { devices = true },
                     )
                 }
+                if (devices) OutputPicker { devices = false }
                 if (timerOpen) {
                     TimerDialog(sleepSeconds, onDismiss = { timerOpen = false }) {
                         actions.onSleepTimer(it)
@@ -294,8 +296,7 @@ private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
 }
 
 @Composable
-internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean, sleepSeconds: Int = 0) {
-    var timer by rememberSaveable { mutableStateOf(false) }
+internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean) {
     val episode = state.episode != null
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -347,18 +348,7 @@ internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, comp
             Icon(painterResource(if (episode) DowntifyIcons.SkipForward else DowntifyIcons.Next),
                 stringResource(if (episode) R.string.player_skip_forward else R.string.player_next), Modifier.size(32.dp))
         }
-        IconButton(onClick = { timer = true }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(painterResource(R.drawable.ic_player_sleep), stringResource(R.string.sleep_timer),
-                    tint = if (sleepSeconds > 0) scheme.primary else playerContent())
-                if (sleepSeconds > 0) Text(formatDuration(sleepSeconds.toDouble()),
-                    style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            }
-        }
-    }
-    if (timer) TimerDialog(sleepSeconds, { timer = false }) {
-        actions.onSleepTimer(it)
-        timer = false
+        OutputButton()
     }
 }
 

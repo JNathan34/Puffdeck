@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.feature.library
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -59,6 +60,21 @@ class LibraryScreenTest {
         compose.onNodeWithText("Songs").assertIsSelected()
         compose.onNodeWithText("Shuffle").assertIsEnabled().performClick()
         assertEquals(true, shuffled)
+    }
+
+    @Test
+    fun likedShortcutStaysInFilterRowOnEveryTab() {
+        var state by mutableStateOf(songsState())
+        compose.setContent {
+            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), {}, {}, {}, {}, {}) }
+        }
+        for (tab in LibraryTab.entries) {
+            compose.runOnIdle { state = state.copy(tab = tab) }
+            val heart = compose.onNodeWithContentDescription("Liked songs").getBoundsInRoot()
+            val songs = compose.onNodeWithText("Songs").getBoundsInRoot()
+            assertEquals((songs.top.value + songs.bottom.value) / 2, (heart.top.value + heart.bottom.value) / 2, 1f)
+            compose.onNodeWithText("Liked songs").assertDoesNotExist()
+        }
     }
 
     @Test

@@ -1,11 +1,17 @@
 package com.henriquesebastiao.downtify.feature.player
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.math.abs
+import kotlin.math.sign
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,8 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -53,36 +57,49 @@ fun MiniPlayer(
     val episode = state.episode
     val stream = state.stream
     if (track == null && episode == null && stream == null) return
-    val context = LocalContext.current
     val coverUrl = playingCoverUrl(state)
     val forward by rememberUpdatedState(if (episode == null) onNext else onSkipForward)
     val back by rememberUpdatedState(if (episode == null) onPrevious else onSkipBack)
     val nextLabel = stringResource(if (episode == null) R.string.player_next else R.string.player_skip_forward)
     val previousLabel = stringResource(if (episode == null) R.string.player_previous else R.string.player_skip_back)
-    var distance by remember { mutableFloatStateOf(0f) }
-    val shift by animateFloatAsState(distance * 0.1f, label = "swipeHint")
+    val scope = rememberCoroutineScope()
+    var shift by remember { mutableFloatStateOf(0f) }
+    var motion by remember { mutableStateOf<Job?>(null) }
     val swipe = Modifier
-        .graphicsLayer { translationX = shift }
         .semantics {
             customActions = listOf(
                 CustomAccessibilityAction(previousLabel) { back(); true },
                 CustomAccessibilityAction(nextLabel) { forward(); true },
             )
         }
-        .pointerInput(Unit) {
+        .pointerInput(episode != null) {
             val threshold = 48.dp.toPx()
-            detectHorizontalDragGestures(
-                onDragStart = { distance = 0f },
-                onDragCancel = { distance = 0f },
-                onDragEnd = {
-                    when {
-                        distance <= -threshold -> forward()
-                        distance >= threshold -> back()
+            var distance = 0f
+            fun settle(commit: Boolean) {
+                val direction = distance.sign
+                motion = scope.launch {
+                    if (commit) {
+                        if (episode == null) {
+                            animate(shift, direction, animationSpec = tween(80)) { value, _ -> shift = value }
+                        }
+                        if (direction < 0) forward() else back()
+                        if (episode == null) shift = -direction
                     }
+                    val bounce = spring<Float>(dampingRatio = 0.86f, stiffness = 420f)
+                    animate(shift, 0f, animationSpec = bounce) { value, _ -> shift = value }
+                }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    motion?.cancel()
                     distance = 0f
                 },
+                onDragCancel = { settle(false) },
+                onDragEnd = { settle(abs(distance) >= threshold) },
             ) { _, delta ->
-                distance = (distance + delta).coerceIn(-2 * threshold, 2 * threshold)
+                distance += delta
+                val fraction = distance / (size.width * 0.66f).coerceAtLeast(1f)
+                shift = if (episode == null) fraction.coerceIn(-1f, 1f) else fraction.coerceIn(-0.22f, 0.22f)
             }
         }
     CoverTheme(coverUrl) {
@@ -94,10 +111,12 @@ fun MiniPlayer(
             openLabel = stringResource(R.string.player_open),
             coverModifier = coverModifier,
             modifier = modifier.then(swipe),
+            contentModifier = Modifier.graphicsLayer {
+                translationX = shift * size.width
+                alpha = 1f - abs(shift).coerceAtMost(1f)
+            },
         ) {
-            IconButton(onClick = onDevices ?: { chooseOutput(context) }, modifier = Modifier.size(40.dp)) {
-                Icon(painterResource(R.drawable.ic_player_headphones), stringResource(R.string.audio_devices))
-            }
+            OutputButton(Modifier.size(40.dp), onDevices)
             MiniPlayerButton(
                 if (state.isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play,
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),

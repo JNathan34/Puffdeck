@@ -1,10 +1,6 @@
 package com.henriquesebastiao.downtify.feature.player
 
-import android.content.Context
 import android.content.Intent
-import android.media.MediaRouter2
-import android.os.Build
-import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -24,20 +20,10 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.model.formatDuration
 
-internal fun chooseOutput(context: Context) {
-    if (Build.VERSION.SDK_INT >= 34) {
-        val opened = runCatching { MediaRouter2.getInstance(context).showSystemOutputSwitcher() }
-        if (opened.getOrDefault(false)) return
-    }
-    for (action in listOf(Settings.ACTION_BLUETOOTH_SETTINGS, Settings.ACTION_SOUND_SETTINGS)) {
-        if (runCatching { context.startActivity(Intent(action)) }.isSuccess) return
-    }
-}
-
 @Composable
 internal fun PlayerMenu(
     title: String, artist: String, song: Boolean, lyrics: Boolean, jam: Boolean,
-    seconds: Int, actions: NowPlayingActions, dismiss: () -> Unit, timer: () -> Unit,
+    seconds: Int, actions: NowPlayingActions, dismiss: () -> Unit, timer: () -> Unit, devices: () -> Unit,
 ) {
     val context = LocalContext.current
     PuffSheet(dismiss) {
@@ -71,7 +57,7 @@ internal fun PlayerMenu(
                     if (song) option(DowntifyIcons.Queue, R.string.player_queue, actions.onOpenQueue)
                     if (jam) option(DowntifyIcons.Graphic, if (actions.inJam) R.string.open_jam else R.string.start_jam, actions.onJam)
                     option(R.drawable.ic_player_sleep, R.string.sleep_timer, timer)
-                    option(R.drawable.ic_player_headphones, R.string.audio_devices) { chooseOutput(context) }
+                    option(currentOutputIcon(), R.string.audio_devices, devices)
                 }
             }
             Spacer(Modifier.height(20.dp))
