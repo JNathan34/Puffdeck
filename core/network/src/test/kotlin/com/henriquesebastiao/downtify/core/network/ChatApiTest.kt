@@ -10,6 +10,28 @@ import org.junit.Test
 
 class ChatApiTest {
     @Test
+    fun invitationUsesRecipientAndReturnsListenerPhotos() = runTest {
+        MockWebServer().use { server ->
+            server.start()
+            val api = ApiFactory(OkHttpClient()).puffdeck(server.url("/music/").toString())
+            server.enqueue(MockResponse.Builder().body("""{"invited":[42]}""").build())
+            assertEquals(listOf(42), api.command(SocialCommand("room_invite", "session", 42)).invited)
+            val request = server.takeRequest().body!!.utf8()
+            assertTrue(request.contains(""""peer":42"""))
+            assertTrue(request.contains(""""roomId":"session""""))
+            assertFalse(request.contains("code"))
+            val host = """{"id":7,"name":"Kai","avatar":"abc","state":"host"}"""
+            server.enqueue(MockResponse.Builder().body("""{"invitations":[{"roomId":"session","sender":$host}]}""").build())
+            val invite = api.command(SocialCommand("room_inbox")).invitations.single()
+            assertEquals("abc", invite.sender.avatar)
+            server.enqueue(MockResponse.Builder().body("""{"roomId":"session","members":[$host],"roster":2}""").build())
+            val room = api.command(SocialCommand("room_join", invite.roomId))
+            assertEquals(invite.sender, room.members.single())
+            assertEquals(2, room.roster)
+        }
+    }
+
+    @Test
     fun messagesAndAttachmentsUnderServerPath() = runTest {
         MockWebServer().use { server ->
             server.start()

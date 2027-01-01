@@ -123,6 +123,7 @@ import com.henriquesebastiao.downtify.ui.navigation.ShowRoute as ShowDestination
 import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
 import com.henriquesebastiao.downtify.feature.social.ListeningStatsRoute
 import com.henriquesebastiao.downtify.feature.social.RoomsScreen
+import com.henriquesebastiao.downtify.feature.social.RoomInviteHost
 import com.henriquesebastiao.downtify.feature.social.SocialScreen
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
@@ -196,7 +197,6 @@ private fun MainShell(main: MainViewModel) {
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
-    val noBar = onSettings
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
@@ -204,7 +204,8 @@ private fun MainShell(main: MainViewModel) {
     val session by player.session.collectAsStateWithLifecycle()
     val listeners: SocialViewModel = hiltViewModel()
     val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
-    val miniPlayer = hasMedia && !onSettings && !(destination?.hasRoute<RoomsRoute>() == true && inRoom)
+    val noBar = onSettings || (destination?.hasRoute<RoomsRoute>() == true && inRoom)
+    val miniPlayer = hasMedia && !noBar
     AppDrawer(
         edgeSwipeEnabled = !expansion.showing,
         synced = listeners.mine,
@@ -308,6 +309,13 @@ private fun MainShell(main: MainViewModel) {
                     },
                 )
             }
+            RoomInviteHost(listeners, destination?.hasRoute<RoomsRoute>() == true && !expansion.showing) {
+                scope.launch {
+                    if (expansion.showing) expansion.collapse()
+                    if (drawerState.isOpen) drawerState.close()
+                    navController.navigate(RoomsRoute) { launchSingleTop = true }
+                }
+            }
         }
     }
 }
@@ -389,7 +397,7 @@ private fun AppNavHost(
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
         composable<RoomsRoute> {
-            RoomsScreen(social, navController::popBackStack, onOpenPlayer, player::previousTrack, player::togglePlayPause, player::next)
+            RoomsScreen(social, player, navController::popBackStack, onOpenPlayer)
         }
         composable<DjRoute> { entry ->
             // Keep the chat in memory across tab changes, scoped to this signed-in navigation graph.
@@ -445,7 +453,7 @@ private fun AppNavHost(
                 onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum,
                 inJam = social.room != null,
                 onJam = {
-                    if (social.room == null) social.start(true, "")
+                    if (social.room == null) social.startRoom()
                     navController.navigate(RoomsRoute) { launchSingleTop = true }
                 },
             )
@@ -538,7 +546,7 @@ private fun NowPlayingOverlay(
             onCycleMode = player::cycleMode,
             inJam = inJam,
             onJam = {
-                if (rooms.room == null) rooms.start(true, "")
+                if (rooms.room == null) rooms.startRoom()
                 onNavigate(RoomsRoute)
             },
             onToggleLike = player::toggleLike,

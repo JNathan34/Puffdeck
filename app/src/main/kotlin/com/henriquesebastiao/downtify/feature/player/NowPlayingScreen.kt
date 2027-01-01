@@ -291,7 +291,7 @@ private fun Header(
 }
 
 @Composable
-private fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
+internal fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
         MarqueeText(title, style = MaterialTheme.typography.headlineSmall)
         MarqueeText(
@@ -305,7 +305,7 @@ private fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
 }
 
 @Composable
-private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
+internal fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
     val duration = state.durationMs.coerceAtLeast(1)
     WavySeekBar(
         progress = state.positionMs.toFloat() / duration,

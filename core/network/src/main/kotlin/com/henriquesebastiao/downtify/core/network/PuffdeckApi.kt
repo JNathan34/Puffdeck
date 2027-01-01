@@ -38,7 +38,7 @@ interface PuffdeckApi {
 @Serializable
 data class SocialCommand(
     val action: String,
-    val code: String = "",
+    val roomId: String = "",
     val peer: Int = 0,
     val track: String = "",
     val position: Long = 0,
@@ -49,6 +49,7 @@ data class SocialCommand(
     val query: String = "",
     val text: String = "",
     val before: Long = 0,
+    val roster: Int = 0,
 )
 
 /** Source pixel coordinates, only present while submitting a newly cropped GIF. */
@@ -115,15 +116,21 @@ data class ChatMessage(
 data class SharedSong(val track: String, val name: String = "", val id: Int = 0)
 
 @Serializable
+data class RoomInvitation(val roomId: String, val sender: Person)
+
+@Serializable
 data class SocialState(
-    val code: String = "",
+    val roomId: String = "",
     val profile: SocialProfile? = null,
     val people: List<Person> = emptyList(),
     val messages: List<ChatMessage> = emptyList(),
     val more: Boolean = false,
     val inbox: List<SharedSong> = emptyList(),
     val host: Boolean = false,
-    val members: List<String> = emptyList(),
+    val members: List<Person> = emptyList(),
+    val invitations: List<RoomInvitation> = emptyList(),
+    val invited: List<Int> = emptyList(),
+    val roster: Int = 0,
     val track: String = "",
     val position: Long = 0,
     val playing: Boolean = false,

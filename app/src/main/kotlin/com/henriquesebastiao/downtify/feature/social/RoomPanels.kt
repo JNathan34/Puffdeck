@@ -6,19 +6,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -27,51 +22,47 @@ import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.SocialState
+import com.henriquesebastiao.downtify.core.network.Person
+import com.henriquesebastiao.downtify.core.network.RoomInvitation
+import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
+import com.henriquesebastiao.downtify.feature.player.playerContent
+import com.henriquesebastiao.downtify.feature.player.playerTint
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 
 @Composable
-internal fun RoomLobby(track: Track?, busy: Boolean, start: (Boolean, String) -> Unit) {
-    var code by rememberSaveable { mutableStateOf("") }
-    val focus = LocalFocusManager.current
-    fun join() {
-        if (!busy && code.isNotBlank()) {
-            focus.clearFocus()
-            start(false, code.trim())
-        }
-    }
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val size = minOf(220.dp, maxWidth * .55f, (maxHeight - 310.dp).coerceAtLeast(104.dp))
-        Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-            .heightIn(min = maxHeight).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            RecordSleeve(LocalCoverUrls.current.track(track?.takeIf { it.hasCover }?.id), size)
-            Spacer(Modifier.height(26.dp))
-            Text("Listen together", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Share a room code with friends on your server and build a queue together.",
-                Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button({ focus.clearFocus(); start(true, "") }, enabled = !busy,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 54.dp)) {
+internal fun RoomLobby(cover: String?, invitations: List<RoomInvitation>, busy: Boolean, actions: RoomActions) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val size = minOf(244.dp, maxWidth * .62f, (maxHeight - 300.dp).coerceAtLeast(100.dp))
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight).padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CircleButton(DowntifyIcons.Back, "Back", actions.back, containerColor = playerTint(), contentColor = playerContent())
+                Text("Rooms", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(24.dp))
+            if (invitations.isEmpty()) {
+                Spacer(Modifier.weight(1f))
+                Artwork(cover, null, Modifier.size(size), shape = RoundedCornerShape(32.dp))
+                Spacer(Modifier.height(24.dp))
+                Text("Listen together", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text("Invite friends to listen and add songs to a shared queue.",
+                    Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center)
+            } else {
+                invitations.forEach {
+                    InviteCard(it, busy, actions.start, actions.decline)
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+            Button({ actions.start("") }, enabled = !busy,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 54.dp)) {
                 Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Start a room")
             }
-            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HorizontalDivider(Modifier.weight(1f))
-                Text("or join a room", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                HorizontalDivider(Modifier.weight(1f))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(code, { code = it.filterNot(Char::isWhitespace).uppercase().take(32) },
-                    singleLine = true, label = { Text("Room code") }, modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(20.dp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { join() }))
-                FilledTonalButton(::join, Modifier.heightIn(min = 52.dp).padding(top = 4.dp), enabled = !busy && code.isNotBlank()) {
-                    Text("Join")
-                }
-            }
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -79,7 +70,7 @@ internal fun RoomLobby(track: Track?, busy: Boolean, start: (Boolean, String) ->
 @Composable
 internal fun RoomPanels(
     panel: RoomPanel?, room: SocialState, library: LibrarySnapshot, busy: Boolean,
-    actions: RoomActions, show: (RoomPanel?) -> Unit,
+    actions: RoomActions, friends: List<Person>?, message: String, show: (RoomPanel?) -> Unit,
 ) {
     val close = { show(null) }
     when (panel) {
@@ -103,6 +94,7 @@ internal fun RoomPanels(
             Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
                 Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(when (panel) {
+                        RoomPanel.Invite -> "Invite friends"
                         RoomPanel.Add -> "Add a song"
                         RoomPanel.Queue -> "Room queue"
                         else -> "Listeners · " + room.members.size
@@ -126,13 +118,14 @@ internal fun RoomPanels(
                             Text("Add a song")
                         }
                     }
+                    RoomPanel.Invite -> FriendPicker(room, friends, busy, actions, message)
                     RoomPanel.Listeners -> LazyColumn {
-                        itemsIndexed(room.members) { index, name ->
+                        items(room.members, key = { it.id }) { person ->
                             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Avatar(name, "", 42.dp)
-                                Text(name, Modifier.weight(1f).padding(horizontal = 14.dp), maxLines = 2,
+                                RoomAvatar(person, 42.dp)
+                                Text(person.name, Modifier.weight(1f).padding(horizontal = 14.dp), maxLines = 2,
                                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                                if (index == 0) Text("Host", color = MaterialTheme.colorScheme.primary)
+                                if (person.state == "host") Text("Host", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }

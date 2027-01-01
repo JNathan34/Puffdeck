@@ -16,6 +16,7 @@ import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.data.listens.Listening
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import com.henriquesebastiao.downtify.core.network.RoomInvitation
 import com.henriquesebastiao.downtify.core.network.SocialCommand
 import com.henriquesebastiao.downtify.core.network.SocialState
 import com.henriquesebastiao.downtify.core.network.SocialProfile
@@ -59,6 +60,9 @@ class SocialViewModel @Inject constructor(
         private set
     var friends by mutableStateOf<SocialState?>(null)
         private set
+    var invitations by mutableStateOf<List<RoomInvitation>>(emptyList())
+        private set
+    private var inviteRevision = 0
     var room by mutableStateOf<SocialState?>(null)
         private set
     var message by mutableStateOf("")
@@ -81,6 +85,8 @@ class SocialViewModel @Inject constructor(
                     owner = it?.token
                     request?.cancel()
                     stopRoom()
+                    invitations = emptyList()
+                    inviteRevision++
                     mine = null
                     visiting = null
                     roomMessage = ""
@@ -229,20 +235,59 @@ class SocialViewModel @Inject constructor(
         player.play(tracks, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
     }
 
-    private fun pulse(action: String, code: String, ack: Int): SocialCommand {
+    internal suspend fun refreshInvitations() {
+        if (room != null || busy) return
+        val owner = server.session.value ?: return
+        val revision = inviteRevision
+        val inbox = api.command(SocialCommand("room_inbox"))
+        if (room == null && server.session.value == owner && inviteRevision == revision) invitations = inbox.invitations
+    }
+
+    fun decline(roomId: String) = submit("Couldn’t decline this invitation.", forRoom = true) {
+        try {
+            api.command(SocialCommand("room_decline", roomId))
+        } catch (error: HttpException) {
+            if (error.code() != 404) throw error
+        }
+        inviteRevision++
+        invitations = invitations.filterNot { it.roomId == roomId }
+    }
+
+    fun inviteFriend(peer: Int, cancel: Boolean) = submit("Couldn’t update this invitation. Check your friendship and try again.", forRoom = true) {
+        val current = room?.takeIf { it.host } ?: return@submit
+        val result = api.command(SocialCommand(if (cancel) "room_cancel" else "room_invite", current.roomId, peer))
+        inviteRevision++
+        room = room?.takeIf { it.roomId == current.roomId }?.copy(invited = result.invited) ?: return@submit
+    }
+
+    private fun pulse(action: String, roomId: String, ack: Int): SocialCommand {
         val state = playback.value
         return SocialCommand(
-            action, code, track = state.track?.id.orEmpty(), position = state.positionMs.coerceIn(0L, 604800000L),
+            action, roomId, track = state.track?.id.orEmpty(), position = state.positionMs.coerceIn(0L, 604800000L),
             playing = state.isPlaying, queue = state.upNext.take(12).map { it.trackId }, ack = ack,
         )
     }
 
-    fun start(host: Boolean, code: String) = submit(
-        if (host) "Could not start a room. Check your connection." else "Check the room code and make sure the host is still connected.",
-        if (host) "Rooms" else "", forRoom = true,
+    fun startRoom(roomId: String = "") = submit(
+        if (roomId.isBlank()) "Couldn’t start a room. Update Simply Sound Server and try again."
+        else "This invitation is no longer available. Ask your friend to invite you again.",
+        forRoom = true,
     ) {
-        val first = if (host) pulse("host", "", 0) else SocialCommand("join", code.trim())
-        val joined = api.command(first)
+        if (room != null) return@submit
+        val host = roomId.isEmpty()
+        val first = if (host) pulse("room_host", "", 0) else SocialCommand("room_join", roomId)
+        val joined = try {
+            api.command(first)
+        } catch (error: HttpException) {
+            if (!host && error.code() in setOf(403, 404)) {
+                inviteRevision++
+                invitations = invitations.filterNot { it.roomId == roomId }
+            }
+            throw error
+        }
+        check(joined.roomId.isNotBlank() && joined.host == host)
+        inviteRevision++
+        invitations = emptyList()
         room = joined
         player.inRoom = true
         roomNotice = ""
@@ -251,13 +296,21 @@ class SocialViewModel @Inject constructor(
             var lastTrack = ""
             var wasPlaying = false
             var failures = 0
+            var polls = 0
             while (isActive) {
                 try {
-                    val command = if (host) pulse("pulse", joined.code, ack) else SocialCommand("poll", joined.code)
+                    val previous = room ?: break
+                    val revision = inviteRevision
+                    val command = if (host) pulse("pulse", joined.roomId, ack) else SocialCommand("poll", joined.roomId)
                     val start = SystemClock.elapsedRealtime()
-                    val current = api.command(command)
+                    // Refresh photos every 30 seconds even when membership is unchanged.
+                    val current = api.command(command.copy(roster = if (++polls % 20 == 0) 0 else previous.roster))
                     val latency = (SystemClock.elapsedRealtime() - start) / 2
-                    room = current
+                    if (room?.roomId != joined.roomId || current.roomId != joined.roomId) break
+                    room = current.copy(
+                        members = current.members.ifEmpty { previous.members },
+                        invited = if (inviteRevision == revision) current.invited else room?.invited.orEmpty(),
+                    )
                     failures = 0
                     roomNotice = ""
                     if (host) {
@@ -311,7 +364,7 @@ class SocialViewModel @Inject constructor(
             play(track)
             return@submit
         }
-        api.command(SocialCommand("add", current.code, track = track.id))
+        api.command(SocialCommand("add", current.roomId, track = track.id))
         roomMessage = "Requested " + track.displayTitle
     }
 
@@ -320,7 +373,7 @@ class SocialViewModel @Inject constructor(
         if (!current.host) player.pause()
         stopRoom()
         submit("Disconnected locally. The server will expire the session.", forRoom = true) {
-            api.command(SocialCommand("leave", current.code))
+            api.command(SocialCommand("leave", current.roomId))
         }
     }
 
