@@ -581,7 +581,9 @@
     <string name="settings_client_certificate_remove">Quitar</string>
     <string name="audio_devices">Salida de audio</string>
     <string name="sleep_timer">Temporizador de apagado</string>
-    <string name="timer_minutes">Minutos personalizados (1–1440)</string>
+    <string name="timer_hours">Horas</string>
+    <string name="timer_minutes">Minutos</string>
+    <string name="timer_seconds">Segundos</string>
     <string name="timer_start">Iniciar</string>
     <string name="timer_stop">Cancelar temporizador</string>
     <string name="profile_photo">Elegir foto de perfil</string>

@@ -567,7 +567,9 @@
     <string name="settings_client_certificate_remove">Премахни</string>
     <string name="audio_devices">Аудиоизход</string>
     <string name="sleep_timer">Таймер за сън</string>
-    <string name="timer_minutes">Минути (1–1440)</string>
+    <string name="timer_hours">Часове</string>
+    <string name="timer_minutes">Минути</string>
+    <string name="timer_seconds">Секунди</string>
     <string name="timer_start">Задаване</string>
     <string name="timer_stop">Отмяна на таймера</string>
     <string name="profile_photo">Избор на профилна снимка</string>

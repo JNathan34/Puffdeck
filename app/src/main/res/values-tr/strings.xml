@@ -567,7 +567,9 @@
     <string name="settings_client_certificate_remove">Kaldır</string>
     <string name="audio_devices">Ses çıkışı</string>
     <string name="sleep_timer">Uyku zamanlayıcısı</string>
-    <string name="timer_minutes">Özel süre (1–1440 dakika)</string>
+    <string name="timer_hours">Saat</string>
+    <string name="timer_minutes">Dakika</string>
+    <string name="timer_seconds">Saniye</string>
     <string name="timer_start">Başlat</string>
     <string name="timer_stop">Zamanlayıcıyı iptal et</string>
     <string name="profile_photo">Profil fotoğrafı seç</string>

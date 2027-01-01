@@ -575,7 +575,9 @@
     <string name="settings_client_certificate_remove">Remove</string>
     <string name="audio_devices">Audio output</string>
     <string name="sleep_timer">Sleep timer</string>
-    <string name="timer_minutes">Custom minutes (1–1440)</string>
+    <string name="timer_hours">Hours</string>
+    <string name="timer_minutes">Minutes</string>
+    <string name="timer_seconds">Seconds</string>
     <string name="timer_start">Set timer</string>
     <string name="timer_stop">Cancel timer</string>
     <string name="profile_photo">Choose profile photo</string>

@@ -205,7 +205,7 @@ fun NowPlayingScreen(
                     if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
                 }
                 if (timerOpen) {
-                    TimerDialog(sleepSeconds > 0, onDismiss = { timerOpen = false }) {
+                    TimerDialog(sleepSeconds, onDismiss = { timerOpen = false }) {
                         actions.onSleepTimer(it)
                         timerOpen = false
                     }

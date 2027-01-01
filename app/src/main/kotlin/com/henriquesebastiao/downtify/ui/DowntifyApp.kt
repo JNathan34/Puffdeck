@@ -517,7 +517,7 @@ private fun NowPlayingOverlay(
 
     val controls = remember(player, onClose, onNavigate) {
         NowPlayingActions(
-            onSleepTimer = player.sleepTimer::set,
+            onSleepTimer = player.sleepTimer::setSeconds,
             onCollapse = onClose,
             onTogglePlay = player::togglePlayPause,
             onNext = player::next,

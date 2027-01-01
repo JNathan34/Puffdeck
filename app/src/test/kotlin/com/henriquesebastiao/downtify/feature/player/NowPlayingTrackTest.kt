@@ -1,8 +1,13 @@
 package com.henriquesebastiao.downtify.feature.player
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,18 +55,59 @@ class NowPlayingTrackTest {
             context = context,
         )
 
+    private fun select(label: String, value: Int) {
+        compose.onNodeWithContentDescription(label).performSemanticsAction(SemanticsActions.SetProgress) {
+            it(value.toFloat())
+        }
+        compose.waitForIdle()
+    }
+
     @Test
-    fun timerAcceptsPresetsAndCustomMinutes() {
-        var minutes = 0
-        show(playing(), NowPlayingActions(onSleepTimer = { minutes = it }))
-        compose.onNodeWithContentDescription("Audio output").assertIsDisplayed()
+    fun timerSendsExactSecondsAndRejectsZero() {
+        var duration = -1
+        show(playing(), NowPlayingActions(onSleepTimer = { duration = it }))
         compose.onNodeWithContentDescription("Sleep timer").performClick()
-        compose.onNodeWithText("10${NBSP}min").performClick()
-        assertEquals(10, minutes)
-        compose.onNodeWithContentDescription("Sleep timer").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("37")
+        select("Minutes", 0)
+        compose.onNodeWithText("Set timer").assertIsNotEnabled()
+        select("Hours", 1)
+        select("Minutes", 10)
+        select("Seconds", 23)
         compose.onNodeWithText("Set timer").performClick()
-        assertEquals(37, minutes)
+        assertEquals(4223, duration)
+    }
+
+    @Test
+    fun draggingSecondsLeavesOtherWheelsInPlace() {
+        var duration = -1
+        show(playing(), NowPlayingActions(onSleepTimer = { duration = it }))
+        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithContentDescription("Seconds").performTouchInput {
+            swipeUp(startY = height * 0.7f, endY = height * 0.45f, durationMillis = 650)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Set timer").performClick()
+        assertEquals(true, duration in 1801..1859)
+    }
+
+    @Test
+    fun tappingNextSecondUpdatesActiveTimer() {
+        var duration = -1
+        compose.setContent { DowntifyTheme { TimerDialog(3752, {}, { duration = it }) } }
+        compose.onNodeWithContentDescription("Seconds").performTouchInput {
+            click(Offset(centerX, height * 0.7f))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Set timer").performClick()
+        assertEquals(3753, duration)
+    }
+
+    @Test
+    fun canCancelActiveTimer() {
+        var duration = -1
+        compose.setContent { DowntifyTheme { TimerDialog(70, {}, { duration = it }) } }
+        compose.onNodeWithText("Close").assertIsDisplayed()
+        compose.onNodeWithText("Cancel timer").performClick()
+        assertEquals(0, duration)
     }
 
     @Test

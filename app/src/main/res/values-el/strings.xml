@@ -567,7 +567,9 @@
     <string name="settings_client_certificate_remove">Αφαίρεση</string>
     <string name="audio_devices">Έξοδος ήχου</string>
     <string name="sleep_timer">Χρονοδιακόπτης ύπνου</string>
-    <string name="timer_minutes">Λεπτά (1–1440)</string>
+    <string name="timer_hours">Ώρες</string>
+    <string name="timer_minutes">Λεπτά</string>
+    <string name="timer_seconds">Δευτερόλεπτα</string>
     <string name="timer_start">Έναρξη</string>
     <string name="timer_stop">Ακύρωση χρονοδιακόπτη</string>
     <string name="profile_photo">Επιλογή φωτογραφίας προφίλ</string>

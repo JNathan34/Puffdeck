@@ -15,10 +15,10 @@ class SleepTimer @Inject constructor() {
     private val seconds = MutableStateFlow(0)
     val remaining = seconds.asStateFlow()
 
-    fun set(minutes: Int) {
-        require(minutes in 0..1440)
-        seconds.value = minutes * 60
-        deadline.value = if (minutes == 0) null else SystemClock.elapsedRealtime() + minutes * 60_000L
+    fun setSeconds(duration: Int) {
+        require(duration in 0 until 25 * 3600)
+        seconds.value = duration
+        deadline.value = if (duration == 0) null else SystemClock.elapsedRealtime() + duration * 1000L
     }
 
     internal suspend fun run(pause: () -> Unit) {
@@ -27,7 +27,7 @@ class SleepTimer @Inject constructor() {
             while (deadline.value == end) {
                 val left = end - SystemClock.elapsedRealtime()
                 if (left <= 0) {
-                    set(0)
+                    setSeconds(0)
                     pause()
                     break
                 }

@@ -581,7 +581,9 @@
     <string name="settings_client_certificate_remove">Retirer</string>
     <string name="audio_devices">Sortie audio</string>
     <string name="sleep_timer">Minuteur de veille</string>
-    <string name="timer_minutes">Minutes personnalisées (1–1440)</string>
+    <string name="timer_hours">Heures</string>
+    <string name="timer_minutes">Minutes</string>
+    <string name="timer_seconds">Secondes</string>
     <string name="timer_start">Démarrer</string>
     <string name="timer_stop">Annuler le minuteur</string>
     <string name="profile_photo">Choisir une photo de profil</string>

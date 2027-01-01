@@ -256,7 +256,7 @@ class PlaybackService : MediaLibraryService() {
         episodes?.stop()
         prefetch?.stop()
         warmer?.stop()
-        sleepTimer.set(0)
+        sleepTimer.setSeconds(0)
         scope.cancel()
         session?.run {
             player.release()

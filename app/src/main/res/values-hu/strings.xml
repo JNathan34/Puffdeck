@@ -567,7 +567,9 @@
     <string name="settings_client_certificate_remove">Eltávolítás</string>
     <string name="audio_devices">Hangkimenet</string>
     <string name="sleep_timer">Elalvásidőzítő</string>
-    <string name="timer_minutes">Egyéni idő (1–1440 perc)</string>
+    <string name="timer_hours">Óra</string>
+    <string name="timer_minutes">Perc</string>
+    <string name="timer_seconds">Másodperc</string>
     <string name="timer_start">Indítás</string>
     <string name="timer_stop">Időzítő törlése</string>
     <string name="profile_photo">Profilkép kiválasztása</string>
