@@ -5,6 +5,13 @@ import com.henriquesebastiao.downtify.feature.share.*
 import com.henriquesebastiao.downtify.core.model.CatalogLinks
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
+import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyDarkColors
+import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyLightColors
+import com.henriquesebastiao.downtify.ui.common.formatDate
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,7 +56,6 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import com.henriquesebastiao.downtify.ui.common.asHandle
-import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -195,12 +201,25 @@ internal fun Conversation(
                     Text("Say hello or share a song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
-                contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)) {
                 if (invitation != null) item(key = "room-" + invitation.roomId) {
                     InviteCard(invitation, inviteBusy, join, decline, inRoom = inRoom)
                 }
-                items(history.orEmpty(), key = { it.id }) { entry ->
-                    Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry })
+                val messages = history.orEmpty()
+                itemsIndexed(messages, key = { _, entry -> entry.id }) { index, entry ->
+                    // Newest first in the reverse list. Keep the date with the day's oldest message.
+                    val older = messages.getOrNull(index + 1)
+                    val divider = remember(entry.time, older?.time) {
+                        formatDate(entry.time).takeIf { older == null || it != formatDate(older.time) }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (divider != null) {
+                            Text(divider, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
+                        Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
+                            first = divider != null || older?.mine != entry.mine)
+                    }
                 }
                 if (more) item {
                     TextButton(onClick = {
@@ -320,9 +339,9 @@ private fun RowScope.AttachmentOption(icon: Int, label: String, tint: Color, cli
 }
 
 @Composable
-private fun Bubble(
+internal fun Bubble(
     entry: ChatMessage, api: PuffdeckApi, track: Track?, play: (Track) -> Unit,
-    view: () -> Unit, remove: () -> Unit,
+    view: () -> Unit, remove: () -> Unit, first: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val mine = entry.mine
@@ -341,16 +360,19 @@ private fun Bubble(
             entry.kind == "text" && (CatalogLinks.isLink(it) || server.isNotEmpty() && it.startsWith(server + "/podcasts/show?"))
         }
     }
-    val stamp = remember(entry.time) {
-        val day = DateFormat.getDateInstance(DateFormat.SHORT)
-        val date = Date(entry.time)
-        val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(date)
-        if (day.format(date) == day.format(Date())) time else day.format(date) + " · " + time
+    val clock = remember(androidx.compose.ui.platform.LocalConfiguration.current, context) {
+        android.text.format.DateFormat.getTimeFormat(context)
     }
+    val stamp = remember(entry.time, clock) { clock.format(Date(entry.time)) }
+    val plain = entry.kind == "text" && look == null && shared == null
+    val corner = 13.dp
+    val fill = if (mine) scheme.primaryContainer else scheme.surfaceContainerHigh
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-        Surface(shape = RoundedCornerShape(22.dp, 22.dp, if (mine) 5.dp else 22.dp, if (mine) 22.dp else 5.dp),
-            color = if (mine) scheme.primaryContainer else scheme.surfaceContainerHigh,
-            modifier = Modifier.widthIn(max = 280.dp).combinedClickable(
+        Surface(shape = RoundedCornerShape(if (!mine && first) 3.dp else corner,
+            if (mine && first) 3.dp else corner, corner, corner),
+            color = fill, contentColor = if (mine && fill.luminance() < .18f) Color.White else contentColorFor(fill),
+            modifier = Modifier.padding(start = if (mine) 36.dp else 0.dp, end = if (mine) 0.dp else 36.dp)
+                .widthIn(max = 340.dp).combinedClickable(
                 onLongClick = if (mine) remove else null,
                 onLongClickLabel = if (mine) "Remove message" else null,
                 onClick = {
@@ -364,7 +386,9 @@ private fun Bubble(
                     }
                 },
             )) {
-            Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (plain) {
+                MessageText(entry.body, stamp, entry.status.takeIf { mine })
+            } else Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when (entry.kind) {
                     "text" -> if (look != null) {
                         Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
@@ -381,7 +405,7 @@ private fun Bubble(
                                 if (shared.playlist) "Open playlist" else "Open album")
                             Icon(painterResource(DowntifyIcons.ChevronRight), null)
                         }
-                    } else Text(entry.body)
+                    }
                     "song" -> Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (track?.hasCover == true) Artwork(LocalCoverUrls.current.track(track.id), null, Modifier.size(42.dp), shape = RoundedCornerShape(9.dp))
@@ -395,14 +419,48 @@ private fun Bubble(
                     }
                     "photo", "gif" -> ChatImage(entry, api, Modifier.width(200.dp).height(164.dp))
                 }
-                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stamp, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp,
-                        color = LocalContentColor.current.copy(alpha = 0.78f))
-                    if (mine) Receipt(entry.status)
-                }
+                MessageStamp(stamp, entry.status.takeIf { mine }, Modifier.align(Alignment.End))
             }
         }
+    }
+}
+
+@Composable
+private fun MessageText(body: String, stamp: String, status: String?) {
+    // Basic text reports line bounds during measurement. Keep the result across remeasures
+    // so a receipt update doesn't need a second layout or a second text shaping pass.
+    val lines = remember { object { var result: TextLayoutResult? = null } }
+    Layout(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), content = {
+        Text(body, style = MaterialTheme.typography.bodyLarge, fontSize = 15.sp, lineHeight = 20.sp,
+            onTextLayout = { lines.result = it })
+        MessageStamp(stamp, status)
+    }) { children, constraints ->
+        val text = children[0].measure(constraints)
+        val meta = children[1].measure(constraints)
+        val last = lines.result
+        val end = when {
+            last == null -> text.width
+            layoutDirection == LayoutDirection.Rtl -> kotlin.math.ceil(text.width - last.getLineLeft(last.lineCount - 1)).toInt()
+            else -> kotlin.math.ceil(last.getLineRight(last.lineCount - 1)).toInt()
+        }
+        val needed = end + 7.dp.roundToPx() + meta.width
+        val lastHeight = last?.let { it.getLineBottom(it.lineCount - 1) - it.getLineTop(it.lineCount - 1) }
+        val fits = needed <= constraints.maxWidth && meta.height <= (lastHeight ?: text.height.toFloat())
+        val width = maxOf(text.width, if (fits) needed else meta.width)
+        val height = text.height + if (fits) 0 else meta.height
+        layout(width, height) {
+            text.placeRelative(0, 0)
+            meta.placeRelative(width - meta.width, height - meta.height)
+        }
+    }
+}
+
+@Composable
+private fun MessageStamp(time: String, status: String?, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(time, style = MaterialTheme.typography.bodySmall, fontSize = 11.sp, lineHeight = 14.sp,
+            color = LocalContentColor.current.copy(alpha = .74f))
+        if (status != null) Receipt(status)
     }
 }
 
@@ -411,9 +469,9 @@ private fun Receipt(status: String) {
     val seen = status == "seen"
     val label = if (seen) "Seen" else if (status == "delivered") "Delivered" else "Sent"
     val ink = if (seen) {
-        if (MaterialTheme.colorScheme.primaryContainer.luminance() > .5f) Color(0xff0062ad) else Color(0xff62cdff)
+        if (MaterialTheme.colorScheme.primaryContainer.luminance() > .18f) DowntifyLightColors.primary else DowntifyDarkColors.primary
     } else LocalContentColor.current.copy(alpha = .7f)
-    androidx.compose.foundation.Canvas(Modifier.size(19.dp, 13.dp).semantics { contentDescription = label }) {
+    androidx.compose.foundation.Canvas(Modifier.size(17.dp, 12.dp).semantics { contentDescription = label }) {
         val scale = size.width / 20
         fun line(x: Float, y: Float, endX: Float, endY: Float) {
             drawLine(ink, androidx.compose.ui.geometry.Offset(x * scale, y * scale),
