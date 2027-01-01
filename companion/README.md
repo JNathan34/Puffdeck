@@ -1,4 +1,4 @@
-# Puffdeck companion
+# Simply Sound companion
 
 Use one instance per Downtify server. Friends and Rooms require separate signed-in accounts, a shared library and an upstream that returns a numeric user ID and username at `GET /api/me` for paired devices. Keep the same database volume tied to the same Downtify account database.
 

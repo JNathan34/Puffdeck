@@ -1,4 +1,4 @@
-"""Single-worker Puffdeck companion. Downtify remains the identity and media server."""
+"""Single-worker Simply Sound companion. Downtify remains the identity and media server."""
 import os
 import secrets
 import sqlite3

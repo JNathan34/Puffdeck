@@ -417,11 +417,11 @@
     <string name="settings_font">Fonte</string>
     <string name="settings_font_downtify">Downtify clássico</string>
     <string name="settings_font_system">Fonte do sistema</string>
-    <string name="settings_about_entry">Sobre o Puffdeck</string>
+    <string name="settings_about_entry">Sobre o Simply Sound</string>
 
     <!-- About -->
     <string name="about_title">Sobre</string>
-    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
+    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Relatar um bug</string>
     <string name="about_report_bug_body">Abra uma issue no GitHub</string>
     <string name="about_version">Versão</string>

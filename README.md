@@ -1,4 +1,6 @@
-# Puffdeck
+<img src="docs/images/simply-sound.png" width="96" alt="Simply Sound icon">
+
+# Simply Sound
 
 A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/henriquesebastiao/downtify) libraries. Built from [Henrique Sebastião’s Downtify Android](https://github.com/henriquesebastiao/downtify-android) with a compact home screen, rounded Material controls and shared listening.
 
@@ -30,13 +32,13 @@ Exchange friend codes to share songs. To listen together, play a song and choose
 
 ## Install and update
 
-[Get the latest signed Puffdeck APK](https://github.com/JNathan34/Puffdeck/releases/latest). Install the release once and pair it with your server. This edition has its own package, `uk.plexpoint.puffdeck`, so the previous prototype and Downtify can remain installed separately.
+[Get the latest signed Simply Sound APK](https://github.com/JNathan34/Simply-Sound/releases/latest). If you have Puffdeck, install this APK over it once. Keep the existing installation to retain your data. The original package ID and signing certificate are unchanged. New users can pair with their Downtify server after installing.
 
-Puffdeck checks this repository’s stable releases roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically when no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Puffdeck** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
+Simply Sound checks this repository’s stable releases roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically when no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Simply Sound** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Puffdeck-<versionCode>.apk` asset. For example, version 0.5.0 uses `v0.5.0` and `Puffdeck-9.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.7.0 uses `v0.7.0` and `Simply-Sound-15.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 
@@ -48,4 +50,4 @@ Open the app, select your server and sign in or pair with a code. See the [origi
 
 Modified by JNathan34 on 1 January 2027 from [downtify-android at 3a1b633](https://github.com/henriquesebastiao/downtify-android/tree/3a1b6335dc59a388223c7378293cdbb5ce7263ae). Changes include the Android skin, navigation, profile photos, player tools, listening history and optional social companion. Original copyright notices and commit history are preserved. Distributed under [GPL-3.0](LICENSE), without warranty.
 
-Puffdeck is an independent community fork, unaffiliated with Spotify or the upstream maintainers.
+Simply Sound is an independent community fork, unaffiliated with Spotify or the upstream maintainers.

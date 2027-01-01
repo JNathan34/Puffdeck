@@ -408,11 +408,11 @@
     <string name="settings_font">Betűtípus</string>
     <string name="settings_font_downtify">Klasszikus Downtify</string>
     <string name="settings_font_system">Rendszer betűtípusa</string>
-    <string name="settings_about_entry">A Puffdeckról</string>
+    <string name="settings_about_entry">A Simply Soundról</string>
 
     <!-- About -->
     <string name="about_title">Névjegy</string>
-    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
+    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Hiba jelentése</string>
     <string name="about_report_bug_body">Hibajegy nyitása a GitHubon</string>
     <string name="about_version">Verzió</string>

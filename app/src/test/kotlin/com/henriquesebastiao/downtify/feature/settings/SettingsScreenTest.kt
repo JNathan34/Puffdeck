@@ -114,7 +114,7 @@ class SettingsScreenTest {
     fun theAboutRowOpensTheAboutScreen() {
         var opened = false
         show(actions = SettingsActions(onOpenAbout = { opened = true }))
-        compose.onNodeWithText("About Puffdeck").performScrollTo().performClick()
+        compose.onNodeWithText("About Simply Sound").performScrollTo().performClick()
         assertEquals(true, opened)
     }
 

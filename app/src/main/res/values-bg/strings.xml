@@ -408,11 +408,11 @@
     <string name="settings_font">Шрифт</string>
     <string name="settings_font_downtify">Класически Downtify</string>
     <string name="settings_font_system">Системен шрифт</string>
-    <string name="settings_about_entry">Относно Puffdeck</string>
+    <string name="settings_about_entry">Относно Simply Sound</string>
 
     <!-- About -->
     <string name="about_title">Относно</string>
-    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
+    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Докладвай грешка</string>
     <string name="about_report_bug_body">Отвори проблем в GitHub</string>
     <string name="about_version">Версия</string>

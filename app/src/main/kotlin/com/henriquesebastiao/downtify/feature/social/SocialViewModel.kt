@@ -105,7 +105,7 @@ class SocialViewModel @Inject constructor(
     }
 
     fun social(action: String = "friends", code: String = "", peer: Int = 0, track: String = "") =
-        submit(if (action == "invite") "Check the friend code." else "Check your connection and the Puffdeck companion.") {
+        submit(if (action == "invite") "Check the friend code." else "Check your connection and the Simply Sound companion.") {
             friends = api.command(SocialCommand(action, code.trim(), peer, track))
             if (action == "send") message = "Song sent"
         }
@@ -122,7 +122,7 @@ class SocialViewModel @Inject constructor(
         )
     }
 
-    fun start(host: Boolean, code: String) = submit("Check the room code and the Puffdeck companion connection.") {
+    fun start(host: Boolean, code: String) = submit("Check the room code and the Simply Sound companion connection.") {
         val first = if (host) pulse("host", "", 0) else SocialCommand("join", code.trim())
         val joined = api.command(first)
         room = joined

@@ -51,8 +51,8 @@ import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
 
-private const val ISSUES_URL = "https://github.com/JNathan34/Puffdeck/issues"
-private const val SOURCE_URL = "https://github.com/JNathan34/Puffdeck"
+private const val ISSUES_URL = "https://github.com/JNathan34/Simply-Sound/issues"
+private const val SOURCE_URL = "https://github.com/JNathan34/Simply-Sound"
 private const val BUY_ME_A_COFFEE_URL = "https://www.buymeacoffee.com/henriquesebastiao"
 private const val GITHUB_SPONSORS_URL = "https://github.com/sponsors/henriquesebastiao"
 

@@ -105,7 +105,7 @@ jobs:
         id: assets
         run: |
           code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
-          name="Puffdeck-$code.apk"
+          name="Simply-Sound-$code.apk"
           cp app/build/outputs/apk/release/app-release.apk "$name"
           sha256sum "$name" > "$name.sha256"
           echo "apk=$name" >> "$GITHUB_OUTPUT"

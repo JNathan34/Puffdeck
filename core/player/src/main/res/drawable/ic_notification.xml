@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Downtify shield, one color: the status bar tints it. -->
+<!-- Simply Sound mark from docs/images/simply-sound.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="560"
-    android:viewportHeight="560">
-    <group android:translateX="24" android:translateY="24">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M480.6,111.5H406.5V35.6c0,-10.7 -8.3,-19.6 -19,-20.4 -104,-7.5 -200.4,-3.7 -263,0.8 -10.7,0.8 -19,9.8 -19,20.5v74.9H31.4c-10.9,0 -20.9,8.8 -20.6,22 40.6,166 230.9,361.7 230.9,361.7 9.8,10.8 25.6,4 28.6,0 0,0 177.1,-165.8 230.3,-359.4 1.6,-5.8 -0.5,-24.3 -20,-24.2z" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="256" android:viewportHeight="256">
+    <group android:scaleX="1.15" android:scaleY="1.15"
+        android:translateX="-19.2" android:translateY="-19.2">
+        <path android:strokeColor="#ffffff" android:strokeWidth="19"
+            android:strokeLineCap="round" android:pathData="M176 78A69 69 0 1 0 176 178" />
+        <path android:fillColor="#ffffff" android:pathData="M117 98a7 7 0 0 0-11 6v48a7 7 0 0 0 11 6l40-24a7 7 0 0 0 0-12z" />
     </group>
 </vector>

@@ -408,11 +408,11 @@
     <string name="settings_font">Yazı tipi</string>
     <string name="settings_font_downtify">Klasik Downtify</string>
     <string name="settings_font_system">Sistem yazı tipi</string>
-    <string name="settings_about_entry">Puffdeck hakkında</string>
+    <string name="settings_about_entry">Simply Sound hakkında</string>
 
     <!-- About -->
     <string name="about_title">Hakkında</string>
-    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
+    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Hata bildir</string>
     <string name="about_report_bug_body">GitHub\'da bir sorun aç</string>
     <string name="about_version">Sürüm</string>

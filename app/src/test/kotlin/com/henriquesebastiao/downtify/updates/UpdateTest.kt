@@ -12,15 +12,15 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class UpdateTest {
     private val asset = JSONObject()
-        .put("name", "Puffdeck-10.apk")
-        .put("browser_download_url", "https://github.com/JNathan34/Puffdeck/releases/download/v0.5.1/Puffdeck-10.apk")
+        .put("name", "Simply-Sound-10.apk")
+        .put("browser_download_url", "https://github.com/JNathan34/Simply-Sound/releases/download/v0.5.1/Simply-Sound-10.apk")
         .put("size", 42000000)
         .put("digest", "sha256:" + "a".repeat(64))
     private val data = JSONObject()
         .put("tag_name", "v0.5.1")
         .put("draft", false)
         .put("prerelease", false)
-        .put("assets", JSONArray().put(asset).put(JSONObject().put("name", "Puffdeck-10.apk.sha256")))
+        .put("assets", JSONArray().put(asset).put(JSONObject().put("name", "Simply-Sound-10.apk.sha256")))
 
     @Test
     fun acceptsOnlyUpgrades() {
@@ -37,7 +37,7 @@ class UpdateTest {
 
     @Test
     fun rejectsOtherRepositories() {
-        asset.put("browser_download_url", "https://github.com/other/Puffdeck/releases/download/v0.5.1/Puffdeck-10.apk")
+        asset.put("browser_download_url", "https://github.com/other/Simply-Sound/releases/download/v0.5.1/Simply-Sound-10.apk")
         assertThrows(IllegalArgumentException::class.java) { parseRelease(data, 9) }
     }
 

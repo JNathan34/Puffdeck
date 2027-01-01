@@ -40,12 +40,12 @@ internal fun parseRelease(json: JSONObject, installed: Int): Release? {
     require(Regex("v[0-9]+[.][0-9]+[.][0-9]+").matches(tag))
     val assets = json.getJSONArray("assets")
     val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.single {
-        it.optString("name").matches(Regex("Puffdeck-[0-9]+[.]apk"))
+        it.optString("name").matches(Regex("Simply-Sound-[0-9]+[.]apk"))
     }
     val name = apk.getString("name")
-    val code = name.removePrefix("Puffdeck-").removeSuffix(".apk").toInt()
+    val code = name.removePrefix("Simply-Sound-").removeSuffix(".apk").toInt()
     if (code <= installed) return null
-    val url = "https://github.com/JNathan34/Puffdeck/releases/download/$tag/$name"
+    val url = "https://github.com/JNathan34/Simply-Sound/releases/download/$tag/$name"
     require(apk.getString("browser_download_url") == url)
     val size = apk.getLong("size")
     require(size in 1..250_000_000L)
@@ -55,7 +55,7 @@ internal fun parseRelease(json: JSONObject, installed: Int): Release? {
 }
 
 internal object Updates {
-    private const val API = "https://api.github.com/repos/JNathan34/Puffdeck/releases/latest"
+    private const val API = "https://api.github.com/repos/JNathan34/Simply-Sound/releases/latest"
     private val client by lazy { OkHttpClient.Builder().followSslRedirects(false).build() }
     private val lock = Mutex()
     val status = MutableStateFlow("")
@@ -64,10 +64,10 @@ internal object Updates {
     val automatic = MutableStateFlow(true)
 
     fun preferences(context: Context) = context.getSharedPreferences("puffdeck_updates", Context.MODE_PRIVATE)
-    fun file(context: Context, code: Int) = File(context.filesDir, "updates/Puffdeck-$code.apk")
+    fun file(context: Context, code: Int) = File(context.filesDir, "updates/Simply-Sound-$code.apk")
 
     private fun request(url: String) = client.newCall(
-        Request.Builder().url(url).header("User-Agent", "Puffdeck/" + BuildConfig.VERSION_NAME).build(),
+        Request.Builder().url(url).header("User-Agent", "SimplySound/" + BuildConfig.VERSION_NAME).build(),
     ).execute().also {
         if (!it.isSuccessful) {
             it.close()
@@ -86,7 +86,7 @@ internal object Updates {
                 if (release == null) {
                     ready.value = null
                     preferences(context).edit().remove("release").apply()
-                    status.value = "Puffdeck is up to date"
+                    status.value = "Simply Sound is up to date"
                     file(context, 0).parentFile?.listFiles()?.forEach { it.delete() }
                     return@withLock true
                 }

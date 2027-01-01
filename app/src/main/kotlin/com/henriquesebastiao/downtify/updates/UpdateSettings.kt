@@ -68,8 +68,8 @@ internal fun UpdatePrompt() {
     if (dismissed == next.code) return
     AlertDialog(
         onDismissRequest = { dismissed = next.code },
-        title = { Text("Puffdeck " + next.version + " is ready") },
-        text = { Text("Android may ask you to allow Puffdeck to install updates. Installing restarts the app.") },
+        title = { Text("Simply Sound " + next.version + " is ready") },
+        text = { Text("Android may ask you to allow Simply Sound to install updates. Installing restarts the app.") },
         confirmButton = { InstallButton(next) },
         dismissButton = { TextButton(onClick = { dismissed = next.code }) { Text("Later") } },
     )

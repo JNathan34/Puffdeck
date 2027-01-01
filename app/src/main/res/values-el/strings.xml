@@ -408,11 +408,11 @@
     <string name="settings_font">Γραμματοσειρά</string>
     <string name="settings_font_downtify">Κλασικό Downtify</string>
     <string name="settings_font_system">Γραμματοσειρά συστήματος</string>
-    <string name="settings_about_entry">Σχετικά με το Puffdeck</string>
+    <string name="settings_about_entry">Σχετικά με το Simply Sound</string>
 
     <!-- About -->
     <string name="about_title">Σχετικά</string>
-    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
+    <string name="about_tagline">Simply Sound · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Αναφορά σφάλματος</string>
     <string name="about_report_bug_body">Άνοιξε ένα issue στο GitHub</string>
     <string name="about_version">Έκδοση</string>
