@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.3", "Profiles, Friends and Rooms",
+        fixed = "The app now checks server support after a failed request and retries profile and friend list reads once when supported. Access errors no longer tell you to update the server.",
+    ),
+    VersionEntry(
         "0.10.2", "Offline release notes",
         added = "Read what changed in each update right here, even when you’re offline.",
     ),

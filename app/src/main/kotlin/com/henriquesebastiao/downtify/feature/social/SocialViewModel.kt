@@ -96,21 +96,46 @@ class SocialViewModel @Inject constructor(
         }
     }
 
-    private fun submit(fallback: String, feature: String = "", forRoom: Boolean = false, block: suspend () -> Unit) {
+    private fun submit(
+        fallback: String,
+        feature: String = "",
+        forRoom: Boolean = false,
+        readOnly: Boolean = false,
+        block: suspend () -> Unit,
+    ) {
         if (busy) return
         busy = true
         if (forRoom) roomMessage = "" else message = ""
         request = viewModelScope.launch {
             try {
-                block()
+                try {
+                    block()
+                } catch (error: HttpException) {
+                    if (feature.isEmpty() || error.code() !in accessErrors) throw error
+                    val supported = try {
+                        factory.create(checkNotNull(server.session.value).baseUrl).serverInfo().capabilities.social
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null
+                    }
+                    // A read may have hit the previous deployment. Never replay writes or room starts.
+                    if (supported == true && readOnly) {
+                        block()
+                    } else {
+                        val reason = socialAccessMessage(error.code(), supported, feature)
+                        if (forRoom) roomMessage = reason else message = reason
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                val explanation = when ((error as? HttpException)?.code()) {
+                val status = (error as? HttpException)?.code() ?: 0
+                val explanation = when (status) {
                     401 -> "Sign in again to use this feature."
-                    400, 403, 404, 405 -> if (feature.isNotEmpty()) {
-                        "$feature needs a newer Simply Sound Server. Ask the server owner to update it."
-                    } else fallback
+                    in accessErrors -> if (feature.isEmpty()) fallback else {
+                        socialAccessMessage(status, true, feature)
+                    }
                     413 -> "The server could not accept this photo. Try a smaller image."
                     422 -> if (forRoom) fallback else "Check your profile details and photos, then try again."
                     409 -> "This room is full or already in use."
@@ -121,6 +146,10 @@ class SocialViewModel @Inject constructor(
                 busy = false
             }
         }
+    }
+
+    fun clearRoomMessage() {
+        roomMessage = ""
     }
 
     fun clearMessage() {
@@ -135,7 +164,8 @@ class SocialViewModel @Inject constructor(
     fun social(action: String = "friends", code: String = "", peer: Int = 0, track: String = "") =
         submit(
             if (action == "invite") "Check the friend code and try again." else "Could not refresh friends. Check your connection.",
-            if (action == "friends") "Sharing music" else "",
+            if (action == "friends") "Friends" else "",
+            readOnly = action == "friends",
         ) {
             friends = api.command(SocialCommand(action, code.trim(), peer, track))
             mine = mine?.copy(friends = friends?.people.orEmpty().count { it.state == "friend" })
@@ -158,11 +188,12 @@ class SocialViewModel @Inject constructor(
 
     fun loadProfile(peer: Int) = submit(
         if (peer == 0) "Could not load your profile." else "Could not open this profile. Refresh your friends list.",
-        if (peer == 0) "Your profile" else "",
+        if (peer == 0) "Profiles" else "",
+        readOnly = true,
     ) {
         visiting = null
         val profile = api.command(SocialCommand("profile", peer = peer)).profile
-        if (profile == null) message = "Profiles need a newer Simply Sound Server."
+        if (profile == null) message = "The server returned no profile. Try again."
         else if (peer == 0) mine = profile else visiting = peer to profile
     }
 
@@ -186,7 +217,7 @@ class SocialViewModel @Inject constructor(
 
     fun start(host: Boolean, code: String) = submit(
         if (host) "Could not start a room. Check your connection." else "Check the room code and make sure the host is still connected.",
-        if (host) "Listening together" else "", forRoom = true,
+        if (host) "Rooms" else "", forRoom = true,
     ) {
         val first = if (host) pulse("host", "", 0) else SocialCommand("join", code.trim())
         val joined = api.command(first)
@@ -280,4 +311,14 @@ class SocialViewModel @Inject constructor(
     }
 
     override fun onCleared() = stopRoom()
+}
+
+private val accessErrors = setOf(400, 403, 404, 405)
+
+internal fun socialAccessMessage(status: Int, supported: Boolean?, feature: String): String = when {
+    supported == false -> "This server has social features disabled. Individual accounts must be enabled."
+    status == 400 -> "The server rejected the request for $feature (400). Try again."
+    status == 403 -> "Access to $feature was denied (403). Check which server and account you\u2019re using."
+    supported == true -> "The server supports $feature, but the request failed ($status). Try again."
+    else -> "$feature is unavailable at this server address ($status). Check the address in Settings."
 }

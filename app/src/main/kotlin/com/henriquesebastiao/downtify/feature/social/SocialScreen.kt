@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -97,6 +98,9 @@ fun SocialScreen(
             DrawerDestination.Friends -> model.social()
             else -> Unit
         }
+    }
+    DisposableEffect(page) {
+        onDispose { if (page == DrawerDestination.Rooms) model.clearRoomMessage() }
     }
     LaunchedEffect(page, days) {
         snapshotFlow { model.busy }.first { !it }

@@ -68,6 +68,8 @@ data class CapabilitiesDto(
     /** Missing on servers older than `POST /api/auth/token`, and false while sign-in is turned off. */
     @SerialName("password_sign_in") val passwordSignIn: Boolean = false,
     @SerialName("account_requests") val accountRequests: Boolean = false,
+    /** Only queried on an error. Older servers and standalone companions omit this flag. */
+    val social: Boolean? = null,
 ) {
     fun toModel() = Capabilities(
         transcoding.toModel(),
