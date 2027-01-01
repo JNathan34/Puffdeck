@@ -91,6 +91,9 @@ class ServerRepository @Inject constructor(
     suspend fun signIn(baseUrl: String, info: ServerInfo, username: String, password: String): PairingClient.Result =
         adopt(info, pairing.signIn(baseUrl, username, password, deviceName()))
 
+    suspend fun requestAccess(url: String, username: String, email: String, password: String) =
+        apis.create(url).signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(username.trim(), email.trim(), password)).pending
+
     /** Pairs with the server at [baseUrl] (already checked: [info]) with a code from its web page. */
     suspend fun pair(baseUrl: String, info: ServerInfo, code: String): PairingClient.Result =
         adopt(info, pairing.pair(baseUrl, code, deviceName()))

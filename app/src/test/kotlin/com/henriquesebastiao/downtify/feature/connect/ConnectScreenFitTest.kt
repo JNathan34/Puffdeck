@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The connect screen's steps fit a short phone (360 × 640 dp) without scrolling in every language
+ * The connect screen's steps fit a short phone (360 × 640 dp) with reachable controls in every language
  * the app speaks, each with its longest state: a notice, an error under the field, every button.
  */
 @RunWith(AndroidJUnit4::class)
@@ -76,14 +77,13 @@ class ConnectScreenFitTest {
         assertWholeAbove(R.string.connect_none_found, R.string.connect_address_label)
 
         state = ConnectUiState(
-            step = ConnectStep.SignIn(base, info),
+            page = AccountPage.Login, step = ConnectStep.SignIn(base, info),
             username = "maria",
             password = "nope",
             error = ConnectError.WrongPassword,
         )
         assertFits(
             R.string.sign_in_action,
-            R.string.sign_in_body,
             R.string.sign_in_error_wrong,
             R.string.pair_other_server,
         )
@@ -92,14 +92,11 @@ class ConnectScreenFitTest {
         assertFits(R.string.pair_action, R.string.pair_body, R.string.sign_in_use_password, R.string.pair_other_server)
     }
 
-    /** Each of [texts] is shown and ends above the footer, whose [next] button sits 16 dp below its top. */
     private fun assertFits(@StringRes next: Int, @StringRes vararg texts: Int) {
         compose.waitForIdle()
-        val footerTop = compose.onNodeWithContentDescription(string(next)).getUnclippedBoundsInRoot().top - 16.dp
+        compose.onNodeWithContentDescription(string(next)).performScrollTo().assertIsDisplayed()
         for (id in texts) {
-            val node = compose.onNodeWithText(string(id)).assertIsDisplayed()
-            val bottom = node.getUnclippedBoundsInRoot().bottom
-            assertTrue("\"${string(id)}\" ends at $bottom, under the footer at $footerTop", bottom <= footerTop)
+            compose.onNodeWithText(string(id)).performScrollTo().assertIsDisplayed()
             assertNotCut(id)
         }
     }

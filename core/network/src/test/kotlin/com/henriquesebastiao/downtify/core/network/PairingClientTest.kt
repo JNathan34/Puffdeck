@@ -51,6 +51,16 @@ class PairingClientTest {
     }
 
     @Test
+    fun `an access request returns only pending status`() = runTest {
+        server.enqueue(MockResponse.Builder().code(202).body("""{"pending":true}""").build())
+        val api = ApiFactory(OkHttpClient()).create(base())
+        assertTrue(api.signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(
+            "lee", "lee@example.com", "example password",
+        )).pending)
+        assertEquals("/api/auth/signup", server.takeRequest().url.encodedPath)
+    }
+
+    @Test
     fun `a wrong password is not a wrong code`() = runTest {
         server.enqueue(MockResponse.Builder().code(401).body("""{"detail":"Wrong username or password"}""").build())
 

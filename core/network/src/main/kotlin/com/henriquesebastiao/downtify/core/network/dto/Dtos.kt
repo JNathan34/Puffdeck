@@ -49,6 +49,7 @@ data class ServerInfoDto(
                     lyrics = c.lyrics,
                     librarySync = c.librarySync,
                     passwordSignIn = c.passwordSignIn,
+                    accountRequests = c.accountRequests,
                 )
             },
         )
@@ -66,6 +67,7 @@ data class CapabilitiesDto(
     @SerialName("library_sync") val librarySync: Boolean = false,
     /** Missing on servers older than `POST /api/auth/token`, and false while sign-in is turned off. */
     @SerialName("password_sign_in") val passwordSignIn: Boolean = false,
+    @SerialName("account_requests") val accountRequests: Boolean = false,
 ) {
     fun toModel() = Capabilities(
         transcoding.toModel(),
@@ -76,6 +78,7 @@ data class CapabilitiesDto(
         lyrics,
         librarySync,
         passwordSignIn,
+        accountRequests,
     )
 }
 
@@ -103,6 +106,13 @@ data class SignInRequest(
     @SerialName("device_name") val deviceName: String,
     val platform: String = "android",
 )
+
+@Serializable
+data class AccountRequest(
+    val username: String, val email: String, val password: String,
+)
+@Serializable
+data class Approval(val pending: Boolean)
 
 /** `POST /api/auth/pair` and `POST /api/auth/token`. */
 @Serializable

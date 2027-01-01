@@ -13,6 +13,19 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 *Android component previews with sample data.*
 
+## Connect your server
+
+Enter your server address on first launch or scan a pairing QR code. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
+
+**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email or username. Existing Downtify servers still support their usual password or pairing flow.
+
+<p align="center">
+  <img src="docs/images/address.png" width="23%" alt="Server address and QR pairing">
+  <img src="docs/images/welcome.png" width="23%" alt="Simply Sound welcome screen">
+  <img src="docs/images/signup.png" width="23%" alt="Account request form">
+  <img src="docs/images/pending.png" width="23%" alt="Pending approval">
+</p>
+
 ## On your phone
 
 - **Home** opens on All. Jump back in ranks two albums and four songs by counted plays on this pairing, filling any gaps with recent additions. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
@@ -39,7 +52,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.8.0 uses `v0.8.0` and `Simply-Sound-16.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.9.0 uses `v0.9.0` and `Simply-Sound-17.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

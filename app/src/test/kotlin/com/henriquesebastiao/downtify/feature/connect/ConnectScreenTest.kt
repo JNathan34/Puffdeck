@@ -51,6 +51,7 @@ class ConnectScreenTest {
         onUsePairingCode: () -> Unit = {},
         onUsePassword: () -> Unit = {},
         onPair: () -> Unit = {},
+        onRequest: () -> Unit = {},
     ) = compose.setContent {
         DowntifyTheme {
             ConnectScreen(
@@ -67,6 +68,7 @@ class ConnectScreenTest {
                 onUsePassword = onUsePassword,
                 onCodeChange = {},
                 onPair = onPair,
+                onRequest = onRequest,
                 onBackToAddress = {},
                 onScan = {},
             )
@@ -79,7 +81,7 @@ class ConnectScreenTest {
         var connected = false
         show(ConnectUiState(searching = false), onAddressChange = { typed = it }, onConnect = { connected = true })
         compose.onNodeWithContentDescription("Connect").assertIsNotEnabled()
-        compose.onNodeWithText("Step 1 of 2").assertExists()
+        compose.onNodeWithText("Step 1 of 2").assertDoesNotExist()
         compose.onNodeWithText("Server address").performTextInput("192.168.1.20")
         assertEquals("192.168.1.20", typed)
         assertTrue(!connected)
@@ -96,19 +98,19 @@ class ConnectScreenTest {
     @Test
     fun signInNeedsAUsernameAndAPassword() {
         var typed = ""
-        show(ConnectUiState(step = ConnectStep.SignIn(base, signInInfo)), onUsernameChange = { typed = it })
-        compose.onNodeWithText("Step 2 of 2").assertExists()
-        compose.onNodeWithText("Sign in to nas.local").assertExists()
+        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)), onUsernameChange = { typed = it })
+        compose.onNodeWithText("Step 2 of 2").assertDoesNotExist()
+        compose.onNodeWithText("Password").assertIsDisplayed()
         compose.onNodeWithContentDescription("Sign in").assertIsNotEnabled()
         compose.onNodeWithText("Username").performTextInput("maria")
         assertEquals("maria", typed)
     }
 
     @Test
-    fun aFilledFormSignsInFromTheFooter() {
+    fun aFilledFormSignsInFromTheForm() {
         var signedIn = false
         show(
-            ConnectUiState(step = ConnectStep.SignIn(base, signInInfo), username = "maria", password = "correct horse"),
+            ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo), username = "maria", password = "correct horse"),
             onSignIn = { signedIn = true },
         )
         compose.onNodeWithContentDescription("Sign in").assertIsEnabled().performClick()
@@ -119,7 +121,7 @@ class ConnectScreenTest {
     fun aWrongPasswordIsShownAndThePasswordCanBeShown() {
         show(
             ConnectUiState(
-                step = ConnectStep.SignIn(base, signInInfo),
+                page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo),
                 username = "maria",
                 password = "nope",
                 error = ConnectError.WrongPassword,
@@ -136,7 +138,7 @@ class ConnectScreenTest {
     @Test
     fun thePairingCodeStaysOneTapAway() {
         var usedCode = false
-        show(ConnectUiState(step = ConnectStep.SignIn(base, signInInfo)), onUsePairingCode = { usedCode = true })
+        show(ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo)), onUsePairingCode = { usedCode = true })
         compose.onNodeWithText("Pair with a code").performClick()
         assertTrue(usedCode)
     }
@@ -159,12 +161,12 @@ class ConnectScreenTest {
     fun pairStepShowsTheWrongCodeErrorAndNeedsAFullCode() {
         show(ConnectUiState(step = ConnectStep.Pair(base, info), code = "K7QM", error = ConnectError.WrongCode))
         compose.onNodeWithContentDescription("Pair").assertIsNotEnabled()
-        compose.onNodeWithText("Step 2 of 2").assertExists()
+        compose.onNodeWithText("Step 2 of 2").assertDoesNotExist()
         compose.onNodeWithText("Pairing code").assertExists()
     }
 
     @Test
-    fun aFullCodePairsFromTheFooter() {
+    fun aFullCodePairsFromTheForm() {
         var paired = false
         show(ConnectUiState(step = ConnectStep.Pair(base, info), code = "K7QM2XPD"), onPair = { paired = true })
         compose.onNodeWithContentDescription("Pair").assertIsEnabled().performClick()
@@ -172,62 +174,54 @@ class ConnectScreenTest {
     }
 
     @Test
-    fun whileConnectingTheFooterWaitsInsteadOfConnectingAgain() {
+    fun whileConnectingTheButtonWaitsInsteadOfConnectingAgain() {
         var connected = 0
         show(ConnectUiState(address = base, searching = false, busy = true), onConnect = { connected++ })
         compose.onNodeWithContentDescription("Connect").assertIsNotEnabled().performClick()
         assertEquals(0, connected)
     }
 
-    /** Fully shown, and above the footer: nothing hides behind it or below the screen. */
-    private fun SemanticsNodeInteraction.assertClearOfTheFooter(footerTop: Dp) {
-        assertIsDisplayed()
-        val bounds = getUnclippedBoundsInRoot()
-        assertTrue("$bounds runs into the footer at $footerTop", bounds.bottom <= footerTop)
+    @Test
+    fun offersOnlySupportedMethods() {
+        show(ConnectUiState(step = ConnectStep.SignIn(base, signInInfo)))
+        compose.onNodeWithText("Log in").assertIsDisplayed()
+        compose.onNodeWithText("Sign up").assertDoesNotExist()
     }
 
-    /** Where the footer starts: its button, [next], sits 16 dp below its top. */
-    private fun footerTop(next: String) =
-        compose.onNodeWithContentDescription(next).getUnclippedBoundsInRoot().top - FOOTER_PADDING
+    private val accounts = ConnectStep.SignIn("https://music.example.com",
+        info.copy(capabilities = Capabilities(passwordSignIn = true, accountRequests = true)))
 
     @Test
-    fun theSignInStepFitsWithoutScrolling() {
-        show(
-            ConnectUiState(
-                step = ConnectStep.SignIn(base, signInInfo),
-                username = "maria",
-                password = "nope",
-                error = ConnectError.WrongPassword,
-            ),
-        )
-        val footer = footerTop("Sign in")
-        compose.onNodeWithText("Sign in to nas.local").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Use your account from the web page.").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Wrong username or password.").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Pair with a code").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Use another server").assertClearOfTheFooter(footer)
-        compose.onNodeWithContentDescription("Sign in").assertIsDisplayed()
+    fun showsAccountOptions() {
+        show(ConnectUiState(step = accounts))
+        listOf("Log in", "Sign up").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed()
+        }
+        compose.onNodeWithText("Password").assertDoesNotExist()
     }
 
     @Test
-    fun thePairStepFitsWithoutScrolling() {
-        show(ConnectUiState(step = ConnectStep.Pair(base, signInInfo), code = "K7QM", error = ConnectError.WrongCode))
-        val footer = footerTop("Pair")
-        compose.onNodeWithText("Pair with nas.local").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("From Settings › Apps on the web page.").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Scan the QR code").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Sign in with your password instead").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Use another server").assertClearOfTheFooter(footer)
+    fun aValidSignupRequestsAccessInsteadOfSigningIn() {
+        var requests = 0
+        show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee",
+            email = "lee@example.com", password = "long enough"),
+            onSignIn = { error("must not sign in") }, onRequest = { requests++ })
+        compose.onNodeWithText("Request approval").assertIsEnabled().performClick()
+        assertEquals(1, requests)
     }
 
     @Test
-    fun theAddressStepFitsWithoutScrolling() {
-        show(ConnectUiState(address = base, searching = false, revoked = true))
-        val footer = footerTop("Connect")
-        compose.onNodeWithText("This phone was signed out of the server. Sign in again to keep listening.")
-            .assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Server address").assertClearOfTheFooter(footer)
-        compose.onNodeWithText("Scan a pairing QR code").assertClearOfTheFooter(footer)
+    fun invalidSignupDoesNotSubmit() {
+        show(ConnectUiState(step = accounts, page = AccountPage.Signup, username = "Lee", email = "lee@example.com", password = "short"))
+        compose.onNodeWithText("Request approval").assertIsNotEnabled()
+    }
+
+    @Test
+    fun pendingAccountHasNoLibraryAccess() {
+        show(ConnectUiState(step = accounts, page = AccountPage.Pending))
+        compose.onNodeWithText("Request sent").assertIsDisplayed()
+        compose.onNodeWithText("Back to login").assertIsDisplayed()
+        compose.onNodeWithText("Password").assertDoesNotExist()
     }
 
     @Test
@@ -246,7 +240,4 @@ class ConnectScreenTest {
         assertTrue(!selected)
     }
 
-    private companion object {
-        val FOOTER_PADDING = 16.dp
-    }
 }

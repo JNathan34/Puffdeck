@@ -3,6 +3,8 @@ package com.henriquesebastiao.downtify.feature.connect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.henriquesebastiao.downtify.core.network.httpStatus
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
@@ -56,7 +58,12 @@ sealed interface ConnectError {
     data object NotAPairingCode : ConnectError
 }
 
+enum class AccountPage { Welcome, Login, Signup, Pending }
+
 data class ConnectUiState(
+    val page: AccountPage = AccountPage.Welcome,
+    val email: String = "",
+    val message: String? = null,
     val step: ConnectStep = ConnectStep.Address,
     val address: String = "",
     val code: String = "",
@@ -98,6 +105,8 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     // comes back through an asynchronous flow drops keystrokes when typing fast.
     var address by mutableStateOf("")
         private set
+    var email by mutableStateOf("")
+        private set
     var code by mutableStateOf("")
         private set
     var username by mutableStateOf("")
@@ -131,6 +140,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
             server.signOutReason.filterNotNull().collect {
                 code = ""
                 password = ""
+                email = ""
                 form.value = ConnectUiState()
             }
         }
@@ -158,6 +168,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     /** Checks the address with `GET /api/server/info`, then asks for a password, or a code when it can't take one. */
     fun connect() {
+        if (form.value.busy) return
         val input = address
         form.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
@@ -210,12 +221,50 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun signIn() {
         val step = form.value.step as? ConnectStep.SignIn ?: return
+        if (form.value.busy || username.isBlank() || password.isEmpty()) return
         obtainToken { server.signIn(step.baseUrl, step.info, username, password) }
     }
 
-    /** From the sign-in step to the pairing code, for the same server. */
+    fun changePage(page: AccountPage) {
+        if (form.value.busy) return
+        email = ""
+        password = ""
+        username = ""
+        form.update { it.copy(page = page, error = null, message = null) }
+    }
+
+    fun onEmailChange(value: String) { email = value }
+
+    fun request() {
+        val step = form.value.step as? ConnectStep.SignIn ?: return
+        if (!step.info.capabilities.accountRequests || form.value.busy) return
+        form.update { it.copy(busy = true, message = null, error = null) }
+        viewModelScope.launch {
+            try {
+                check(server.requestAccess(step.baseUrl, username, email, password))
+                password = ""
+                username = ""
+                email = ""
+                form.update { it.copy(page = AccountPage.Pending) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = when (e.httpStatus) {
+                    422 -> "Check your details. That username or email may already be in use or awaiting approval."
+                    429 -> "Too many requests. Try again in 15 minutes."
+                    403 -> "This server has closed sign-ups."
+                    else -> "Couldn't send your request. Check your connection and try again."
+                }
+                form.update { it.copy(message = message) }
+            } finally {
+                form.update { it.copy(busy = false) }
+            }
+        }
+    }
+
     fun usePairingCode() {
         val step = form.value.step as? ConnectStep.SignIn ?: return
+        changePage(AccountPage.Welcome)
         code = ""
         // The server limits wrong passwords and wrong codes apart: a wait for one isn't one for the other.
         form.update { it.copy(step = ConnectStep.Pair(step.baseUrl, step.info), error = null) }
@@ -229,6 +278,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     }
 
     fun backToAddress() {
+        changePage(AccountPage.Welcome)
         code = ""
         password = ""
         form.update { it.copy(step = ConnectStep.Address, error = null) }
