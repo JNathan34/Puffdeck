@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_compact">Compact player</string>
-    <string name="widget_expanded">Now playing</string>
-    <string name="widget_compact_description">Album art and playback controls in a single row</string>
-    <string name="widget_expanded_description">Control playback, change play mode and like songs</string>
+    <string name="widget_player">Now playing</string>
+    <string name="widget_description">Resize to see playback controls and album shortcuts</string>
+    <string name="widget_album">Play %1$s by %2$s</string>
     <string name="widget_start">Choose music</string>
     <string name="widget_open">Open Simply Sound</string>
     <string name="widget_prev">Previous track</string>

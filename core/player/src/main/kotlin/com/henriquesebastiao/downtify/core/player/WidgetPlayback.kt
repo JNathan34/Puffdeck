@@ -10,6 +10,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.henriquesebastiao.downtify.core.data.playback.PlaybackRepository
+import com.henriquesebastiao.downtify.core.model.Album
+import com.henriquesebastiao.downtify.core.model.PlaybackContext
+import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,7 +25,7 @@ import kotlinx.coroutines.withContext
 internal val widgetCommand = SessionCommand("uk.plexpoint.puffdeck.WIDGET", Bundle.EMPTY)
 
 enum class WidgetAction {
-    TOGGLE, PREVIOUS, NEXT, MODE, LIKE;
+    TOGGLE, PREVIOUS, NEXT, MODE, LIKE, ALBUM;
 
     internal fun applyTo(player: Player) {
         when (this) {
@@ -36,7 +39,7 @@ enum class WidgetAction {
             PREVIOUS -> if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0)
             NEXT -> if (player.hasNextMediaItem()) player.seekToNextMediaItem()
             MODE -> advanceMode(player)
-            LIKE -> Unit // Handled by the library in PlaybackService.
+            LIKE, ALBUM -> Unit // Handled by the library in PlaybackService.
         }
     }
 }
@@ -99,7 +102,7 @@ class WidgetPlayback @Inject constructor(
 
     /** An app-only session command waits for queue restoration even when the process was cold. */
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun send(action: WidgetAction, track: String?, liked: Boolean) = withContext(Dispatchers.Main.immediate) {
+    suspend fun send(action: WidgetAction, track: String?, liked: Boolean, owner: String? = null) = withContext(Dispatchers.Main.immediate) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
         try {
@@ -107,6 +110,7 @@ class WidgetPlayback @Inject constructor(
             val args = Bundle().apply {
                 putString("action", action.name)
                 putString("track", track)
+                putString("owner", owner)
                 putBoolean("liked", liked)
             }
             controller.sendCustomCommand(widgetCommand, args).await()
@@ -115,4 +119,15 @@ class WidgetPlayback @Inject constructor(
             MediaController.releaseFuture(future)
         }
     }
+}
+
+internal fun playWidgetAlbum(player: Player, album: Album, baseUrl: String) {
+    // Reset position explicitly. With shuffle active, resetPosition=true can select a random first item.
+    player.setMediaItems(album.tracks.map { MediaItems.from(it, baseUrl) }, 0, 0L)
+    player.setPlaybackSpeed(1f)
+    player.repeatMode = Player.REPEAT_MODE_OFF
+    player.shuffleModeEnabled = false
+    player.playlistMetadata = MediaItems.contextMetadata(PlaybackContext(PlaybackContextType.Album, album.id, album.title))
+    player.prepare()
+    player.play()
 }

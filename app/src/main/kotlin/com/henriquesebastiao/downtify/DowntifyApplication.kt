@@ -45,6 +45,7 @@ class DowntifyApplication :
         super.onCreate()
         syncCoordinator.start()
         offline.start()
+        PlaybackWidgets.retireUnusedProvider(this)
         if (PlaybackWidgets.installed(this)) widgets.get().start()
         if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateWorker.schedule(this)
     }

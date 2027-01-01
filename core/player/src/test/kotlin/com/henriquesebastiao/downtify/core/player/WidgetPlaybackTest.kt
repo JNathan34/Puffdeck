@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.core.player
 
 import android.os.Looper
+import com.henriquesebastiao.downtify.core.model.Album
+import com.henriquesebastiao.downtify.core.model.PlaybackContextType
+import com.henriquesebastiao.downtify.core.model.Track
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -25,6 +28,32 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class WidgetPlaybackTest {
+    private val song = Track(
+        id = "one", file = "one.flac", title = "Part Â· One", artist = "Artist",
+        artists = listOf("Artist"), album = "Album", albumArtist = "Artist",
+        albumId = "album", artistId = "artist", trackNumber = 1, year = "2026",
+        duration = 123.0, codec = "flac", bitrate = 900_000, sampleRate = 44_100, channels = 2,
+        size = 100, added = 0, hasCover = false, playlists = emptyList(),
+    )
+
+    @Test fun albumTileReplacesTheQueueAndResetsPlaybackMode() {
+        val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).setLooper(Looper.getMainLooper()).build()
+        try {
+            player.shuffleModeEnabled = true
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            val album = Album("album", "Title", "Artist", "artist", "2026", listOf(song, song.copy(id = "two")), 1)
+            playWidgetAlbum(player, album, "https://fixture.test")
+            assertEquals("one", player.currentMediaItem?.mediaId)
+            assertEquals("two", player.getMediaItemAt(1).mediaId)
+            assertEquals(PlaybackContextType.Album, MediaItems.contextOf(player.playlistMetadata)?.type)
+            assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
+            assertFalse(player.shuffleModeEnabled)
+            assertEquals(true, player.playWhenReady)
+        } finally {
+            player.release()
+        }
+    }
+
     @Test
     fun coldSnapshotAndPlayerEventsReflectTheSameQueue() = runTest {
         val app = RuntimeEnvironment.getApplication()

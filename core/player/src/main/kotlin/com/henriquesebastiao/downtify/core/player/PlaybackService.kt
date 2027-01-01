@@ -37,6 +37,8 @@ import com.henriquesebastiao.downtify.core.data.loudness.LoudnessProfiles
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.playback.PlaybackRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import com.henriquesebastiao.downtify.core.data.podcasts.PodcastsRepository
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
@@ -449,6 +451,18 @@ class PlaybackService : MediaLibraryService() {
                     val player = session.player
                     val id = player.currentMediaItem?.mediaId
                     val action = args.getString("action")
+                    if (action == WidgetAction.ALBUM.name) {
+                        val owner = args.getString("owner")
+                        val albumId = args.getString("track")
+                        val snapshot = library.library.filterNotNull().first()
+                        val album = albumId?.let { snapshot.albumsById[it] }
+                        val paired = sessions.current
+                        if (paired == null || owner != paired.playbackOwner || album == null || album.tracks.isEmpty()) {
+                            return@future SessionResult(SessionError.ERROR_INVALID_STATE)
+                        }
+                        playWidgetAlbum(player, album, paired.baseUrl)
+                        return@future SessionResult(SessionResult.RESULT_SUCCESS)
+                    }
                     if (sessions.current == null || id == null || action == null) {
                         return@future SessionResult(SessionError.ERROR_INVALID_STATE)
                     }

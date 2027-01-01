@@ -33,6 +33,8 @@ class ListeningHistoryTest {
             history.record("me", "last", midnight(0), song)
             history.record("me", "second", midnight(2), song.copy(id = "two", title = "Song two"))
             history.record("other", "private", midnight(0), song)
+            assertEquals(listOf("one", "two"), history.recentSongs("me"))
+            assertEquals(emptyList<String>(), history.recentSongs("new"))
             val week = history.report("me", 7)
             assertEquals(3, week.plays)
             assertEquals(369L, week.seconds)

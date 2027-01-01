@@ -33,17 +33,18 @@
         <receiver
             android:name=".widget.CompactWidget"
             android:exported="false"
-            android:label="@string/widget_compact">
+            android:label="@string/widget_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact" />
         </receiver>
 
+        <!-- Retain the old component for pinned instances. Hidden in the picker since API 28. -->
         <receiver
             android:name=".widget.ExpandedWidget"
             android:exported="false"
-            android:label="@string/widget_expanded">
+            android:label="@string/widget_player">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

@@ -101,6 +101,14 @@ class ListeningHistory @Inject constructor(@ApplicationContext context: Context)
         revision.update { it + 1 }
     }
 
+    /** A bounded window for the launcher. Album membership comes from the current library. */
+    suspend fun recentSongs(owner: String): List<String> = withContext(Dispatchers.IO) {
+        readableDatabase.rawQuery(
+            "SELECT song FROM listens WHERE owner=? ORDER BY started DESC, rowid DESC LIMIT 100",
+            arrayOf(owner),
+        ).use { rows -> buildSet { while (rows.moveToNext()) add(rows.getString(0)) }.toList() }
+    }
+
     suspend fun lastSong(owner: String): String? = withContext(Dispatchers.IO) {
         readableDatabase.rawQuery(
             "SELECT song FROM listens WHERE owner=? ORDER BY started DESC LIMIT 1", arrayOf(owner),

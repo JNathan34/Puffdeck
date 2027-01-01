@@ -73,16 +73,17 @@ Open **Settings > Playback > Notification controls**. Tap either end of the prev
 
 Previous, Play/Pause and Next stay in the middle. Tapping Next on the last song starts the queue again. The queue still ends normally when repeat is off.
 
-## Home screen widgets
+## Home screen widget
 
-Long-press an empty spot on your Android home screen, choose **Widgets**, then find **Simply Sound**. Both sizes use the current album colours. Tap the artwork or title to open Now Playing.
+Long-press your home screen and select **Widgets → Simply Sound → Now playing**. After placing it, long-press the widget and drag the handles horizontally or vertically. You can add several copies at different sizes.
 
-| Compact player (4 × 1) | Now playing (4 × 2) |
+| Single row | Expanded player |
 | --- | --- |
-| <img src="docs/images/widget-compact.png" width="332" alt="Compact playback controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Now playing with shuffle and a filled heart"> |
-| Previous, play or pause, and next in one row. | Also cycle playback modes and like library songs. |
+| <img src="docs/images/widget-compact.png" width="332" alt="Glass Harbor in a single row with previous, pause and next controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Glass Harbor with five playable album covers"> |
 
-Resize either widget horizontally. Some controls hide at narrow widths to keep the song title readable. The previews use sample artwork.
+The smallest size has a play or pause button. As you make more room, the player adds cover art, track details and skip controls. Wide layouts can also show playback mode and a heart for library songs. Tap the title or main artwork to open Now Playing.
+
+Large layouts show up to six other albums with artwork cached on this device. Recently played albums come first, followed by recent additions. Tap a cover to play that album from the first track. The colours follow the current cover. The examples above use sample artwork.
 
 ## Listen together
 
