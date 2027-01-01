@@ -1,5 +1,8 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
+import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
@@ -31,6 +34,19 @@ class SettingsScreenTest {
 
     private fun show(state: SettingsUiState = SettingsUiState(), actions: SettingsActions = SettingsActions()) {
         compose.setContent { DowntifyTheme { SettingsScreen(state, actions) } }
+    }
+
+    @Test
+    fun notificationEditorSavesOnlyOnConfirmation() {
+        var saved: NotificationControls? = null
+        show(actions = SettingsActions(onNotificationControls = { saved = it }))
+        compose.onNodeWithText("Playback").performScrollTo().performClick()
+        compose.onNodeWithText("Notification controls").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Right button").performClick()
+        compose.onNodeWithText("Repeat song").performClick()
+        assertEquals(null, saved)
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals(NotificationControls(NotificationAction.Shuffle, NotificationAction.Repeat), saved)
     }
 
     @Test

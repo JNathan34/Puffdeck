@@ -6,6 +6,20 @@ import com.henriquesebastiao.downtify.core.model.OfflinePlanner
 import com.henriquesebastiao.downtify.core.model.ReadAheadPolicy
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 
+enum class NotificationAction { Shuffle, Like, Repeat, None }
+
+/** Only the two outer actions are configurable. Choosing a used action swaps the sides. */
+data class NotificationControls(
+    val left: NotificationAction = NotificationAction.Shuffle,
+    val right: NotificationAction = NotificationAction.Like,
+) {
+    fun select(onLeft: Boolean, action: NotificationAction): NotificationControls {
+        val other = if (onLeft) right else left
+        if (action != NotificationAction.None && other == action) return NotificationControls(right, left)
+        return if (onLeft) copy(left = action) else copy(right = action)
+    }
+}
+
 enum class ThemeMode { System, Dark, Light }
 
 enum class LibraryLayout { Grid, List }
@@ -43,6 +57,7 @@ data class UserSettings(
     /** Persisted SAF tree for offline media, or null for Android/media/<package>. */
     val offlineDirectoryUri: String? = null,
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
+    val notificationControls: NotificationControls = NotificationControls(),
 ) {
     companion object {
         const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L

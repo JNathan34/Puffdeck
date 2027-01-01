@@ -62,6 +62,7 @@ import com.henriquesebastiao.downtify.BuildConfig
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
+import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
@@ -109,6 +110,7 @@ fun SettingsRoute(
             onBack = onBack,
             onWifiQuality = viewModel::setWifiQuality,
             onMobileQuality = viewModel::setMobileQuality,
+            onNotificationControls = viewModel::setNotificationControls,
             onNormalizeVolume = viewModel::setNormalizeVolume,
             onNormalizationLevel = viewModel::setNormalizationLevel,
             onTheme = viewModel::setTheme,
@@ -147,6 +149,7 @@ data class SettingsActions(
     val onBack: () -> Unit = {},
     val onWifiQuality: (StreamQuality) -> Unit = {},
     val onMobileQuality: (StreamQuality) -> Unit = {},
+    val onNotificationControls: (NotificationControls) -> Unit = {},
     val onNormalizeVolume: (Boolean) -> Unit = {},
     val onNormalizationLevel: (NormalizationLevel) -> Unit = {},
     val onTheme: (ThemeMode) -> Unit = {},
@@ -170,6 +173,7 @@ data class SettingsActions(
 )
 
 private enum class SettingsDialog {
+    NotificationControls,
     Launcher,
     WifiQuality,
     MobileQuality,
@@ -273,6 +277,11 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     }
 
     when (dialog) {
+        SettingsDialog.NotificationControls -> NotificationControlsSheet(
+            current = state.settings.notificationControls,
+            onSave = actions.onNotificationControls,
+            dismiss = { dialog = null },
+        )
         SettingsDialog.Launcher -> LauncherSheet(
             selected = launcher,
             onSelected = { launcher = it },
@@ -469,6 +478,12 @@ private fun playbackRows(
     actions: SettingsActions,
     open: (SettingsDialog) -> Unit,
 ): List<GroupedRow> = listOfNotNull(
+    GroupedRow(
+        title = stringResource(R.string.notification_controls),
+        summary = notificationSummary(state.settings.notificationControls),
+        icon = DowntifyIcons.Play,
+        action = RowAction.Click({ open(SettingsDialog.NotificationControls) }, DowntifyIcons.ChevronRight),
+    ),
     GroupedRow(
         title = stringResource(R.string.settings_normalize_volume),
         summary = stringResource(R.string.settings_normalize_volume_hint),

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_controls">Notification controls</string>
+    <string name="notification_summary">Left: %1$s  \u00b7  Right: %2$s</string>
+    <string name="notification_shuffle">Shuffle</string>
+    <string name="notification_like">Like song</string>
+    <string name="notification_repeat">Repeat song</string>
+    <string name="notification_none">None</string>
+    <string name="notification_left">Left button</string>
+    <string name="notification_right">Right button</string>
+    <string name="notification_hint">Tap the left or right button to change it. The three playback controls stay in the middle.</string>
+    <string name="notification_swap">Swap sides</string>
+    <string name="notification_save">Save</string>
+    <string name="notification_reset">Reset</string>
+</resources>

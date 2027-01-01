@@ -21,8 +21,6 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.CacheBitmapLoader
-import androidx.media3.session.CommandButton
-import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
@@ -40,6 +38,7 @@ import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.playback.PlaybackRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
 import com.henriquesebastiao.downtify.core.data.podcasts.PodcastsRepository
+import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.PlayQueue
@@ -118,6 +117,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var artwork: SessionArtworkCache
 
+    @Inject lateinit var settings: SettingsRepository
+
     @Inject lateinit var syncCoordinator: SyncCoordinator
 
     private var session: MediaLibrarySession? = null
@@ -190,7 +191,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         setMediaNotificationProvider(
-            DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_notification) },
+            PlayerNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_notification) },
         )
 
         listens = ListenTracker(player, reporter, scope).also { it.start() }
@@ -203,7 +204,7 @@ class PlaybackService : MediaLibraryService() {
             }).also { it.start() }
         scope.launch { sleepTimer.run { player.pause() } }
         readAhead.start(player, scope)
-        keepLikeButtonCurrent(player)
+        keepNotificationCurrent(player)
         stopWhenSignedOut(player)
         removeDeletedLibraryTracks(player)
         persistence = PlaybackPersistence(player, playback, sessions, scope) { owner ->
@@ -292,27 +293,17 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** The heart in the notification follows the current track's like. */
-    private fun keepLikeButtonCurrent(player: Player) {
-        val currentId = MutableStateFlow(player.currentMediaItem?.mediaId)
-        player.addListener(
-            object : Player.Listener {
-                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    currentId.value = mediaItem?.mediaId
-                }
-            },
-        )
-        // Songs get a heart; an episode or a stream has nothing to like.
-        combine(currentId, library.likedIds) { id, liked ->
-            when {
-                EpisodeIds.isEpisode(id) || StreamIds.isStream(id) -> null
-                else -> id != null && id in liked
+    private fun keepNotificationCurrent(player: Player) {
+        val state = MutableStateFlow(NotificationState.read(player))
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                state.value = NotificationState.read(player)
             }
-        }
-            .distinctUntilChanged()
-            .onEach { liked ->
-                session?.setMediaButtonPreferences(if (liked == null) emptyList() else listOf(likeButton(liked)))
-            }
+        })
+        combine(state, library.likedIds, settings.settings) { playback, liked, preferences ->
+            notificationButtons(this, playback, preferences.notificationControls, playback.id in liked)
+        }.distinctUntilChanged()
+            .onEach { session?.setMediaButtonPreferences(it) }
             .launchIn(scope)
     }
 
@@ -359,13 +350,6 @@ class PlaybackService : MediaLibraryService() {
             player.moveMediaItem(from, PlayQueue.moveTarget(from, after))
         }
     }
-
-    private fun likeButton(liked: Boolean): CommandButton =
-        CommandButton.Builder(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED)
-            .setDisplayName(getString(if (liked) R.string.player_unlike else R.string.player_like))
-            .setSessionCommand(likeCommand)
-            .setSlots(CommandButton.SLOT_OVERFLOW)
-            .build()
 
     private inner class SessionCallback : CarBrowser(this@PlaybackService, library, offline, sessions, artwork, scope) {
         private fun own(controller: MediaSession.ControllerInfo): Boolean =
@@ -422,10 +406,10 @@ class PlaybackService : MediaLibraryService() {
                 return MediaSession.ConnectionResult.reject()
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+            commands.add(likeCommand)
+            notificationCommands.values.forEach { commands.add(it) }
             if (own(controller)) {
-                commands.add(widgetCommand).add(likeCommand).add(addToQueueCommand).add(moveInQueueCommand)
-            } else {
-                commands.add(likeCommand)
+                commands.add(widgetCommand).add(addToQueueCommand).add(moveInQueueCommand)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands.build()).build()
@@ -437,6 +421,10 @@ class PlaybackService : MediaLibraryService() {
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
+            if (customCommand.customAction in notificationCommands) {
+                handleNotificationAction(session.player, customCommand.customAction)
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             if (!own(controller) && customCommand.customAction != ACTION_TOGGLE_LIKE) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
             }

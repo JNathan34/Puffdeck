@@ -1,0 +1,160 @@
+package com.henriquesebastiao.downtify.core.player
+
+import android.os.Bundle
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.CommandButton
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaNotification
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.MediaSession
+import com.google.common.collect.ImmutableList
+import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
+import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@UnstableApi
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class NotificationButtonsTest {
+    private fun withPlayer(test: (ExoPlayer, MediaSession) -> Unit) {
+        val app = RuntimeEnvironment.getApplication()
+        val player = ExoPlayer.Builder(app).setLooper(Looper.getMainLooper()).build()
+        val session = MediaSession.Builder(app, player).build()
+        try {
+            test(player, session)
+        } finally {
+            session.release()
+            player.release()
+        }
+    }
+
+    private fun song(id: Int) = MediaItem.Builder().setMediaId(id.toString()).setUri("file:///$id.mp3").build()
+
+    @Test
+    fun transportStaysCenteredAcrossQueueAndWithExtrasDisabled() = withPlayer { player, session ->
+        val app = RuntimeEnvironment.getApplication()
+        val provider = PlayerNotificationProvider(app)
+        val middle = listOf(CommandButton.ICON_PREVIOUS, CommandButton.ICON_PAUSE, CommandButton.ICON_NEXT)
+        fun buttons(controls: NotificationControls): List<CommandButton> {
+            val prefs = notificationButtons(app, NotificationState.read(player), controls, liked = false)
+            return provider.getMediaButtons(session, player.availableCommands, ImmutableList.copyOf(prefs), true)
+        }
+        for (size in listOf(1, 3)) {
+            player.setMediaItems(List(size, ::song))
+            repeat(size) { index ->
+                player.seekToDefaultPosition(index)
+                val row = buttons(NotificationControls())
+                assertEquals(listOf(CommandButton.ICON_SHUFFLE_OFF) + middle + CommandButton.ICON_HEART_UNFILLED,
+                    row.map { it.icon })
+                assertEquals(middle, buttons(NotificationControls(NotificationAction.None, NotificationAction.None)).map { it.icon })
+                if (index == size - 1) assertEquals(NOTIFICATION_NEXT, row[3].sessionCommand?.customAction)
+                else assertEquals(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, row[3].playerCommand)
+            }
+            handleNotificationAction(player, NOTIFICATION_NEXT)
+            assertEquals(0, player.currentMediaItemIndex)
+            assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
+        }
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun compactViewOnlyUsesTheThreeTransportButtons() = withPlayer { player, session ->
+        player.setMediaItem(song(1))
+        val app = RuntimeEnvironment.getApplication()
+        val provider = PlayerNotificationProvider(app)
+        val factory = mockk<MediaNotification.ActionFactory>(relaxed = true)
+        every { factory.createMediaAction(any(), any(), any(), any()) } answers {
+            NotificationCompat.Action.Builder(1, arg<CharSequence>(2), null).build()
+        }
+        every { factory.createCustomActionFromCustomCommandButton(any(), any()) } answers {
+            NotificationCompat.Action.Builder(1, arg<CommandButton>(1).displayName, null).build()
+        }
+        fun compact(controls: NotificationControls): List<String> {
+            val prefs = notificationButtons(app, NotificationState.read(player), controls, liked = false)
+            val notification = provider.createNotification(session, ImmutableList.copyOf(prefs), factory) {}.notification
+            val indices = checkNotNull(notification.extras.getIntArray("android.compactActions"))
+            assertEquals(3, indices.size)
+            return indices.map { notification.actions[it].title.toString() }
+        }
+        val center = compact(NotificationControls(NotificationAction.None, NotificationAction.None))
+        assertEquals(center, compact(NotificationControls()))
+        assertEquals(center, compact(NotificationControls(left = NotificationAction.None)))
+        assertEquals(center, compact(NotificationControls(right = NotificationAction.None)))
+    }
+
+    @Test
+    fun notificationControllerOffersNextBeforeOptionalActionsOnLastSong() {
+        val app = RuntimeEnvironment.getApplication()
+        val player = ExoPlayer.Builder(app).setLooper(Looper.getMainLooper()).build()
+        val callback = object : MediaSession.Callback {
+            override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
+                val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                    .add(SessionCommand(PlaybackService.ACTION_TOGGLE_LIKE, Bundle.EMPTY))
+                notificationCommands.values.forEach { commands.add(it) }
+                return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(commands.build()).build()
+            }
+        }
+        val session = MediaSession.Builder(app, player).setCallback(callback).build()
+        val connection = MediaController.Builder(app, session.token)
+            .setConnectionHints(Bundle().apply { putBoolean(MediaController.KEY_MEDIA_NOTIFICATION_CONTROLLER_FLAG, true) })
+            .buildAsync()
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            check(connection.isDone)
+            val controller = connection.get()
+            player.setMediaItems(List(3, ::song))
+            fun actionsAt(index: Int): List<String> {
+                player.seekToDefaultPosition(index)
+                session.setMediaButtonPreferences(notificationButtons(app, NotificationState.read(player), NotificationControls(), false))
+                shadowOf(Looper.getMainLooper()).idle()
+                assertTrue(controller.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM))
+                assertEquals(index < 2, controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM))
+                val buttons = controller.mediaButtonPreferences
+                assertTrue(buttons.all { it.isEnabled })
+                if (index == 2) assertEquals(CommandButton.SLOT_FORWARD, buttons.first().slots[0])
+                return buttons.map { checkNotNull(it.sessionCommand).customAction }
+            }
+            val extras = listOf(NOTIFICATION_SHUFFLE, PlaybackService.ACTION_TOGGLE_LIKE)
+            assertEquals(extras, actionsAt(1))
+            assertEquals(listOf(NOTIFICATION_NEXT) + extras, actionsAt(2))
+        } finally {
+            MediaController.releaseFuture(connection)
+            session.release()
+            player.release()
+        }
+    }
+
+    @Test
+    fun extrasFollowLikesAndPlaybackMode() = withPlayer { player, _ ->
+        player.setMediaItem(song(1))
+        val app = RuntimeEnvironment.getApplication()
+        fun icons(right: NotificationAction) = notificationButtons(
+            app, NotificationState.read(player), NotificationControls(NotificationAction.Like, right), liked = true,
+        ).filter { it.slots[0] == CommandButton.SLOT_OVERFLOW }.map { it.icon }
+        handleNotificationAction(player, NOTIFICATION_SHUFFLE)
+        assertTrue(player.shuffleModeEnabled)
+        assertEquals(listOf(CommandButton.ICON_HEART_FILLED, CommandButton.ICON_SHUFFLE_ON), icons(NotificationAction.Shuffle))
+        handleNotificationAction(player, NOTIFICATION_REPEAT)
+        assertFalse(player.shuffleModeEnabled)
+        assertEquals(Player.REPEAT_MODE_ONE, player.repeatMode)
+        assertEquals(listOf(CommandButton.ICON_HEART_FILLED, CommandButton.ICON_REPEAT_ONE), icons(NotificationAction.Repeat))
+        handleNotificationAction(player, NOTIFICATION_REPEAT)
+        assertEquals(Player.REPEAT_MODE_OFF, player.repeatMode)
+    }
+}

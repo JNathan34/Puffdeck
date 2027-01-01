@@ -24,6 +24,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val defaults = UserSettings()
         val sort = enumOr(prefs[LIBRARY_SORT], defaults.librarySort)
         UserSettings(
+            notificationControls = NotificationControls(
+                enumOr(prefs[NOTIFICATION_LEFT], defaults.notificationControls.left),
+                enumOr(prefs[NOTIFICATION_RIGHT], defaults.notificationControls.right),
+            ),
             theme = enumOr(prefs[THEME], defaults.theme),
             dynamicColor = prefs[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             amoled = prefs[AMOLED] ?: defaults.amoled,
@@ -46,6 +50,13 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
                 prefs[READ_AHEAD_MOBILE] ?: defaults.readAhead.mobile,
             ).normalized(),
         )
+    }
+
+    suspend fun setNotificationControls(value: NotificationControls) {
+        store.edit {
+            it[NOTIFICATION_LEFT] = value.left.name
+            it[NOTIFICATION_RIGHT] = value.right.name
+        }
     }
 
     suspend fun setTheme(value: ThemeMode) {
@@ -138,6 +149,8 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         enumValues<E>().firstOrNull { it.name == value } ?: default
 
     private companion object {
+        val NOTIFICATION_LEFT = stringPreferencesKey("notification_left")
+        val NOTIFICATION_RIGHT = stringPreferencesKey("notification_right")
         val THEME = stringPreferencesKey("theme")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AMOLED = booleanPreferencesKey("amoled")

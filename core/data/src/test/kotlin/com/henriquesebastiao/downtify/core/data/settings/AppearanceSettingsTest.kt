@@ -26,6 +26,20 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun notificationButtonsSwapAndBothCanBeHidden() = runTest {
+        val repository = SettingsRepository(store)
+        val defaults = repository.settings.first().notificationControls
+        assertEquals(NotificationControls(NotificationAction.Shuffle, NotificationAction.Like), defaults)
+        val swapped = defaults.select(true, NotificationAction.Like)
+        assertEquals(NotificationControls(NotificationAction.Like, NotificationAction.Shuffle), swapped)
+        repository.setNotificationControls(swapped)
+        assertEquals(swapped, SettingsRepository(store).settings.first().notificationControls)
+        repository.setNotificationControls(swapped.select(true, NotificationAction.None).select(false, NotificationAction.None))
+        assertEquals(NotificationControls(NotificationAction.None, NotificationAction.None),
+            SettingsRepository(store).settings.first().notificationControls)
+    }
+
+    @Test
     fun oldFloatingPreferenceNoLongerChangesAppearance() = runTest {
         val repository = SettingsRepository(store)
         val original = repository.settings.first()

@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.14", "Notification controls",
+        added = "Choose Shuffle, Like song, Repeat song or None for each outer button in Settings under Playback.",
+        fixed = "Previous, Play or Pause and Next keep their places. Tap Next on the final song to return to the start of the queue.",
+    ),
+    VersionEntry(
         "0.10.13", "Playlist controls",
         added = "Playlists have four-cover collages, custom photos, sharing and a menu to rename a playlist or start a Jam.",
         improved = "Smaller download controls and song rows. Home, Search and Library stay visible while browsing your library.",

@@ -2,4 +2,10 @@
 <resources>
     <string name="player_like">Add to Liked songs</string>
     <string name="player_unlike">Remove from Liked songs</string>
+    <string name="notification_previous">Previous track</string>
+    <string name="notification_next">Next track</string>
+    <string name="notification_shuffle_on">Turn on shuffle</string>
+    <string name="notification_shuffle_off">Turn off shuffle</string>
+    <string name="notification_repeat_on">Repeat song</string>
+    <string name="notification_repeat_off">Turn off repeat</string>
 </resources>
