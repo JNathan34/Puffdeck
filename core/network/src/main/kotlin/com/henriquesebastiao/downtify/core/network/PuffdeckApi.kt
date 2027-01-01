@@ -50,6 +50,7 @@ data class SocialCommand(
     val text: String = "",
     val before: Long = 0,
     val roster: Int = 0,
+    val foreground: Boolean = false,
 )
 
 /** Source pixel coordinates, only present while submitting a newly cropped GIF. */
@@ -72,6 +73,7 @@ data class SocialProfile(
     val pins: List<String>? = null,
     val shareStats: Boolean = false,
     val totals: ProfileTotals? = null,
+    val shareActivity: Boolean? = null,
 ) {
     val pinnedSongs get() = pins ?: listOfNotNull(anthem.takeIf { it.isNotBlank() })
 
@@ -119,7 +121,11 @@ data class SharedSong(val track: String, val name: String = "", val id: Int = 0)
 data class RoomInvitation(val roomId: String, val sender: Person, val eventId: String = "")
 
 @Serializable
+data class FriendPresence(val id: Int, val title: String = "", val artist: String = "")
+
+@Serializable
 data class SocialState(
+    val presence: List<FriendPresence> = emptyList(),
     val roomId: String = "",
     val profile: SocialProfile? = null,
     val people: List<Person> = emptyList(),

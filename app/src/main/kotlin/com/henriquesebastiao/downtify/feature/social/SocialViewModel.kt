@@ -13,6 +13,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.FriendPresence
 import com.henriquesebastiao.downtify.core.data.listens.Listening
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
 import com.henriquesebastiao.downtify.core.data.listens.AccountSync
@@ -63,6 +64,9 @@ class SocialViewModel @Inject constructor(
         private set
     var friends by mutableStateOf<SocialState?>(null)
         private set
+    internal var presence by mutableStateOf<Map<Int, FriendPresence>>(emptyMap())
+        private set
+    internal fun clearPresence() { presence = emptyMap() }
     var invitations by mutableStateOf<List<RoomInvitation>>(emptyList())
         private set
     private var inviteRevision = 0
@@ -104,6 +108,7 @@ class SocialViewModel @Inject constructor(
                     visiting = null
                     roomMessage = ""
                     friends = null
+                    clearPresence()
                     message = ""
                 }
                 if (it != null && mine == null) {
@@ -223,6 +228,7 @@ class SocialViewModel @Inject constructor(
 
     fun removeFriend(peer: Int, done: () -> Unit) = submit("Could not remove friend. Try again.") {
         friends = api.command(SocialCommand("remove", peer = peer))
+        presence = presence - peer
         visiting = null
         mine = mine?.copy(friends = friends?.people.orEmpty().count { it.state == "friend" })
         done()
@@ -255,9 +261,10 @@ class SocialViewModel @Inject constructor(
         if (busy) return
         val owner = server.session.value ?: return
         val revision = inviteRevision
-        val inbox = api.command(SocialCommand("room_inbox"))
+        val inbox = api.command(SocialCommand("room_inbox", foreground = true))
         if (server.session.value != owner || inviteRevision != revision) return
         invitations = inbox.invitations
+        presence = inbox.presence.associateBy { it.id }
         alerts.update(owner, inbox)
     }
 

@@ -85,6 +85,7 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
             val invitation = model.invitations.firstOrNull { it.sender.id == person.id }
             var attempted by remember { mutableStateOf(false) }
             Conversation(person, api, library?.tracks.orEmpty(), model::play, { open(peer) }, ::close,
+                presence = model.presence[person.id],
                 invitation = invitation, inviteBusy = model.busy, inRoom = model.room != null,
                 inviteError = if (attempted && model.room == null) model.roomMessage else "",
                 join = { attempted = true; model.joinFromChat(it, person.id, openRoom) },
@@ -110,7 +111,7 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
             item { FriendsHeader(model.mine, open) }
             if (state != null) {
                 friendList(state.people, model.busy, open, { peer = it }, { action, id -> model.social(action, peer = id) },
-                    model.invitations.map { it.sender.id }.toSet())
+                    model.invitations.map { it.sender.id }.toSet(), model.presence)
                 if (state.inbox.isNotEmpty()) item {
                     TextButton(onClick = { inbox = !inbox }) {
                         Text(if (inbox) "Hide shared songs" else "Shared songs (" + state.inbox.size + ")")

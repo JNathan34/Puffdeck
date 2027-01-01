@@ -42,12 +42,14 @@ internal fun RoomInviteHost(model: SocialViewModel, inRooms: Boolean, open: () -
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle, inRooms) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            model.clearPresence()
             while (true) {
                 try {
                     model.refreshInvitations()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
+                    model.clearPresence()
                     // Offline or older servers must not interrupt solo playback.
                     delay(22_000)
                 }

@@ -51,6 +51,7 @@ internal fun Conversation(
     play: (Track) -> Unit, profile: () -> Unit, back: () -> Unit,
     invitation: RoomInvitation? = null, inviteBusy: Boolean = false, inviteError: String = "", inRoom: Boolean = false,
     join: (String) -> Unit = {}, decline: (String) -> Unit = {},
+    presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -138,7 +139,7 @@ internal fun Conversation(
             Row(Modifier.weight(1f).clickable(onClick = profile).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 42.dp)
-                Identity(person.name, person.handle.asHandle())
+                Identity(person.name, person.handle.asHandle(), presence)
                 Icon(painterResource(DowntifyIcons.ChevronRight), "View profile")
             }
         }

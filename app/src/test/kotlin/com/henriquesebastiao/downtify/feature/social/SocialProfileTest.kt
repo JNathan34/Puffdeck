@@ -212,13 +212,19 @@ class SocialProfileTest {
                         FriendsBar({ adding = true }, {})
                         FriendsList(busy = false, onRefresh = {}) {
                             item { FriendsHeader(me, {}) }
-                            friendList(people, false, { opened = it }, { sent = it }, { _, _ -> })
+                            friendList(people, false, { opened = it }, { sent = it }, { _, _ -> }, presence = mapOf(
+                                1 to com.henriquesebastiao.downtify.core.network.FriendPresence(1, "City lights", "North"),
+                                2 to com.henriquesebastiao.downtify.core.network.FriendPresence(2),
+                            ))
                         }
                     }
                 }
             }
         }
         screenshot("friends")
+        compose.onNodeWithText("City lights · North").assertIsDisplayed()
+        compose.onNodeWithText("Online").assertIsDisplayed()
+        compose.onNodeWithText("You have to hear this").assertIsDisplayed()
         compose.onNodeWithText("Friend code").assertDoesNotExist()
         compose.onNodeWithText("Add friend").assertDoesNotExist()
         compose.onNodeWithContentDescription("Add friend").assertIsDisplayed().performClick()

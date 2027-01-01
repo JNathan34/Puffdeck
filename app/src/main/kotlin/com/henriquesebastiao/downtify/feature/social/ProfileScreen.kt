@@ -268,6 +268,7 @@ internal fun ProfileScreen(peer: Int, model: SocialViewModel, back: () -> Unit) 
         profile = profile, own = own, tracks = library?.tracks.orEmpty(), busy = model.busy,
         message = model.message, back = back, retry = { model.loadProfile(peer) },
         save = model::saveProfile, play = model::play, playPins = model::playPins,
+        presence = model.presence[peer],
         send = { model.social("send", peer = peer, track = it.id) },
         remove = { model.removeFriend(peer, back) },
     )
@@ -281,6 +282,7 @@ internal fun ProfileContent(
     save: (SocialProfile, () -> Unit) -> Unit, play: (Track) -> Unit,
     send: (Track) -> Unit, remove: () -> Unit,
     playPins: (List<Track>, Int) -> Unit = { songs, index -> play(songs[index]) },
+    presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
 ) {
     var draft by remember { mutableStateOf<SocialProfile?>(null) }
     var picking by remember { mutableStateOf(false) }
@@ -410,6 +412,14 @@ internal fun ProfileContent(
                             } else { query = ""; picking = true }
                         }
                     }
+                    if (!own && presence != null) item {
+                        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (presence.title.isNotBlank()) Text("Listening now", style = MaterialTheme.typography.labelLarge)
+                                ListeningStatus(presence, expanded = true)
+                            }
+                        }
+                    }
                     if (editing) {
                         item {
                             OutlinedTextField(current.name, { if (it.length <= 40) draft = current.copy(name = it) },
@@ -455,6 +465,22 @@ internal fun ProfileContent(
                             } else if (!editing && selected.isEmpty()) {
                                 Text("Add your favourite songs in Edit profile.", style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    if (editing) current.shareActivity?.let { enabled ->
+                        item {
+                            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                                Row(Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch) {
+                                    draft = current.copy(shareActivity = it)
+                                }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("Share live activity", style = MaterialTheme.typography.titleMedium)
+                                        Text("Let friends see when you’re online and what you’re listening to.",
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Switch(checked = enabled, onCheckedChange = null)
+                                }
                             }
                         }
                     }
