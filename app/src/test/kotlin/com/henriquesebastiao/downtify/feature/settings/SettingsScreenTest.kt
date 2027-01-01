@@ -87,12 +87,11 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theFloatingNavigationBarIsASwitchThatStartsOff() {
-        var value: Boolean? = null
-        show(actions = SettingsActions(onFloatingNavBar = { value = it }))
+    fun appearanceOnlyOffersDockedNavigation() {
+        show()
         compose.onNodeWithText("Appearance").performScrollTo().performClick()
-        compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOff().performClick()
-        assertEquals(true, value)
+        compose.onNodeWithText("Font").assertExists()
+        compose.onNodeWithText("Floating navigation bar").assertDoesNotExist()
     }
 
     @Test

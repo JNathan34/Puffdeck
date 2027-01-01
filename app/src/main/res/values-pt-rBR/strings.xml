@@ -414,8 +414,6 @@
     <string name="settings_language_summary">%1$s · definido nas configurações de idioma do app no Android</string>
     <string name="settings_amoled">Preto puro</string>
     <string name="settings_amoled_body">Preto de verdade no tema escuro. Economiza bateria em telas OLED.</string>
-    <string name="settings_floating_nav_bar">Barra de navegação flutuante</string>
-    <string name="settings_floating_nav_bar_body">No celular, a barra vira uma pílula arredondada em vez de ocupar a largura da tela</string>
     <string name="settings_font">Fonte</string>
     <string name="settings_font_downtify">Downtify clássico</string>
     <string name="settings_font_system">Fonte do sistema</string>

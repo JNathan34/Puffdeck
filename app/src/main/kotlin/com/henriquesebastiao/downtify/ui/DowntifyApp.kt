@@ -61,7 +61,6 @@ import androidx.navigation.compose.rememberNavController
 import com.henriquesebastiao.downtify.AppState
 import com.henriquesebastiao.downtify.MainViewModel
 import com.henriquesebastiao.downtify.R
-import com.henriquesebastiao.downtify.core.designsystem.theme.LocalFloatingNavBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -109,7 +108,6 @@ import com.henriquesebastiao.downtify.ui.navigation.ArtistRoute as ArtistDestina
 import com.henriquesebastiao.downtify.ui.navigation.DiscoverRoute as DiscoverDestination
 import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsDestination
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
-import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
 import com.henriquesebastiao.downtify.ui.navigation.HomeRoute as HomeDestination
 import com.henriquesebastiao.downtify.ui.navigation.LibraryRoute as LibraryDestination
 import com.henriquesebastiao.downtify.ui.navigation.LicenseRoute as LicenseDestination
@@ -205,11 +203,8 @@ private fun MainShell() {
         destination?.hasRoute<PlaylistRoute>() == true ||
         destination?.hasRoute<LikedRoute>() == true ||
         destination?.hasRoute<ArtistDestination>() == true
-    // Floating navigation is optional on phones.
-    val floatingBar = !onSettings && !onDetail && LocalFloatingNavBar.current && phone
-    val noBar = onSettings || floatingBar || (onDetail && phone)
+    val noBar = onSettings || (onDetail && phone)
     val miniPlayer = hasMedia && !onSettings
-    val showStack = miniPlayer || floatingBar
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
@@ -250,13 +245,12 @@ private fun MainShell() {
                     else -> adaptiveLayout
                 },
             ) {
-                // The content runs on behind the mini player and the floating bar, as in PixelPlayer:
-                // they float over its end, and the screens pad their lists by what they cover.
+                // Lists reserve enough bottom padding for the mini player.
                 Box(Modifier.fillMaxSize()) {
                     // What sits at the bottom clears the system's navigation bar, unless the full-width bar
                     // under it already does; the screens above then leave no room for it themselves.
                     val fullWidthBar = !noBar && phone
-                    val bottomStack = showStack && !fullWidthBar
+                    val bottomStack = miniPlayer && !fullWidthBar
                     val content = if (bottomStack) {
                         Modifier.consumeWindowInsets(
                             WindowInsets.navigationBars,
@@ -265,7 +259,7 @@ private fun MainShell() {
                         Modifier
                     }
                     var stackHeight by remember { mutableStateOf(0.dp) }
-                    val covered = if (showStack) stackHeight else 0.dp
+                    val covered = if (miniPlayer) stackHeight else 0.dp
                     CompositionLocalProvider(LocalBottomBarsInset provides covered) {
                         Box(Modifier.fillMaxSize().then(content)) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
@@ -273,7 +267,7 @@ private fun MainShell() {
                             }
                         }
                     }
-                    if (showStack) {
+                    if (miniPlayer) {
                         val density = LocalDensity.current
                         Column(
                             Modifier
@@ -282,15 +276,11 @@ private fun MainShell() {
                                 .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
                                 .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
                         ) {
-                            if (miniPlayer) {
-                                MiniPlayerHost(
-                                    player = player,
-                                    expansion = expansion,
-                                    onOpen = { scope.launch { expansion.expand() } },
-                                    attached = floatingBar,
-                                )
-                            }
-                            if (floatingBar) FloatingNavBar(currentTab, openTab, attached = miniPlayer)
+                            MiniPlayerHost(
+                                player = player,
+                                expansion = expansion,
+                                onOpen = { scope.launch { expansion.expand() } },
+                            )
                         }
                     }
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
@@ -300,7 +290,6 @@ private fun MainShell() {
                 NowPlayingOverlay(
                     expansion = expansion,
                     player = player,
-                    attached = floatingBar,
                     onOpen = { scope.launch { expansion.expand() } },
                     onClose = { scope.launch { expansion.collapse() } },
                     onNavigate = { route ->
@@ -435,7 +424,7 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
  * where Now Playing grows out of: a drag up on it opens Now Playing under the finger.
  */
 @Composable
-private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, onOpen: () -> Unit, attached: Boolean) {
+private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, onOpen: () -> Unit) {
     val state by player.state.collectAsStateWithLifecycle()
     MiniPlayer(
         state = state,
@@ -445,19 +434,18 @@ private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, 
         onNext = player::next,
         onSkipBack = player::skipBack,
         onSkipForward = player::skipForward,
-        attached = attached,
         coverModifier = Modifier.onGloballyPositioned { expansion.miniCover = it },
         modifier = Modifier
             .padding(
-                horizontal = if (attached) Spacing.screen else Spacing.md,
-                vertical = if (attached) Spacing.xs else Spacing.sm,
+                horizontal = Spacing.md,
+                vertical = Spacing.sm,
             )
             .miniPlayerAnchor(expansion),
     )
 }
 
 /**
- * Now Playing: it grows out of the mini player ([attached] to the floating bar or not) and shrinks
+ * Now Playing: it grows out of the mini player and shrinks
  * back into it, under a finger, a tap or predictive back. Closed, only the light part of it stays
  * composed, off screen (see [ExpandingPlayer]); Now Playing itself is composed while it shows.
  */
@@ -465,7 +453,6 @@ private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, 
 private fun NowPlayingOverlay(
     expansion: PlayerExpansion,
     player: PlayerViewModel,
-    attached: Boolean,
     onOpen: () -> Unit,
     onClose: () -> Unit,
     onNavigate: (Any) -> Unit,
@@ -538,7 +525,6 @@ private fun NowPlayingOverlay(
         expansion = expansion,
         coverUrl = playingCoverUrl(state),
         largeCoverUrl = playingCoverUrl(state, ServerUrls.COVER_LARGE),
-        attached = attached,
         dragEnabled = !lyricsOpen && !queueOpen,
         mini = { coverModifier ->
             MiniPlayer(
@@ -549,7 +535,6 @@ private fun NowPlayingOverlay(
                 onNext = player::next,
                 onSkipBack = player::skipBack,
                 onSkipForward = player::skipForward,
-                attached = attached,
                 coverModifier = coverModifier,
             )
         },
@@ -645,7 +630,7 @@ private fun routeFor(context: PlaybackContext): Any? = when (context.type) {
     PlaybackContextType.Songs -> null
 }
 
-/** The layouts NavigationSuiteScaffold picks for a phone: where the floating bar takes over. */
+/** The layouts NavigationSuiteScaffold picks for a phone: where navigation docks below the mini player. */
 private val PhoneBars = setOf(
     NavigationSuiteType.NavigationBar,
     NavigationSuiteType.ShortNavigationBarCompact,

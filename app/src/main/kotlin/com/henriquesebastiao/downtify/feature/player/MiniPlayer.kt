@@ -46,7 +46,6 @@ fun MiniPlayer(
     onNext: () -> Unit = {},
     onSkipBack: () -> Unit = {},
     onSkipForward: () -> Unit = {},
-    attached: Boolean = false,
     coverModifier: Modifier = Modifier,
     onDevices: (() -> Unit)? = null,
 ) {
@@ -93,7 +92,6 @@ fun MiniPlayer(
             coverUrl = coverUrl,
             onOpen = onOpen,
             openLabel = stringResource(R.string.player_open),
-            attached = attached,
             coverModifier = coverModifier,
             modifier = modifier.then(swipe),
         ) {
@@ -141,7 +139,6 @@ private fun MiniPlayerStreamPreview() {
                 state = PlayerState(stream = PlayingStream("id", "A stream with a long title", "Artist", "", "{}")),
                 onOpen = {},
                 onTogglePlay = {},
-                attached = true,
                 modifier = Modifier.padding(Spacing.screen),
             )
         }

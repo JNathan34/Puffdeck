@@ -405,8 +405,6 @@
     <string name="settings_language_summary">%1$s · az Android alkalmazásnyelv-beállításaiban módosítható</string>
     <string name="settings_amoled">Tiszta fekete</string>
     <string name="settings_amoled_body">Valódi fekete a sötét témában. Energiát takarít meg OLED kijelzőn.</string>
-    <string name="settings_floating_nav_bar">Lebegő navigációs sáv</string>
-    <string name="settings_floating_nav_bar_body">Telefonon a sáv lekerekített kapszula a képernyő teljes szélessége helyett</string>
     <string name="settings_font">Betűtípus</string>
     <string name="settings_font_downtify">Klasszikus Downtify</string>
     <string name="settings_font_system">Rendszer betűtípusa</string>

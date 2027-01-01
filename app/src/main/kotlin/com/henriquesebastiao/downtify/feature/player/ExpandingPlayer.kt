@@ -55,7 +55,6 @@ fun ExpandingPlayer(
     expansion: PlayerExpansion,
     coverUrl: String?,
     largeCoverUrl: String?,
-    attached: Boolean,
     dragEnabled: Boolean,
     mini: @Composable (coverModifier: Modifier) -> Unit,
     full: @Composable (coverModifier: Modifier) -> Unit,
@@ -64,7 +63,7 @@ fun ExpandingPlayer(
     val density = LocalDensity.current
     val scrim = MaterialTheme.colorScheme.scrim
     val barCorner = with(density) { DowntifyShape.MiniPlayerCorner.toPx() }
-    val bottomCorner = with(density) { (if (attached) DowntifyShape.JoinedCorner else DowntifyShape.MiniPlayerCorner).toPx() }
+    val bottomCorner = with(density) { DowntifyShape.MiniPlayerCorner.toPx() }
     val coverCorner = DowntifyShape.Artwork.topStart.toPx(Size.Unspecified, density)
     val progress = { expansion.fraction.coerceIn(0f, 1f) }
     val showMini by remember { derivedStateOf { expansion.fraction < MINI_FADE_END } }

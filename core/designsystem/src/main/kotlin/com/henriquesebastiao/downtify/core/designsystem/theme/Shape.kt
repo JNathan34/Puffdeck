@@ -47,17 +47,7 @@ object DowntifyShape {
     /** Big cover art: Now Playing, an album's header. */
     val Artwork = RoundedCornerShape(28.dp)
 
-    val BarCorner = 28.dp
     val MiniPlayerCorner = 16.dp
-
-    /**
-     * Where the mini player meets the floating bar right under it: their facing corners (the
-     * mini player's bottom, the bar's top), so the two read as one group.
-     */
-    val JoinedCorner = 10.dp
-
-    /** The floating navigation bar. */
-    val FloatingNavBar = RoundedCornerShape(BarCorner)
 
     /** What's playing in a list of songs: the row rounds into a pill, as in PixelPlayer. */
     val PlayingRow = RoundedCornerShape(percent = 50)

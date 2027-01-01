@@ -10,14 +10,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * How much of the screen's bottom the mini player and the floating bar cover (the system's
+ * How much of the screen's bottom the mini player covers (the system's
  * navigation bar under them included), 0 when neither shows. The content runs on behind them, as
  * in PixelPlayer, so a scrolling screen pads its end by this ([plusBottomBars]): its last item can
  * still scroll clear of them.
  */
 val LocalBottomBarsInset = compositionLocalOf { 0.dp }
 
-/** [this] with its bottom grown by what the mini player and the floating bar cover. */
+/** [this] with its bottom grown by what the mini player covers. */
 @Composable
 fun PaddingValues.plusBottomBars(): PaddingValues {
     val covered: Dp = LocalBottomBarsInset.current

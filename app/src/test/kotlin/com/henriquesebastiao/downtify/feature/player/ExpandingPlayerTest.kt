@@ -62,7 +62,6 @@ class ExpandingPlayerTest {
                         expansion = expansion,
                         coverUrl = null,
                         largeCoverUrl = null,
-                        attached = false,
                         dragEnabled = true,
                         mini = { cover -> Row { Box(Modifier.size(52.dp).then(cover)) } },
                         full = { cover ->

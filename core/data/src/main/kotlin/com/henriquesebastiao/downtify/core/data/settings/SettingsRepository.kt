@@ -29,7 +29,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             amoled = prefs[AMOLED] ?: defaults.amoled,
             font = AppFont.of(prefs[FONT]),
             groove = prefs[GROOVE] ?: defaults.groove,
-            floatingNavBar = prefs[FLOATING_NAV_BAR] ?: defaults.floatingNavBar,
             wifiQuality = StreamQuality.decode(prefs[WIFI_QUALITY]) ?: defaults.wifiQuality,
             mobileQuality = StreamQuality.decode(prefs[MOBILE_QUALITY]) ?: defaults.mobileQuality,
             normalizeVolume = prefs[NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
@@ -67,10 +66,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun setGroove(value: Boolean) {
         store.edit { it[GROOVE] = value }
-    }
-
-    suspend fun setFloatingNavBar(value: Boolean) {
-        store.edit { it[FLOATING_NAV_BAR] = value }
     }
 
     suspend fun setWifiQuality(value: StreamQuality) {
@@ -148,7 +143,6 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val AMOLED = booleanPreferencesKey("amoled")
         val FONT = stringPreferencesKey("font")
         val GROOVE = booleanPreferencesKey("groove")
-        val FLOATING_NAV_BAR = booleanPreferencesKey("floating_nav_bar")
         val WIFI_QUALITY = stringPreferencesKey("wifi_quality")
         val MOBILE_QUALITY = stringPreferencesKey("mobile_quality")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")

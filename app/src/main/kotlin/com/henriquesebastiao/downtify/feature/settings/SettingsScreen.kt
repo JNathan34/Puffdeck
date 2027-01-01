@@ -116,7 +116,6 @@ fun SettingsRoute(
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
             onGroove = viewModel::setGroove,
-            onFloatingNavBar = viewModel::setFloatingNavBar,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -155,7 +154,6 @@ data class SettingsActions(
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
     val onGroove: (Boolean) -> Unit = {},
-    val onFloatingNavBar: (Boolean) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
     val onDownloadWifiOnly: (Boolean) -> Unit = {},
@@ -681,16 +679,6 @@ private fun appearanceRows(
             action = RowAction.Click({ open(SettingsDialog.Font) }),
         ),
     )
-    if (!state.settings.groove) {
-        add(
-            GroupedRow(
-                title = stringResource(R.string.settings_floating_nav_bar),
-                summary = stringResource(R.string.settings_floating_nav_bar_body),
-                icon = DowntifyIcons.FloatingBar,
-                action = RowAction.Toggle(state.settings.floatingNavBar, actions.onFloatingNavBar),
-            ),
-        )
-    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         add(
             GroupedRow(

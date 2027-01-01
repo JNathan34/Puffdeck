@@ -414,8 +414,6 @@
     <string name="settings_language_summary">%1$s · à régler dans les paramètres de langue des apps d’Android</string>
     <string name="settings_amoled">Noir pur</string>
     <string name="settings_amoled_body">Vrai noir dans le thème sombre. Économise la batterie sur les écrans OLED.</string>
-    <string name="settings_floating_nav_bar">Barre de navigation flottante</string>
-    <string name="settings_floating_nav_bar_body">Sur le téléphone, la barre devient une pilule arrondie au lieu d’occuper toute la largeur de l’écran</string>
     <string name="settings_font">Police</string>
     <string name="settings_font_downtify">Downtify classique</string>
     <string name="settings_font_system">Police du système</string>

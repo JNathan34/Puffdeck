@@ -100,7 +100,6 @@ class MainActivity : ComponentActivity() {
                 amoled = settings?.amoled == true,
                 font = settings?.font ?: AppFont.Default,
                 groove = groove,
-                floatingNavBar = !groove && settings?.floatingNavBar == true,
             ) {
                 DowntifyApp(viewModel = viewModel)
                 if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()

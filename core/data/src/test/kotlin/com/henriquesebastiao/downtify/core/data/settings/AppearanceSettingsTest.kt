@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,16 +20,19 @@ class AppearanceSettingsTest {
     }
 
     @Test
-    fun `a fresh install gets Google Sans Flex and the docked navigation bar`() = runTest {
+    fun `a fresh install gets Google Sans Flex`() = runTest {
         val settings = SettingsRepository(store).settings.first()
         assertEquals(AppFont.GoogleSansFlex, settings.font)
-        assertFalse(settings.floatingNavBar)
     }
 
     @Test
-    fun `the floating navigation bar survives repository recreation`() = runTest {
-        SettingsRepository(store).setFloatingNavBar(true)
-        assertTrue(SettingsRepository(store).settings.first().floatingNavBar)
+    fun oldFloatingPreferenceNoLongerChangesAppearance() = runTest {
+        val repository = SettingsRepository(store)
+        val original = repository.settings.first()
+        store.data.value = androidx.datastore.preferences.core.preferencesOf(
+            androidx.datastore.preferences.core.booleanPreferencesKey("floating_nav_bar") to true,
+        )
+        assertEquals(original, repository.settings.first())
     }
 
     @Test

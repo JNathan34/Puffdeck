@@ -405,8 +405,6 @@
     <string name="settings_language_summary">%1$s · Android\'in uygulama dili ayarlarından seçilir</string>
     <string name="settings_amoled">Saf siyah</string>
     <string name="settings_amoled_body">Koyu temada gerçek siyah. OLED ekranlarda pil tasarrufu sağlar.</string>
-    <string name="settings_floating_nav_bar">Kayan gezinme çubuğu</string>
-    <string name="settings_floating_nav_bar_body">Telefonda çubuk, ekranın tüm genişliğini kaplamak yerine yuvarlak bir hap şeklini alır</string>
     <string name="settings_font">Yazı tipi</string>
     <string name="settings_font_downtify">Klasik Downtify</string>
     <string name="settings_font_system">Sistem yazı tipi</string>
