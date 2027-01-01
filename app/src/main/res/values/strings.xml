@@ -254,23 +254,23 @@
     <string name="downloads_of_limit">of %1$s limit</string>
     <string name="downloads_no_limit">no limit</string>
     <plurals name="downloads_storage_body">
-        <item quantity="one">%1$d song plays without the server. %2$s free on this phone.</item>
-        <item quantity="other">%1$d songs play without the server. %2$s free on this phone.</item>
+        <item quantity="one">%1$d song offline · %2$s free on phone</item>
+        <item quantity="other">%1$d songs offline · %2$s free on phone</item>
     </plurals>
     <string name="downloads_storage_a11y">Offline storage used</string>
     <string name="downloads_keep_liked">Keep Liked songs offline</string>
-    <string name="downloads_keep_liked_body_wifi">A song you like downloads to this phone on Wi-Fi.</string>
-    <string name="downloads_keep_liked_body">A song you like downloads to this phone.</string>
-    <string name="downloads_on_phone">On this phone</string>
+    <string name="downloads_keep_liked_body_wifi">Auto-download on Wi-Fi</string>
+    <string name="downloads_keep_liked_body">Auto-download on any network</string>
+    <string name="downloads_on_phone">Offline collections</string>
     <string name="downloads_tab_phone">On this phone</string>
     <string name="downloads_tab_server">On the server</string>
     <plurals name="downloads_server_card">
-        <item quantity="one">The server is downloading %1$d song</item>
-        <item quantity="other">The server is downloading %1$d songs</item>
+        <item quantity="one">%1$d song in server queue</item>
+        <item quantity="other">%1$d songs in server queue</item>
     </plurals>
     <string name="downloads_server_card_detail">%1$s · %2$d of %3$d</string>
-    <string name="downloads_server_empty_title">The server isn\'t downloading anything</string>
-    <string name="downloads_server_empty_body">Find new music in Search, or paste a Spotify or YouTube Music link there, and the server downloads it into your library.</string>
+    <string name="downloads_server_empty_title">Queue is empty</string>
+    <string name="downloads_server_empty_body">Find a song in Search or paste a Spotify or YouTube Music link to start a download.</string>
     <string name="download_not_matched">This download isn’t in your synced library yet.</string>
     <string name="download_sync_failed">Couldn’t refresh your library. Check your connection and try again.</string>
     <string name="download_refresh_library">Refresh library</string>
@@ -280,7 +280,7 @@
     <string name="downloads_server_job_error">Failed</string>
     <string name="downloads_server_job_error_detail">Failed: %1$s</string>
     <string name="downloads_empty_title">Nothing on this phone yet</string>
-    <string name="downloads_empty_body">Tap Download on an album or a playlist, or keep your Liked songs offline, to listen without the server.</string>
+    <string name="downloads_empty_body">Tap Download on an album or playlist to listen offline.</string>
     <plurals name="downloads_status_done">
         <item quantity="one">%1$d song · %2$s</item>
         <item quantity="other">%1$d songs · %2$s</item>

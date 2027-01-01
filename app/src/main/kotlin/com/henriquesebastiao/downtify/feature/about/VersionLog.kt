@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.22", "Compact downloads",
+        improved = "Storage usage and your limit sit together. Smaller covers and tighter rows fit more downloads on screen. Server details take up less space too.",
+    ),
+    VersionEntry(
         "0.11.21", "Friends on air",
         added = "A green dot shows when a friend is online. Their profile shows the song playing now or the last song they played. Turn off Share listening activity in Edit profile to hide both.",
         improved = "Send songs through chat or the share menu.",

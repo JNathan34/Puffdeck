@@ -1,33 +1,34 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
-import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
@@ -35,9 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
-import com.henriquesebastiao.downtify.core.data.library.SyncStatus
-import com.henriquesebastiao.downtify.core.model.Track
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,32 +46,27 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.data.library.SyncStatus
 import com.henriquesebastiao.downtify.core.data.offline.DownloadActivity
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
-import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
+import com.henriquesebastiao.downtify.core.designsystem.component.IconAvatar
 import com.henriquesebastiao.downtify.core.designsystem.component.MediaListItem
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
-import com.henriquesebastiao.downtify.core.designsystem.component.SectionTone
 import com.henriquesebastiao.downtify.core.designsystem.component.Tag
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
@@ -85,11 +78,10 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
+import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.model.formatBytes
-import com.henriquesebastiao.downtify.ui.common.GroupedList
-import com.henriquesebastiao.downtify.ui.common.GroupedRow
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
-import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
 @Composable
@@ -175,16 +167,26 @@ fun DownloadsScreen(
                 } else {
                     R.string.downloads_keep_liked_body
                 }
-                GroupedList(
-                    listOf(
-                        GroupedRow(
-                            title = stringResource(R.string.downloads_keep_liked),
-                            action = RowAction.Toggle(state.keepLiked, onKeepLiked),
-                            summary = stringResource(body),
-                            icon = DowntifyIcons.Favorite,
-                        ),
-                    ),
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Row(
+                        Modifier.toggleable(state.keepLiked, role = Role.Switch, onValueChange = onKeepLiked)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconAvatar(DowntifyIcons.Favorite, size = 36.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.downloads_keep_liked), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = state.keepLiked, onCheckedChange = null)
+                    }
+                }
             }
             val collections = state.items
             if (collections.isEmpty()) {
@@ -193,7 +195,6 @@ fun DownloadsScreen(
                         icon = DowntifyIcons.Downloads,
                         title = stringResource(R.string.downloads_empty_title),
                         body = stringResource(R.string.downloads_empty_body),
-                        hero = true,
                     )
                 }
             } else {
@@ -227,20 +228,10 @@ private fun Tabs(selected: DownloadsTab, onTab: (DownloadsTab) -> Unit) {
     ChoiceGroup(
         options = DownloadsTab.entries,
         selected = selected,
-        label = {
-            stringResource(
-                if (it ==
-                    DownloadsTab.Phone
-                ) {
-                    R.string.downloads_tab_phone
-                } else {
-                    R.string.downloads_tab_server
-                },
-            )
-        },
+        label = { stringResource(if (it == DownloadsTab.Phone) R.string.downloads_tab_phone else R.string.downloads_tab_server) },
         onSelect = onTab,
         role = Role.Tab,
-        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+        modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
     )
 }
 
@@ -248,48 +239,34 @@ private fun Tabs(selected: DownloadsTab, onTab: (DownloadsTab) -> Unit) {
 private fun SectionTitle(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(start = Spacing.screen + Spacing.xs, end = Spacing.screen, top = Spacing.md)
+            .padding(start = Spacing.screen + Spacing.xs, end = Spacing.screen, top = Spacing.xs)
             .semantics { heading() },
     )
 }
 
-/** "The server is downloading 13 songs · Harbor Nights · 4 of 9" — opens the server's side. */
+/** A shortcut to the active queue with progress for the current album. */
 @Composable
 private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
     val summary = state.serverSummary
-    SectionCard(
-        tone = SectionTone.Secondary,
+    MediaListItem(
+        title = pluralStringResource(R.plurals.downloads_server_card, summary.active, summary.active),
+        titleLines = 2,
+        compact = true,
+        leading = { IconAvatar(DowntifyIcons.Server, size = 36.dp) },
+        subtitle = if (summary.currentAlbum.isNotBlank() && summary.currentAlbumTotal > 1) {
+            stringResource(R.string.downloads_server_card_detail, summary.currentAlbum,
+                summary.currentAlbumDone, summary.currentAlbumTotal)
+        } else null,
+        trailing = {
+            Icon(painterResource(DowntifyIcons.ChevronRight), null, Modifier.padding(end = 12.dp).size(18.dp))
+        },
+        shape = MaterialTheme.shapes.large,
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-    ) {
-        // The sentence wraps whole: as a card title it lost its end beside the icon and the chevron.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Icon(painterResource(DowntifyIcons.Server), contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(
-                    pluralStringResource(R.plurals.downloads_server_card, summary.active, summary.active),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (summary.currentAlbum.isNotBlank() && summary.currentAlbumTotal > 1) {
-                    Text(
-                        stringResource(
-                            R.string.downloads_server_card_detail,
-                            summary.currentAlbum,
-                            summary.currentAlbumDone,
-                            summary.currentAlbumTotal,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Icon(painterResource(DowntifyIcons.ChevronRight), contentDescription = null)
-        }
-    }
+        modifier = Modifier.padding(horizontal = Spacing.screen),
+    )
 }
 
 private fun LazyListScope.serverTab(state: DownloadsUiState, open: (ServerJob) -> Unit) {
@@ -299,7 +276,6 @@ private fun LazyListScope.serverTab(state: DownloadsUiState, open: (ServerJob) -
                 icon = DowntifyIcons.Server,
                 title = stringResource(R.string.downloads_server_empty_title),
                 body = stringResource(R.string.downloads_server_empty_body),
-                hero = true,
             )
         }
         return
@@ -325,6 +301,8 @@ private fun ServerJobRow(job: ServerJob, open: () -> Unit) {
     MediaListItem(
         title = job.title,
         subtitle = listOf(job.artist, jobStatus(job)).filter { it.isNotBlank() }.joinToString(" · "),
+        compact = true,
+        shape = MaterialTheme.shapes.large,
         subtitleLines = 2,
         onClick = open,
         leading = {
@@ -359,13 +337,13 @@ private fun ServerJobRow(job: ServerJob, open: () -> Unit) {
                         painterResource(DowntifyIcons.CheckCircle),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = Spacing.sm),
+                        modifier = Modifier.padding(end = 14.dp).size(19.dp),
                     )
                 }
             }
 
             job.status.isActive && job.position != null -> {
-                { Tag("#${job.position}", small = true) }
+                { Tag("#${job.position}", small = true, modifier = Modifier.padding(end = Spacing.sm)) }
             }
 
             else -> null
@@ -389,7 +367,7 @@ internal fun jobStatus(job: ServerJob): String = when (job.status) {
     }
 }
 
-/** How much of the phone the offline copies take: the screen's one hero card, its values in tabular figures. */
+/** Keep usage and limit together, wrapping the limit as a unit at larger text sizes. */
 @Composable
 private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) {
     val unlimited = state.limitBytes == OfflinePlanner.UNLIMITED
@@ -400,37 +378,43 @@ private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) 
     val limit = formatBytes(state.limitBytes)
     val free = formatBytes(state.freeBytes)
     val scheme = MaterialTheme.colorScheme
-    SectionCard(tone = SectionTone.Primary, hero = true, modifier = modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                withDataValues(stringResource(R.string.downloads_used, used), used),
-                style = MaterialTheme.typography.headlineMediumEmphasized,
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    withDataValues(stringResource(R.string.downloads_used, used), used),
+                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontSize = 20.sp, lineHeight = 26.sp),
+                    modifier = Modifier.alignByBaseline(),
+                )
+                Text(
+                    if (unlimited) AnnotatedString(stringResource(R.string.downloads_no_limit))
+                    else withDataValues(stringResource(R.string.downloads_of_limit, limit), limit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.alignByBaseline().alpha(MUTED_ALPHA),
+                )
+            }
+            LinearProgressIndicator(
+                progress = { fraction },
+                color = scheme.primary,
+                trackColor = scheme.onPrimaryContainer.copy(alpha = TRACK_ALPHA),
+                strokeCap = StrokeCap.Round,
+                drawStopIndicator = {},
+                modifier = Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = a11y },
             )
             Text(
-                if (unlimited) {
-                    AnnotatedString(stringResource(R.string.downloads_no_limit))
-                } else {
-                    withDataValues(stringResource(R.string.downloads_of_limit, limit), limit)
-                },
-                style = MaterialTheme.typography.bodyLarge,
+                withDataValues(
+                    pluralStringResource(R.plurals.downloads_storage_body, state.songCount, state.songCount, free),
+                    free,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.alpha(MUTED_ALPHA),
             )
         }
-        LinearProgressIndicator(
-            progress = { fraction },
-            color = scheme.primary,
-            trackColor = scheme.onPrimaryContainer.copy(alpha = TRACK_ALPHA),
-            strokeCap = StrokeCap.Round,
-            modifier = Modifier.fillMaxWidth().height(8.dp).semantics { contentDescription = a11y },
-        )
-        Text(
-            withDataValues(
-                pluralStringResource(R.plurals.downloads_storage_body, state.songCount, state.songCount, free),
-                free,
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.alpha(MUTED_ALPHA),
-        )
     }
 }
 
@@ -444,6 +428,8 @@ private fun DownloadRow(item: DownloadItem, state: DownloadsUiState, onOpen: () 
     MediaListItem(
         title = title,
         subtitle = statusText(item, state),
+        compact = true,
+        shape = MaterialTheme.shapes.large,
         subtitleLines = 2,
         onClick = onOpen,
         leading = {
@@ -493,7 +479,10 @@ private fun DownloadRow(item: DownloadItem, state: DownloadsUiState, onOpen: () 
 private fun RowMenu(title: String, onRemove: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        CircleButton(DowntifyIcons.MoreVert, stringResource(R.string.downloads_options, title), { open = true })
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(DowntifyIcons.MoreVert), stringResource(R.string.downloads_options, title),
+                modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.downloads_remove)) },
@@ -507,7 +496,7 @@ private fun RowMenu(title: String, onRemove: () -> Unit) {
     }
 }
 
-private val COVER = 64.dp
+private val COVER = 44.dp
 private const val PERCENT = 100f
 private const val MUTED_ALPHA = 0.8f
 private const val TRACK_ALPHA = 0.18f

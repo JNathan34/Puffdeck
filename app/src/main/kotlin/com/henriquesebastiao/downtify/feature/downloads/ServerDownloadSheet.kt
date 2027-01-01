@@ -80,16 +80,17 @@ internal fun ServerDownloadSheet(
                 )
                 CircleButton(DowntifyIcons.Close, stringResource(R.string.action_close), dismiss)
             }
-            Artwork(cover, null, Modifier.size(144.dp), RoundedCornerShape(20.dp))
-            Text(
-                track?.displayTitle ?: job.title, Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-            )
-            Text(track?.displayArtist ?: job.artist, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium)
-            if (details.isNotBlank()) Text(details, textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Artwork(cover, null, Modifier.size(68.dp), RoundedCornerShape(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(track?.displayTitle ?: job.title, style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold)
+                    Text(track?.displayArtist ?: job.artist, style = MaterialTheme.typography.bodyMedium)
+                    if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant)
+                }
+            }
 
             if (track != null) {
                 Button(

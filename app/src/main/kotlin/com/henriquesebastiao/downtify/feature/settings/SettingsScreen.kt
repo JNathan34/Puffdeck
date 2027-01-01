@@ -412,30 +412,31 @@ private fun ServerCard(state: SettingsUiState) {
     val scheme = MaterialTheme.colorScheme
     androidx.compose.material3.Surface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-        shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large, color = scheme.surfaceContainer,
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape,
-                    color = scheme.primaryContainer) {
-                    Icon(painterResource(DowntifyIcons.Server), null, Modifier.padding(13.dp).size(26.dp),
-                        tint = scheme.onPrimaryContainer)
-                }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                com.henriquesebastiao.downtify.core.designsystem.component.IconAvatar(DowntifyIcons.Server)
                 Column(Modifier.weight(1f)) {
-                    Text(state.serverName.ifBlank { "Simply Sound" }, style = MaterialTheme.typography.titleLarge)
+                    Text(state.serverName.ifBlank { "Simply Sound" }, style = MaterialTheme.typography.titleMedium)
                     if (state.username.isNotBlank()) Note(stringResource(R.string.settings_signed_in_as, state.username.asHandle()))
                 }
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ConnectionTag(state.connection)
-                if (state.version.isNotBlank()) Tag(stringResource(R.string.settings_server_version, state.version))
+                if (state.version.isNotBlank()) Text(
+                    stringResource(R.string.settings_server_version, state.version),
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                    style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
+                )
             }
             if (state.address.isNotBlank()) {
                 androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Server address", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.connect_address_label), style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant)
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(state.address, style = MaterialTheme.typography.bodyLarge)
+                        Text(state.address, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
@@ -447,16 +448,16 @@ private fun ServerCard(state: SettingsUiState) {
 private fun ConnectionTag(connection: ConnectionState) {
     when (connection) {
         ConnectionState.Connected ->
-            Tag(stringResource(R.string.settings_connected), icon = DowntifyIcons.CheckCircle, tone = TagTone.Primary)
+            Tag(stringResource(R.string.settings_connected), icon = DowntifyIcons.CheckCircle, tone = TagTone.Primary, small = true)
 
         ConnectionState.Unknown ->
-            Tag(stringResource(R.string.settings_checking), icon = DowntifyIcons.Refresh)
+            Tag(stringResource(R.string.settings_checking), icon = DowntifyIcons.Refresh, small = true)
 
         ConnectionState.Unreachable ->
-            Tag(stringResource(R.string.settings_unreachable), icon = DowntifyIcons.Offline)
+            Tag(stringResource(R.string.settings_unreachable), icon = DowntifyIcons.Offline, small = true)
 
         ConnectionState.DifferentServer ->
-            Tag(stringResource(R.string.settings_different_server), icon = DowntifyIcons.Warning, tone = TagTone.Error)
+            Tag(stringResource(R.string.settings_different_server), icon = DowntifyIcons.Warning, tone = TagTone.Error, small = true)
     }
 }
 

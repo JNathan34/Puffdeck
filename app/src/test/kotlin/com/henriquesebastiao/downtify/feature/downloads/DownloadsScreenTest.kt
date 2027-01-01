@@ -1,6 +1,18 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.henriquesebastiao.downtify.core.model.OfflinePlanner
+import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
+import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.feature.settings.SoundTheme
 import androidx.compose.runtime.mutableStateOf
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -132,7 +144,7 @@ class DownloadsScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("The server is downloading 2 songs").assertExists()
+        compose.onNodeWithText("2 songs in server queue").assertExists()
         compose.onNodeWithText("Nora Vale · Downloading · 42%").assertExists()
         compose.onNodeWithText("#1").assertExists()
         compose.onNodeWithText("#2").assertExists()
@@ -140,6 +152,67 @@ class DownloadsScreenTest {
         compose.onNodeWithText("On the server").assertIsSelected()
         compose.onNodeWithText("On this phone").assertIsNotSelected().performClick()
         assertEquals(DownloadsTab.Phone, tab)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun phoneAndServerAtPhoneWidth() {
+        val empty = state(items = emptyList()).copy(usedBytes = 0, songCount = 0, limitBytes = UserSettings.DEFAULT_OFFLINE_LIMIT)
+        val screen = mutableStateOf(empty)
+        compose.setContent {
+            SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
+                DownloadsScreen(screen.value, {}, {}, {}, onTab = { screen.value = screen.value.copy(tab = it) })
+            }
+        }
+        fun capture(name: String) {
+            val dir = System.getenv("SOUND_PREVIEWS") ?: return
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        compose.onNodeWithContentDescription("Offline storage used").assertIsDisplayed()
+        compose.onNodeWithText("of 10.0\u00A0GB limit").assertIsDisplayed()
+        capture("phone-empty")
+        compose.onNodeWithText("On the server").performClick().assertIsSelected()
+        capture("server-empty")
+        val jobs = listOf(
+            ServerJob("1", "Harbor Song", "Nora Vale", "Harbor Nights", "", ServerJobStatus.Downloading, 42f, "", 1),
+            ServerJob("2", "Low Lights", "Nora Vale", "Harbor Nights", "", ServerJobStatus.Queued, 0f, "", 2),
+            ServerJob("3", "The Long Way Home", "Mira Lane", "", "", ServerJobStatus.Error, 0f, "No match", null),
+        ) + completed
+        screen.value = state().copy(tab = DownloadsTab.Server, limitBytes = empty.limitBytes,
+            serverJobs = jobs, serverSummary = ServerQueueSummary.of(jobs))
+        compose.onNodeWithText("Harbor Song").assertIsDisplayed()
+        compose.onNodeWithText(songs.last().title).assertIsDisplayed()
+        capture("queue")
+        compose.onNodeWithText("On this phone").performClick().assertIsSelected()
+        compose.onNodeWithText("Offline collections").assertIsDisplayed()
+        capture("phone")
+        compose.onNodeWithText("2 songs in server queue").performClick()
+        compose.onNodeWithText("On the server").assertIsSelected()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h640dp-mdpi", sdk = [34])
+    fun storageAndControlsWithLargeText() {
+        val screen = mutableStateOf(state().copy(usedBytes = 123_000_000_000, limitBytes = 160_000_000_000))
+        compose.setContent {
+            SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.35f)) {
+                    DownloadsScreen(screen.value, { screen.value = screen.value.copy(keepLiked = it) }, {}, {})
+                }
+            }
+        }
+        compose.onNodeWithText("of 160\u00A0GB limit").assertIsDisplayed()
+        compose.onNodeWithText("Keep Liked songs offline").performClick().assertIsOn()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(dir, "phone-large-text.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        screen.value = screen.value.copy(limitBytes = OfflinePlanner.UNLIMITED)
+        compose.onNodeWithText("no limit").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Options for Glass Harbor").performScrollTo().assertIsDisplayed()
     }
 
     private val songs = PreviewData.tracks.take(2)

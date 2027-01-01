@@ -111,7 +111,9 @@ class SettingsScreenTest {
         val settings = UserSettings(theme = ThemeMode.Dark)
         compose.setContent {
             SoundTheme(settings) {
-                SettingsScreen(SettingsUiState(settings = settings, username = "nathan", serverName = "Home"), SettingsActions())
+                SettingsScreen(SettingsUiState(settings = settings, username = "nathan", serverName = "Home",
+                    address = "music.example.org", version = "3.16.1",
+                    connection = com.henriquesebastiao.downtify.core.data.session.ConnectionState.Connected), SettingsActions())
             }
         }
         fun capture(name: String) {
@@ -126,6 +128,10 @@ class SettingsScreenTest {
         compose.onNode(hasText("Server") and hasText("Home")).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("About Simply Sound").performScrollTo().assertIsDisplayed()
         capture("settings-app")
+        compose.onNode(hasText("Server") and hasText("Home")).performScrollTo().performClick()
+        compose.onNodeWithText("Connected").assertIsDisplayed()
+        compose.onNodeWithText("music.example.org").assertIsDisplayed()
+        capture("connection")
     }
 
     @Test
