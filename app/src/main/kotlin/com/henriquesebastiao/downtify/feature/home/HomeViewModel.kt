@@ -31,7 +31,7 @@ data class HomeUiState(
     val favoritePlaylists: List<Playlist> = emptyList(),
     val refreshing: Boolean = false,
     val libraryEmpty: Boolean = false,
-    /** What the server can do (`capabilities`): the shortcuts below "Recently added". */
+    /** What the server can do (`capabilities`): the shortcuts in the header. */
     val showDiscover: Boolean = false,
     val showPodcasts: Boolean = false,
 )

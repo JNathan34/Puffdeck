@@ -12,6 +12,14 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object LibraryRoute
 
+@Serializable data object FriendsRoute
+
+@Serializable data object RoomsRoute
+
+@Serializable data object StatsRoute
+
+@Serializable data object RecentsRoute
+
 @Serializable data object DownloadsRoute
 
 /** The server's music trash (an admin's pairing, while the server has it on). */
@@ -67,6 +75,11 @@ enum class DrawerDestination(
     /** Shown only to an admin's pairing on a server that has the music trash on. */
     val trashOnly: Boolean = false,
 ) {
+    Friends(FriendsRoute, R.string.friends, DowntifyIcons.Person, DowntifyIcons.ArtistFilled),
+    Rooms(RoomsRoute, R.string.rooms, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
+    Stats(StatsRoute, R.string.listening_stats, DowntifyIcons.Explore, DowntifyIcons.Explore),
+    Recents(RecentsRoute, R.string.recents, DowntifyIcons.History, DowntifyIcons.History),
     Downloads(DownloadsRoute, R.string.nav_downloads, DowntifyIcons.Downloads, DowntifyIcons.DownloadsFilled),
+    Settings(SettingsRoute, R.string.action_settings, DowntifyIcons.Settings, DowntifyIcons.Settings),
     Trash(TrashRoute, R.string.nav_trash, DowntifyIcons.Delete, DowntifyIcons.Delete, trashOnly = true),
 }

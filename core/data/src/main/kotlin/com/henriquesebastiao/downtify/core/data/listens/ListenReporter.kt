@@ -9,6 +9,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.henriquesebastiao.downtify.core.data.db.DowntifyDatabase
 import com.henriquesebastiao.downtify.core.data.db.PendingListenEntity
+import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.dto.ListenRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
@@ -30,8 +31,10 @@ class ListenReporter @Inject constructor(
     private val db: DowntifyDatabase,
     private val sessions: SessionStore,
     private val apis: ApiFactory,
+    private val history: ListeningHistory,
 ) {
     suspend fun report(trackId: String, playId: String, playedAt: Instant) {
+        val owner = sessions.current?.playbackOwner
         db.pendingListens().insert(
             PendingListenEntity(
                 playId = playId,
@@ -41,6 +44,16 @@ class ListenReporter @Inject constructor(
             ),
         )
         schedule()
+        if (owner != null) {
+            val track = db.tracks().byId(trackId)?.toModel() ?: return
+            if (sessions.current?.playbackOwner == owner) {
+                try {
+                    history.record(owner, playId, playedAt.toEpochMilli(), track)
+                } catch (error: android.database.sqlite.SQLiteException) {
+                    android.util.Log.w("ListeningHistory", "Could not save local play", error)
+                }
+            }
+        }
     }
 
     /** Queues a run of the worker (after the current one, if it's running). */

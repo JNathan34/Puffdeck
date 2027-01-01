@@ -12,13 +12,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -62,6 +65,7 @@ import androidx.navigation.compose.rememberNavController
 import com.henriquesebastiao.downtify.AppState
 import com.henriquesebastiao.downtify.MainViewModel
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.LocalFloatingNavBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
@@ -123,6 +127,12 @@ import com.henriquesebastiao.downtify.ui.navigation.SearchRoute as SearchDestina
 import com.henriquesebastiao.downtify.ui.navigation.SettingsRoute as SettingsDestination
 import com.henriquesebastiao.downtify.ui.navigation.ShowRoute as ShowDestination
 import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
+import com.henriquesebastiao.downtify.feature.social.SocialScreen
+import com.henriquesebastiao.downtify.feature.social.SocialViewModel
+import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
+import com.henriquesebastiao.downtify.ui.navigation.RecentsRoute
+import com.henriquesebastiao.downtify.ui.navigation.RoomsRoute
+import com.henriquesebastiao.downtify.ui.navigation.StatsRoute
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
 import kotlin.coroutines.cancellation.CancellationException
@@ -200,15 +210,20 @@ private fun MainShell() {
         destination?.hasRoute<PlaylistRoute>() == true ||
         destination?.hasRoute<LikedRoute>() == true ||
         destination?.hasRoute<ArtistDestination>() == true
-    // On a phone the bar floats as a pill unless the user picked the full-width one; the rail stays.
+    // Floating navigation is optional on phones.
     val floatingBar = !onSettings && !onDetail && LocalFloatingNavBar.current && phone
     val noBar = onSettings || floatingBar || (onDetail && phone)
     val miniPlayer = hasMedia && !onSettings
+    val showLiked = phone && !noBar && !hasMedia && destination?.hasRoute<HomeDestination>() == true
+    val showStack = miniPlayer || floatingBar || showLiked
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
+    val session by player.session.collectAsStateWithLifecycle()
     AppDrawer(
+        username = session?.username.orEmpty(),
+        account = session?.let { it.serverId.ifBlank { it.baseUrl } + "/" + it.username }.orEmpty(),
         drawerState = drawerState,
         selected = DrawerDestination.entries.firstOrNull { destination?.hasRoute(it.route::class) == true },
         onSelect = { item ->
@@ -235,7 +250,11 @@ private fun MainShell() {
                         )
                     }
                 },
-                layoutType = if (noBar) NavigationSuiteType.None else adaptiveLayout,
+                layoutType = when {
+                    noBar -> NavigationSuiteType.None
+                    phone -> NavigationSuiteType.ShortNavigationBarCompact
+                    else -> adaptiveLayout
+                },
             ) {
                 // The content runs on behind the mini player and the floating bar, as in PixelPlayer:
                 // they float over its end, and the screens pad their lists by what they cover.
@@ -243,7 +262,7 @@ private fun MainShell() {
                     // What sits at the bottom clears the system's navigation bar, unless the full-width bar
                     // under it already does; the screens above then leave no room for it themselves.
                     val fullWidthBar = !noBar && phone
-                    val bottomStack = (miniPlayer || floatingBar) && !fullWidthBar
+                    val bottomStack = showStack && !fullWidthBar
                     val content = if (bottomStack) {
                         Modifier.consumeWindowInsets(
                             WindowInsets.navigationBars,
@@ -252,7 +271,7 @@ private fun MainShell() {
                         Modifier
                     }
                     var stackHeight by remember { mutableStateOf(0.dp) }
-                    val covered = if (miniPlayer || floatingBar) stackHeight else 0.dp
+                    val covered = if (showStack) stackHeight else 0.dp
                     CompositionLocalProvider(LocalBottomBarsInset provides covered) {
                         Box(Modifier.fillMaxSize().then(content)) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
@@ -260,7 +279,7 @@ private fun MainShell() {
                             }
                         }
                     }
-                    if (miniPlayer || floatingBar) {
+                    if (showStack) {
                         val density = LocalDensity.current
                         Column(
                             Modifier
@@ -269,6 +288,16 @@ private fun MainShell() {
                                 .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
                                 .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
                         ) {
+                            if (showLiked) {
+                                FilledTonalButton(
+                                    onClick = { navController.navigate(LikedRoute) },
+                                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = Spacing.xs),
+                                ) {
+                                    Icon(painterResource(DowntifyIcons.Song), null, Modifier.size(18.dp))
+                                    Spacer(Modifier.size(Spacing.sm))
+                                    Text(stringResource(R.string.liked_songs), style = MaterialTheme.typography.titleSmall)
+                                }
+                            }
                             if (miniPlayer) {
                                 MiniPlayerHost(
                                     player = player,
@@ -302,6 +331,7 @@ private fun MainShell() {
 
 @Composable
 private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit) {
+    val social: SocialViewModel = hiltViewModel()
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
     val toPlaylist: (String) -> Unit = { navController.navigate(PlaylistRoute(it)) }
@@ -309,7 +339,6 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
         composable<HomeDestination> {
             HomeRoute(
                 onOpenMenu = onOpenMenu,
-                onOpenSettings = { navController.navigate(SettingsDestination) },
                 onOpenRecent = { navController.navigate(routeFor(it)) },
                 onOpenAlbum = toAlbum,
                 onSeeAll = { navController.navigateTopLevel(TopLevelDestination.Library) },
@@ -368,6 +397,14 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                     onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
                 ),
             )
+        }
+        composable<FriendsRoute> { SocialScreen(DrawerDestination.Friends, social, navController::popBackStack) }
+        composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
+        composable<StatsRoute> { SocialScreen(DrawerDestination.Stats, social, navController::popBackStack) }
+        composable<RecentsRoute> {
+            SocialScreen(DrawerDestination.Recents, social, navController::popBackStack) {
+                navController.navigate(routeFor(it))
+            }
         }
         composable<DownloadsDestination> {
             DownloadsRoute(
@@ -449,7 +486,7 @@ private fun NowPlayingOverlay(
     val isLiked by player.isLiked.collectAsStateWithLifecycle()
     val streamJob by player.streamJob.collectAsStateWithLifecycle()
     val streamTrack by player.streamTrack.collectAsStateWithLifecycle()
-    val serverName by player.serverName.collectAsStateWithLifecycle()
+    val sleepSeconds by player.sleepTimer.remaining.collectAsStateWithLifecycle()
     val lyrics by player.lyrics.collectAsStateWithLifecycle()
     val lyricsOffset by player.lyricsOffset.collectAsStateWithLifecycle()
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
@@ -477,6 +514,7 @@ private fun NowPlayingOverlay(
 
     val controls = remember(player, onClose, onNavigate) {
         NowPlayingActions(
+            onSleepTimer = player.sleepTimer::set,
             onCollapse = onClose,
             onTogglePlay = player::togglePlayPause,
             onNext = player::next,
@@ -525,7 +563,7 @@ private fun NowPlayingOverlay(
             NowPlayingScreen(
                 state = state,
                 isLiked = isLiked,
-                serverName = serverName,
+                sleepSeconds = sleepSeconds,
                 downloadJob = streamJob,
                 hasLibraryCopy = streamTrack != null,
                 libraryTrack = streamTrack,

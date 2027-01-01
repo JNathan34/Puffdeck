@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.feature.player
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,7 +35,7 @@ class NowPlayingTrackTest {
     private fun show(state: PlayerState, actions: NowPlayingActions = NowPlayingActions()) {
         compose.setContent {
             DowntifyTheme {
-                NowPlayingScreen(state = state, isLiked = false, serverName = "nas", actions = actions)
+                NowPlayingScreen(state = state, isLiked = false, actions = actions)
             }
         }
     }
@@ -49,15 +51,30 @@ class NowPlayingTrackTest {
         )
 
     @Test
-    fun theFileSaysItsSampleRateBitrateAndFormat() {
-        show(playing())
-        compose.onNodeWithText("44.1${NBSP}kHz · 912${NBSP}kbps · FLAC").assertIsDisplayed()
+    fun timerAcceptsPresetsAndCustomMinutes() {
+        var minutes = 0
+        show(playing(), NowPlayingActions(onSleepTimer = { minutes = it }))
+        compose.onNodeWithContentDescription("Audio output").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNodeWithText("10${NBSP}min").performClick()
+        assertEquals(10, minutes)
+        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("37")
+        compose.onNodeWithText("Set timer").performClick()
+        assertEquals(37, minutes)
     }
 
     @Test
-    fun aConvertedStreamSaysTheBitrateAndCodecItIsConvertedTo() {
+    fun fileFormatIsHidden() {
+        show(playing())
+        compose.onNodeWithText("Streaming from", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("44.1${NBSP}kHz · 912${NBSP}kbps · FLAC").assertDoesNotExist()
+    }
+
+    @Test
+    fun convertedFormatIsHidden() {
         show(playing(quality = StreamQuality(StreamFormat.Opus, 160)))
-        compose.onNodeWithText("160${NBSP}kbps · OPUS").assertIsDisplayed()
+        compose.onNodeWithText("160${NBSP}kbps · OPUS").assertDoesNotExist()
     }
 
     @Test

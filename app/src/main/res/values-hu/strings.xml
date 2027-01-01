@@ -323,6 +323,8 @@
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbps · a szerver átkódolja</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbps</string>
     <string name="settings_appearance">Megjelenés</string>
+    <string name="settings_groove">Groove</string>
+    <string name="settings_groove_body">Kisebb betűk, szénszürke háttér, mentazöld kiemelések és rögzített navigációs sáv</string>
     <string name="settings_theme">Téma</string>
     <string name="settings_theme_system">Rendszer</string>
     <string name="settings_theme_dark">Sötét</string>
@@ -408,11 +410,11 @@
     <string name="settings_font">Betűtípus</string>
     <string name="settings_font_downtify">Klasszikus Downtify</string>
     <string name="settings_font_system">Rendszer betűtípusa</string>
-    <string name="settings_about_entry">A Downtifyról</string>
+    <string name="settings_about_entry">A Puffdeckról</string>
 
     <!-- About -->
     <string name="about_title">Névjegy</string>
-    <string name="about_tagline">A saját üzemeltetésű Downtify szerveredhez készült hivatalos Android-kliens.</string>
+    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Hiba jelentése</string>
     <string name="about_report_bug_body">Hibajegy nyitása a GitHubon</string>
     <string name="about_version">Verzió</string>
@@ -563,4 +565,11 @@
     <string name="settings_client_certificate_active">A(z) „%1$s” bemutatása az Android hitelesítőadat-tárából, amikor a szerver ügyféltanúsítványt kér.</string>
     <string name="settings_client_certificate_change">Módosítás</string>
     <string name="settings_client_certificate_remove">Eltávolítás</string>
+    <string name="audio_devices">Hangkimenet</string>
+    <string name="sleep_timer">Elalvásidőzítő</string>
+    <string name="timer_minutes">Egyéni idő (1–1440 perc)</string>
+    <string name="timer_start">Indítás</string>
+    <string name="timer_stop">Időzítő törlése</string>
+    <string name="profile_photo">Profilkép kiválasztása</string>
+    <string name="profile_name">Profilom</string>
 </resources>

@@ -104,14 +104,14 @@ private fun facesOf(font: AppFont) = when (font) {
  * Each emphasized style is its role one weight step up.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-fun downtifyTypography(font: AppFont): Typography {
+fun downtifyTypography(font: AppFont, compact: Boolean = false): Typography {
     val faces = facesOf(font)
 
     fun TextStyle.role(heading: Boolean, weight: Int, size: Int, line: Int, tracking: Double = 0.0) = copy(
         fontFamily = if (heading) faces.heading else faces.body,
         fontWeight = FontWeight(weight),
-        fontSize = size.sp,
-        lineHeight = line.sp,
+        fontSize = (if (compact && size >= 14) size - 2 else size).sp,
+        lineHeight = (if (compact && size >= 14) line - 2 else line).sp,
         letterSpacing = tracking.sp,
     )
 

@@ -17,6 +17,7 @@ import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.core.player.PlayerEvent
 import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingStream
+import com.henriquesebastiao.downtify.core.player.SleepTimer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +48,7 @@ class PlayerViewModel @Inject constructor(
     private val player: PlayerController,
     private val library: LibraryRepository,
     server: ServerRepository,
+    val sleepTimer: SleepTimer,
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
 ) : ViewModel() {
@@ -72,8 +74,7 @@ class PlayerViewModel @Inject constructor(
             (s.track?.id ?: downloaded?.id)?.let { it in liked } == true
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
-    val serverName: StateFlow<String> = server.session.map { it?.serverName.orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), "")
+    val session = server.session
 
     /** The server's download job for the playing stream, if it asked for it. */
     val streamJob: StateFlow<ServerJob?> = combine(queue.jobs, player.state) { jobs, s ->

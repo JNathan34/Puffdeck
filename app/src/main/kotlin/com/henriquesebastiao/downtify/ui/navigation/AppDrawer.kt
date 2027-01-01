@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.ui.navigation
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -17,13 +19,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
@@ -42,18 +44,23 @@ fun AppDrawer(
     onSelect: (DrawerDestination) -> Unit,
     modifier: Modifier = Modifier,
     destinations: List<DrawerDestination> = DrawerDestination.entries,
+    username: String = "",
+    account: String = "",
     content: @Composable () -> Unit,
 ) {
-    ModalNavigationDrawer(
-        drawerContent = { AppDrawerSheet(drawerState, selected, onSelect, destinations) },
-        modifier = modifier,
-        drawerState = drawerState,
-        gesturesEnabled = drawerState.isOpen,
-        content = content,
-    )
+    val profile = rememberProfile(username, account)
+    CompositionLocalProvider(LocalProfile provides profile) {
+        ModalNavigationDrawer(
+            drawerContent = { AppDrawerSheet(drawerState, selected, onSelect, destinations) },
+            modifier = modifier,
+            drawerState = drawerState,
+            gesturesEnabled = drawerState.isOpen,
+            content = content,
+        )
+    }
 }
 
-/** The app's name over Material's drawer items, outlined at rest and filled when selected. */
+/** The profile over Material's drawer items, outlined at rest and filled when selected. */
 @Composable
 private fun AppDrawerSheet(
     drawerState: DrawerState,
@@ -62,28 +69,36 @@ private fun AppDrawerSheet(
     destinations: List<DrawerDestination>,
 ) {
     ModalDrawerSheet(drawerState = drawerState, drawerShape = DowntifyShape.Drawer) {
-        Row(
-            Modifier.padding(start = HEADER_INSET, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            DowntifyLogo(size = 40.dp)
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-        }
-        destinations.forEach { destination ->
-            val isSelected = destination == selected
-            NavigationDrawerItem(
-                label = { Text(stringResource(destination.label)) },
-                selected = isSelected,
-                onClick = { onSelect(destination) },
-                icon = {
-                    Icon(
-                        painterResource(if (isSelected) destination.selectedIcon else destination.icon),
-                        contentDescription = null,
-                    )
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-            )
+        androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())) {
+            Row(
+                Modifier.padding(start = HEADER_INSET, end = Spacing.xl, top = Spacing.xl, bottom = Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            ) {
+                val profile = LocalProfile.current
+                ProfileButton(profile.choosePhoto, editing = true)
+                Text(
+                    profile.username.ifBlank { stringResource(R.string.profile_name) },
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            destinations.forEach { destination ->
+                val isSelected = destination == selected
+                NavigationDrawerItem(
+                    label = { Text(stringResource(destination.label)) },
+                    selected = isSelected,
+                    onClick = { onSelect(destination) },
+                    icon = {
+                        Icon(
+                            painterResource(if (isSelected) destination.selectedIcon else destination.icon),
+                            contentDescription = null,
+                        )
+                    },
+                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                )
+            }
         }
     }
 }

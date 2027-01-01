@@ -82,6 +82,8 @@ class PlaybackService : MediaLibraryService() {
     @ArtworkDataSource
     lateinit var artworkDataSource: DataSource.Factory
 
+    @Inject lateinit var sleepTimer: SleepTimer
+
     @Inject lateinit var library: LibraryRepository
 
     @Inject lateinit var reporter: ListenReporter
@@ -191,6 +193,7 @@ class PlaybackService : MediaLibraryService() {
             TranscodeWarmer(player, resolver, streamingClient, scope, enabled = {
                 !readAhead.enabled
             }).also { it.start() }
+        scope.launch { sleepTimer.run { player.pause() } }
         readAhead.start(player, scope)
         keepLikeButtonCurrent(player)
         stopWhenSignedOut(player)
@@ -253,6 +256,7 @@ class PlaybackService : MediaLibraryService() {
         episodes?.stop()
         prefetch?.stop()
         warmer?.stop()
+        sleepTimer.set(0)
         scope.cancel()
         session?.run {
             player.release()

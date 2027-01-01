@@ -1,7 +1,7 @@
 package com.henriquesebastiao.downtify.feature.settings
 
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -75,11 +75,19 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun theFloatingNavigationBarIsASwitchThatStartsOn() {
+    fun grooveCanBeEnabledFromAppearance() {
+        var selected = false
+        show(actions = SettingsActions(onGroove = { selected = it }))
+        compose.onNodeWithText("Groove").performScrollTo().assertIsOff().performClick()
+        assertEquals(true, selected)
+    }
+
+    @Test
+    fun theFloatingNavigationBarIsASwitchThatStartsOff() {
         var value: Boolean? = null
         show(actions = SettingsActions(onFloatingNavBar = { value = it }))
-        compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOn().performClick()
-        assertEquals(false, value)
+        compose.onNodeWithText("Floating navigation bar").performScrollTo().assertIsOff().performClick()
+        assertEquals(true, value)
     }
 
     @Test
@@ -101,7 +109,7 @@ class SettingsScreenTest {
     fun theAboutRowOpensTheAboutScreen() {
         var opened = false
         show(actions = SettingsActions(onOpenAbout = { opened = true }))
-        compose.onNodeWithText("About Downtify").performScrollTo().performClick()
+        compose.onNodeWithText("About Puffdeck").performScrollTo().performClick()
         assertEquals(true, opened)
     }
 

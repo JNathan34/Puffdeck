@@ -48,7 +48,6 @@ class HomeScreenTest {
             DowntifyTheme {
                 HomeScreen(
                     state = state,
-                    onOpenSettings = {},
                     onOpenRecent = onOpenRecent,
                     onOpenAlbum = {},
                     onSeeAll = {},
@@ -62,12 +61,13 @@ class HomeScreenTest {
     }
 
     @Test
-    fun thePageOpensOnTheServersStatusWithNoGreeting() {
+    fun thePageOpensOnMusicWithoutBrandingOrStreamingStatus() {
         show(state)
         listOf("Good morning", "Good afternoon", "Good evening").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
-        compose.onNodeWithText("Streaming from nas.local").assertExists()
+        compose.onNodeWithText("Streaming from nas.local").assertDoesNotExist()
+        compose.onNodeWithText("Downtify").assertDoesNotExist()
         val section = compose.onNodeWithText("Jump back in").fetchSemanticsNode()
         assertTrue(SemanticsProperties.Heading in section.config)
     }
@@ -88,7 +88,7 @@ class HomeScreenTest {
         tap("Liked songs")
         assertEquals(liked, opened)
         tap("Similar tracks")
-        tap("Discover")
+        compose.onNodeWithText("Discover").performClick()
         assertEquals(1, similar)
         assertEquals(1, discover)
     }
@@ -97,6 +97,7 @@ class HomeScreenTest {
     fun theMenuButtonOpensTheSideMenu() {
         var menu = 0
         show(state, onOpenMenu = { menu++ })
+        compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Open menu").performClick()
         assertEquals(1, menu)
     }

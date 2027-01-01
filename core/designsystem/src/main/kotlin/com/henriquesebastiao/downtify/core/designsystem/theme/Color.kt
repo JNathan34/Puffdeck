@@ -47,6 +47,23 @@ val DowntifyDarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF282A2E),
 )
 
+internal val GrooveColors = DowntifyDarkColors.copy(
+    primary = Color(0xFF52E39D),
+    surfaceTint = Color(0xFF52E39D),
+    primaryContainer = Color(0xFF114937),
+    onPrimaryContainer = Color(0xFFAAFFDA),
+    secondaryContainer = Color(0xFF194334),
+    onSecondaryContainer = Color(0xFF78F5B8),
+    surface = Color(0xFF101111),
+    background = Color(0xFF101111),
+    onSurface = Color.White,
+    onSurfaceVariant = Color(0xFFC0C6C3),
+    surfaceContainerLow = Color(0xFF181919),
+    surfaceContainer = Color(0xFF202222),
+    surfaceContainerHigh = Color(0xFF292C2B),
+    surfaceContainerHighest = Color(0xFF343836),
+)
+
 val DowntifyLightColors = lightColorScheme(
     primary = Color(0xFF006D32),
     onPrimary = Color(0xFFFFFFFF),

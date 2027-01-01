@@ -132,9 +132,45 @@ class PlayerController @Inject constructor(
         built
     }
 
+    private var releasePending = false
+    var inRoom = false
+        set(value) {
+            field = value
+            if (!value && releasePending) release()
+        }
+
+    suspend fun connectActivity() {
+        releasePending = false
+        connect()
+    }
+
+    /** Local pause (including a sleep timer) or a new selection takes precedence over sync. */
+    suspend fun followRoom(track: Track, position: Long, playing: Boolean, lastId: String, wasPlaying: Boolean): Boolean {
+        val remote = connect()
+        if (lastId.isNotEmpty()) {
+            if (remote.currentMediaItem?.mediaId != lastId) return false
+            if (wasPlaying && !remote.playWhenReady && remote.playbackState != Player.STATE_ENDED) return false
+        }
+        if (lastId != track.id) {
+            remote.pause()
+            remote.repeatMode = Player.REPEAT_MODE_OFF
+            remote.setPlaybackSpeed(1f)
+            remote.setMediaItem(MediaItems.from(track, sessions.current?.baseUrl), position)
+            remote.playlistMetadata = MediaMetadata.EMPTY
+            remote.prepare()
+        } else if (kotlin.math.abs(remote.currentPosition - position) > 1200L) {
+            remote.seekTo(position)
+        }
+        remote.playWhenReady = playing
+        return true
+    }
+
     fun release() {
+        releasePending = true
+        if (inRoom) return
         main.launch {
             mutex.withLock {
+                if (inRoom || !releasePending) return@withLock
                 ticker?.cancel()
                 controller?.removeListener(listener)
                 controller?.release()
@@ -264,6 +300,12 @@ class PlayerController @Inject constructor(
     fun skipTo(index: Int) = command { it.seekToDefaultPosition(index) }
 
     /** "Add to queue": plays after the current song and anything queued before it. */
+    suspend fun enqueueFromRoom(track: Track): Boolean {
+        val args = Bundle().apply { putString(PlaybackService.EXTRA_TRACK_ID, track.id) }
+        val command = SessionCommand(PlaybackService.ACTION_ADD_TO_QUEUE, Bundle.EMPTY)
+        return connect().sendCustomCommand(command, args).await().resultCode == 0
+    }
+
     fun addToQueue(track: Track) {
         main.launch {
             val args = Bundle().apply { putString(PlaybackService.EXTRA_TRACK_ID, track.id) }

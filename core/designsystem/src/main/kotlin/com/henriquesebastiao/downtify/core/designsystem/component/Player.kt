@@ -108,7 +108,7 @@ fun MiniPlayerCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(start = Spacing.md, end = Spacing.md),
+            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(start = Spacing.sm, end = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -116,7 +116,7 @@ fun MiniPlayerCard(
                 Modifier
                     .weight(1f)
                     .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
@@ -124,17 +124,17 @@ fun MiniPlayerCard(
                     url = coverUrl,
                     contentDescription = null,
                     shape = CircleShape,
-                    modifier = Modifier.size(52.dp).then(coverModifier),
+                    modifier = Modifier.size(40.dp).then(coverModifier),
                 )
                 Column(Modifier.weight(1f)) {
                     MarqueeText(
                         title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = scheme.onPrimaryContainer.copy(alpha = SUBTITLE_ALPHA),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -550,7 +550,7 @@ private fun seekTimeStyle() = MaterialTheme.typography.bodyMedium.copy(
     fontFeatureSettings = "tnum",
 )
 
-private val MINI_PLAYER_HEIGHT = 72.dp
+private val MINI_PLAYER_HEIGHT = 56.dp
 private val PLAYING_CORNER = 28.dp
 private val SKIP_ICON = 28.dp
 private val PLAY_ICON = 36.dp

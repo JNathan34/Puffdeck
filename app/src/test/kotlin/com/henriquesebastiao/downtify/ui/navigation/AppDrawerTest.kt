@@ -46,7 +46,14 @@ class AppDrawerTest {
     fun openItListsDownloadsAndReportsTheTap() {
         var tapped: DrawerDestination? = null
         show(DrawerValue.Open, onSelect = { tapped = it })
-        compose.onNodeWithText("Downtify").assertIsDisplayed()
+        compose.onNodeWithText("My profile").assertIsDisplayed()
+        for (page in listOf(DrawerDestination.Friends, DrawerDestination.Rooms, DrawerDestination.Stats, DrawerDestination.Recents)) {
+            val label = if (page == DrawerDestination.Stats) "Listening stats" else page.name
+            compose.onNodeWithText(label).assertIsDisplayed().performClick()
+            assertEquals(page, tapped)
+        }
+        compose.onNodeWithText("Settings").assertIsDisplayed().performClick()
+        assertEquals(DrawerDestination.Settings, tapped)
         compose.onNodeWithText("Downloads").assertIsDisplayed().performClick()
         assertEquals(DrawerDestination.Downloads, tapped)
     }

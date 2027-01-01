@@ -28,6 +28,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
             dynamicColor = prefs[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             amoled = prefs[AMOLED] ?: defaults.amoled,
             font = AppFont.of(prefs[FONT]),
+            groove = prefs[GROOVE] ?: defaults.groove,
             floatingNavBar = prefs[FLOATING_NAV_BAR] ?: defaults.floatingNavBar,
             wifiQuality = StreamQuality.decode(prefs[WIFI_QUALITY]) ?: defaults.wifiQuality,
             mobileQuality = StreamQuality.decode(prefs[MOBILE_QUALITY]) ?: defaults.mobileQuality,
@@ -62,6 +63,10 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
 
     suspend fun setFont(value: AppFont) {
         store.edit { it[FONT] = value.name }
+    }
+
+    suspend fun setGroove(value: Boolean) {
+        store.edit { it[GROOVE] = value }
     }
 
     suspend fun setFloatingNavBar(value: Boolean) {
@@ -142,6 +147,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AMOLED = booleanPreferencesKey("amoled")
         val FONT = stringPreferencesKey("font")
+        val GROOVE = booleanPreferencesKey("groove")
         val FLOATING_NAV_BAR = booleanPreferencesKey("floating_nav_bar")
         val WIFI_QUALITY = stringPreferencesKey("wifi_quality")
         val MOBILE_QUALITY = stringPreferencesKey("mobile_quality")

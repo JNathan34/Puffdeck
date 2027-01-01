@@ -39,7 +39,7 @@ class TransportLayoutTest {
     private fun show(state: PlayerState) {
         compose.setContent {
             DowntifyTheme {
-                NowPlayingScreen(state = state, isLiked = false, serverName = "nas", actions = NowPlayingActions())
+                NowPlayingScreen(state = state, isLiked = false, actions = NowPlayingActions())
             }
         }
     }

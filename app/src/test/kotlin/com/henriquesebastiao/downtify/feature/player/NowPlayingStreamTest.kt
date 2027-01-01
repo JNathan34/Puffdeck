@@ -44,7 +44,6 @@ class NowPlayingStreamTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(onDownloadStream = { downloaded++ }),
                 )
             }
@@ -68,7 +67,6 @@ class NowPlayingStreamTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(
                         onToggleLike = { liked++ },
                         onOpenLyrics = { lyrics++ },
@@ -91,7 +89,6 @@ class NowPlayingStreamTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(),
                     downloadJob = com.henriquesebastiao.downtify.core.model.ServerJob(
                         "dQw4w9WgXcQ",
@@ -122,7 +119,6 @@ class NowPlayingStreamTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(onGoToArtist = { artist = it }),
                     hasLibraryCopy = true,
                     libraryTrack = copy,
@@ -140,7 +136,6 @@ class NowPlayingStreamTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(),
                 )
             }

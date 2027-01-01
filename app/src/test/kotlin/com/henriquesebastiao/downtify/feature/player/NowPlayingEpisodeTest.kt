@@ -41,7 +41,6 @@ class NowPlayingEpisodeTest {
                 NowPlayingScreen(
                     state = state,
                     isLiked = false,
-                    serverName = "nas",
                     actions = NowPlayingActions(
                         onSkipBack = { skippedBack++ },
                         onSkipForward = { skippedForward++ },

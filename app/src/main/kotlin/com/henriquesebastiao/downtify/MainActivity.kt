@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
                         if (state !is AppState.Paired) return@collectLatest
                         while (isActive) {
                             try {
-                                player.connect()
+                                player.connectActivity()
                                 awaitCancellation()
                             } catch (error: CancellationException) {
                                 throw error
@@ -72,7 +72,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
-            val darkTheme = when (settings?.theme) {
+            val groove = settings?.groove == true
+            val darkTheme = groove || when (settings?.theme) {
                 ThemeMode.Dark -> true
                 ThemeMode.Light -> false
                 else -> isSystemInDarkTheme()
@@ -98,7 +99,8 @@ class MainActivity : ComponentActivity() {
                 dynamicColor = settings?.dynamicColor == true,
                 amoled = settings?.amoled == true,
                 font = settings?.font ?: AppFont.Default,
-                floatingNavBar = settings?.floatingNavBar ?: true,
+                groove = groove,
+                floatingNavBar = !groove && settings?.floatingNavBar == true,
             ) {
                 DowntifyApp(viewModel = viewModel)
             }

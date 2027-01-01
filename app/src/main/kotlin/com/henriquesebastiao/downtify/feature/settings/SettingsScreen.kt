@@ -114,6 +114,7 @@ fun SettingsRoute(
             onDynamicColor = viewModel::setDynamicColor,
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
+            onGroove = viewModel::setGroove,
             onFloatingNavBar = viewModel::setFloatingNavBar,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
@@ -152,6 +153,7 @@ data class SettingsActions(
     val onDynamicColor: (Boolean) -> Unit = {},
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
+    val onGroove: (Boolean) -> Unit = {},
     val onFloatingNavBar: (Boolean) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
@@ -623,21 +625,31 @@ private fun appearanceRows(
 ): List<GroupedRow> = buildList {
     add(
         GroupedRow(
-            title = stringResource(R.string.settings_theme),
-            summary = stringResource(R.string.settings_theme_body),
-            icon = DowntifyIcons.DarkMode,
-            action = RowAction.Control {
-                ChoiceGroup(
-                    options = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark),
-                    selected = state.settings.theme,
-                    label = { stringResource(it.label) },
-                    onSelect = actions.onTheme,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                )
-            },
+            title = stringResource(R.string.settings_groove),
+            summary = stringResource(R.string.settings_groove_body),
+            icon = DowntifyIcons.Song,
+            action = RowAction.Toggle(state.settings.groove, actions.onGroove),
         ),
     )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    if (!state.settings.groove) {
+        add(
+            GroupedRow(
+                title = stringResource(R.string.settings_theme),
+                summary = stringResource(R.string.settings_theme_body),
+                icon = DowntifyIcons.DarkMode,
+                action = RowAction.Control {
+                    ChoiceGroup(
+                        options = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark),
+                        selected = state.settings.theme,
+                        label = { stringResource(it.label) },
+                        onSelect = actions.onTheme,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                },
+            ),
+        )
+    }
+    if (!state.settings.groove && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         add(
             GroupedRow(
                 title = stringResource(R.string.settings_dynamic_color),
@@ -663,14 +675,16 @@ private fun appearanceRows(
             action = RowAction.Click({ open(SettingsDialog.Font) }),
         ),
     )
-    add(
-        GroupedRow(
-            title = stringResource(R.string.settings_floating_nav_bar),
-            summary = stringResource(R.string.settings_floating_nav_bar_body),
-            icon = DowntifyIcons.FloatingBar,
-            action = RowAction.Toggle(state.settings.floatingNavBar, actions.onFloatingNavBar),
-        ),
-    )
+    if (!state.settings.groove) {
+        add(
+            GroupedRow(
+                title = stringResource(R.string.settings_floating_nav_bar),
+                summary = stringResource(R.string.settings_floating_nav_bar_body),
+                icon = DowntifyIcons.FloatingBar,
+                action = RowAction.Toggle(state.settings.floatingNavBar, actions.onFloatingNavBar),
+            ),
+        )
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         add(
             GroupedRow(

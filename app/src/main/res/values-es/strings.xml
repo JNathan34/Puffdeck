@@ -332,6 +332,8 @@
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbps · transcodificado por el servidor</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbps</string>
     <string name="settings_appearance">Apariencia</string>
+    <string name="settings_groove">Groove</string>
+    <string name="settings_groove_body">Texto compacto, fondos de color carbón, detalles en verde menta y barra de navegación fija</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_dark">Oscuro</string>
@@ -417,11 +419,11 @@
     <string name="settings_font">Fuente</string>
     <string name="settings_font_downtify">Downtify clásico</string>
     <string name="settings_font_system">Fuente del sistema</string>
-    <string name="settings_about_entry">Acerca de Downtify</string>
+    <string name="settings_about_entry">Acerca de Puffdeck</string>
 
     <!-- About -->
     <string name="about_title">Acerca de</string>
-    <string name="about_tagline">La app oficial de Android para tu servidor Downtify propio.</string>
+    <string name="about_tagline">Puffdeck · Based on Downtify Android · GPL-3.0</string>
     <string name="about_report_bug">Informar de un error</string>
     <string name="about_report_bug_body">Abre una incidencia en GitHub</string>
     <string name="about_version">Versión</string>
@@ -577,4 +579,11 @@
     <string name="settings_client_certificate_active">Se presenta «%1$s» del almacén de credenciales de Android cuando el servidor pide un certificado de cliente.</string>
     <string name="settings_client_certificate_change">Cambiar</string>
     <string name="settings_client_certificate_remove">Quitar</string>
+    <string name="audio_devices">Salida de audio</string>
+    <string name="sleep_timer">Temporizador de apagado</string>
+    <string name="timer_minutes">Minutos personalizados (1–1440)</string>
+    <string name="timer_start">Iniciar</string>
+    <string name="timer_stop">Cancelar temporizador</string>
+    <string name="profile_photo">Elegir foto de perfil</string>
+    <string name="profile_name">Mi perfil</string>
 </resources>

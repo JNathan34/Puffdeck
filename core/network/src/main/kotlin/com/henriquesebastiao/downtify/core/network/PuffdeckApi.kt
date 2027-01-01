@@ -1,0 +1,42 @@
+package com.henriquesebastiao.downtify.core.network
+
+import kotlinx.serialization.Serializable
+import retrofit2.http.Body
+import retrofit2.http.POST
+
+interface PuffdeckApi {
+    @POST("api/puffdeck")
+    suspend fun command(@Body request: SocialCommand): SocialState
+}
+
+@Serializable
+data class SocialCommand(
+    val action: String,
+    val code: String = "",
+    val peer: Int = 0,
+    val track: String = "",
+    val position: Long = 0,
+    val playing: Boolean = false,
+    val queue: List<String> = emptyList(),
+    val ack: Int = 0,
+)
+
+@Serializable
+data class Person(val id: Int, val name: String, val state: String)
+
+@Serializable
+data class SharedSong(val track: String, val name: String = "", val id: Int = 0)
+
+@Serializable
+data class SocialState(
+    val code: String = "",
+    val people: List<Person> = emptyList(),
+    val inbox: List<SharedSong> = emptyList(),
+    val host: Boolean = false,
+    val members: List<String> = emptyList(),
+    val track: String = "",
+    val position: Long = 0,
+    val playing: Boolean = false,
+    val queue: List<String> = emptyList(),
+    val pending: List<SharedSong> = emptyList(),
+)

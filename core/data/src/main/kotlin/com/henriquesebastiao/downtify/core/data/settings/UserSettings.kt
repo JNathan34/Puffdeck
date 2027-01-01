@@ -28,7 +28,8 @@ data class UserSettings(
     val amoled: Boolean = false,
     val font: AppFont = AppFont.Default,
     /** The navigation bar floats as a pill over the content; off, it spans the screen's width. */
-    val floatingNavBar: Boolean = true,
+    val floatingNavBar: Boolean = false,
+    val groove: Boolean = false,
     val wifiQuality: StreamQuality = StreamQuality.Original,
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,

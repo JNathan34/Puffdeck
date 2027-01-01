@@ -1,0 +1,12 @@
+services:
+  puffdeck:
+    build: .
+    restart: unless-stopped
+    environment:
+      DOWNTIFY_URL: ${DOWNTIFY_URL:?Set the internal Downtify URL}
+    ports:
+      - "127.0.0.1:8098:8098"
+    volumes:
+      - puffdeck:/data
+volumes:
+  puffdeck:

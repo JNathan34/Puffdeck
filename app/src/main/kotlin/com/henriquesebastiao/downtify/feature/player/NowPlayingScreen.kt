@@ -30,6 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,8 +57,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.PlaybackContro
 import com.henriquesebastiao.downtify.core.designsystem.component.PlaybackLabels
 import com.henriquesebastiao.downtify.core.designsystem.component.PlayerToggle
 import com.henriquesebastiao.downtify.core.designsystem.component.PlayerToggles
-import com.henriquesebastiao.downtify.core.designsystem.component.Tag
-import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.component.WavySeekBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
@@ -66,10 +68,7 @@ import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 import com.henriquesebastiao.downtify.core.model.Track
-import com.henriquesebastiao.downtify.core.model.codecLabel
 import com.henriquesebastiao.downtify.core.model.formatDuration
-import com.henriquesebastiao.downtify.core.model.kilobits
-import com.henriquesebastiao.downtify.core.model.kilohertz
 import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.core.player.PlaybackError
 import com.henriquesebastiao.downtify.core.player.PlayerState
@@ -98,13 +97,13 @@ data class NowPlayingActions(
     val onDownloadStream: () -> Unit = {},
     /** Moves the synced lyrics this many ms later (earlier when negative). */
     val onShiftLyrics: (Long) -> Unit = {},
+    val onSleepTimer: (Int) -> Unit = {},
     val onResetLyrics: () -> Unit = {},
 )
 
 /**
  * Now Playing (v3), in the cover's colors: lyrics and the queue as a pair at the top end, the
- * cover as large as the controls leave room for, the title, the wavy seek bar with the sample
- * rate, bitrate and format between its times, the expressive transport, and the shuffle / repeat
+ * cover as large as the controls leave room for, the title, the wavy seek bar, the expressive transport, and the shuffle / repeat
  * / like toggles (beside a stream's download button).
  *
  * [hasLibraryCopy] is true when the playing stream has since been downloaded (a library track
@@ -118,9 +117,9 @@ data class NowPlayingActions(
 fun NowPlayingScreen(
     state: PlayerState,
     isLiked: Boolean,
-    serverName: String,
     actions: NowPlayingActions,
     modifier: Modifier = Modifier,
+    sleepSeconds: Int = 0,
     downloadJob: ServerJob? = null,
     hasLibraryCopy: Boolean = false,
     libraryTrack: Track? = null,
@@ -143,6 +142,7 @@ fun NowPlayingScreen(
             modifier = modifier.fillMaxSize(),
         ) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                var timerOpen by rememberSaveable { mutableStateOf(false) }
                 val compact = maxHeight < COMPACT_HEIGHT
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = Spacing.lg),
@@ -179,7 +179,7 @@ fun NowPlayingScreen(
                             else -> null
                         },
                     )
-                    SeekBar(state, actions.onSeek, formatOf(track, state))
+                    SeekBar(state, actions.onSeek)
                     if (episode != null) {
                         EpisodeTransport(state, actions, compact)
                     } else {
@@ -201,7 +201,14 @@ fun NowPlayingScreen(
                             },
                         )
                     }
-                    SourceLines(state, track, serverName)
+                    PlayerTools(sleepSeconds) { timerOpen = true }
+                    if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
+                }
+                if (timerOpen) {
+                    TimerDialog(sleepSeconds > 0, onDismiss = { timerOpen = false }) {
+                        actions.onSleepTimer(it)
+                        timerOpen = false
+                    }
                 }
             }
         }
@@ -324,7 +331,7 @@ private fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
 }
 
 @Composable
-private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit, format: String?) {
+private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
     val duration = state.durationMs.coerceAtLeast(1)
     WavySeekBar(
         progress = state.positionMs.toFloat() / duration,
@@ -333,7 +340,6 @@ private fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit, format: String?)
         timeAt = { formatDuration((it * duration).toLong() / 1000.0) },
         duration = formatDuration(state.durationMs / 1000.0),
         contentDescription = stringResource(R.string.player_seek),
-        between = format?.let { { Tag(it, tone = TagTone.OnColor, small = true) } },
     )
 }
 
@@ -498,24 +504,13 @@ private fun StreamDownloadButton(job: ServerJob?, title: String, onDownload: () 
     }
 }
 
-/** Where it plays from, the offline buffer and the last error, under everything else. */
 @Composable
-private fun SourceLines(state: PlayerState, track: Track?, serverName: String) {
+private fun PlaybackStatus(state: PlayerState) {
     Column(
         Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Text(
-            when {
-                track != null -> sourceLine(serverName, state.quality, state.fromPhone)
-                state.stream != null -> stringResource(R.string.player_source_stream, serverName)
-                else -> stringResource(R.string.player_source_unknown, serverName)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.alpha(MUTED_ALPHA),
-        )
         if (state.readAheadTarget > 0) {
             Text(
                 stringResource(R.string.player_buffer_ready, state.readAheadReady, state.readAheadTarget),
@@ -540,41 +535,6 @@ private fun playingFromLabel(type: PlaybackContextType): Int? = when (type) {
     PlaybackContextType.Artist -> R.string.player_playing_from_artist
     PlaybackContextType.Playlist, PlaybackContextType.Liked -> R.string.player_playing_from_playlist
     PlaybackContextType.Songs -> null
-}
-
-@Composable
-private fun sourceLine(server: String, quality: StreamQuality?, fromPhone: Boolean): String = when {
-    fromPhone -> stringResource(R.string.player_source_this_phone)
-    quality?.isOriginal == true -> stringResource(R.string.player_source_original_quality, server)
-    else -> stringResource(R.string.player_source_unknown, server)
-}
-
-/**
- * What plays, for the tag between the times: `44.1 kHz · 941 kbps · FLAC` for the file (from the
- * server or the phone's copy), or the bitrate and codec the server converts it to (its sample rate
- * isn't known then). A value the library doesn't have is left out. Unknown (a stream, an episode,
- * before the server says how it streams): no tag.
- */
-@Composable
-private fun formatOf(track: Track?, state: PlayerState): String? {
-    if (track == null) return null
-    val quality = state.quality
-    val (sampleRate, kbps, codec) = when {
-        quality != null && !quality.isOriginal && !state.fromPhone -> Triple(
-            0,
-            quality.bitrate,
-            quality.format.wireName,
-        )
-
-        state.fromPhone || quality != null -> Triple(track.sampleRate, kilobits(track.bitrate), track.codec)
-
-        else -> return null
-    }
-    return listOfNotNull(
-        sampleRate.takeIf { it > 0 }?.let { stringResource(R.string.player_sample_rate, kilohertz(it)) },
-        kbps.takeIf { it > 0 }?.let { stringResource(R.string.player_bitrate, it) },
-        codec.takeIf { it.isNotBlank() }?.let(::codecLabel),
-    ).joinToString(" · ").ifEmpty { null }
 }
 
 @Composable
@@ -616,7 +576,6 @@ private fun NowPlayingPreview() {
                 quality = StreamQuality.Original,
             ),
             isLiked = true,
-            serverName = "nas.local",
             actions = NowPlayingActions(),
         )
     }
@@ -635,7 +594,6 @@ private fun NowPlayingEpisodePreview() {
                 speed = 1.25f,
             ),
             isLiked = false,
-            serverName = "nas.local",
             actions = NowPlayingActions(),
         )
     }
