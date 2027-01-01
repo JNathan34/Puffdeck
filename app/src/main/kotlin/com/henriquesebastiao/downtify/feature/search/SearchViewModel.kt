@@ -86,6 +86,7 @@ data class SearchUiState(
     val jobs: Map<String, ServerJob> = emptyMap(),
     /** Albums asked for from here: their songs' ids. */
     val requestedAlbums: Map<String, List<String>> = emptyMap(),
+    val submittingReleases: Set<String> = emptySet(),
     /** The video id of the stream playing now, for its row's pause button. Null while resolving. */
     val playingStreamId: String? = null,
     /** A stream whose server address is being resolved. */
@@ -197,8 +198,10 @@ class SearchViewModel @Inject constructor(
         )
     }.flowOn(Dispatchers.Default)
 
-    val uiState: StateFlow<SearchUiState> = combine(matches, remote) { matches, r ->
+    private val submitting = MutableStateFlow<Set<String>>(emptySet())
+    val uiState: StateFlow<SearchUiState> = combine(matches, remote, submitting) { matches, r, pending ->
         matches.copy(
+            submittingReleases = pending,
             jobs = r.jobs,
             requestedAlbums = r.albums,
             playingStreamId = r.playing,
@@ -261,6 +264,18 @@ class SearchViewModel @Inject constructor(
     fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
 
     fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) { catalog.downloadAlbum(album) }
+
+    fun downloadRelease(album: RemoteAlbum, missing: List<RemoteSong>) {
+        if (album.id in submitting.value || missing.isEmpty()) return
+        submitting.value += album.id
+        request(album.title, missing.size) {
+            try {
+                catalog.download(missing)
+            } finally {
+                submitting.value -= album.id
+            }
+        }
+    }
 
     /** Everything a pasted link points at; a playlist stays a playlist on the server. */
     fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {

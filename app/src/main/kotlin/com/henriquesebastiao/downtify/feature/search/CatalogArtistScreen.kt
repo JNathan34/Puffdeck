@@ -29,6 +29,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.common.CoverItem
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
@@ -43,6 +44,10 @@ internal fun CatalogArtistPage(
     viewModel: CatalogArtistViewModel = hiltViewModel(),
 ) {
     val catalog by viewModel.state.collectAsStateWithLifecycle()
+    val local = search.library?.artistsById?.get(catalog.libraryId)
+    LaunchedEffect(local?.id, search.library != null) {
+        if (search.library != null && catalog.artist.name.isBlank()) viewModel.resolveLibraryArtist(local)
+    }
     CatalogArtistScreen(
         catalog, search, navigation, remote, snackbar, modifier,
         selectRelease = viewModel::selectRelease,
@@ -68,7 +73,7 @@ internal fun CatalogArtistRow(artist: RemoteArtist, open: (RemoteArtist) -> Unit
 }
 
 private enum class ArtistTab(val label: Int) {
-    Songs(R.string.artist_songs), Releases(R.string.catalog_releases), Related(R.string.catalog_related)
+    Releases(R.string.catalog_releases), Songs(R.string.artist_songs), Related(R.string.catalog_related)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,7 +97,7 @@ internal fun CatalogArtistScreen(
         search.library?.artistsById?.get(catalog.libraryId)
             ?: search.library?.artists?.firstOrNull { it.name.equals(artist.name, ignoreCase = true) }
     }
-    var tab by rememberSaveable { mutableStateOf(ArtistTab.Songs) }
+    var tab by rememberSaveable { mutableStateOf(ArtistTab.Releases) }
     val list = rememberLazyListState()
     val tracks = rememberLazyListState()
     val songs = remember(catalog.profile, catalog.songs) { catalog.songList }
@@ -142,6 +147,30 @@ internal fun CatalogArtistScreen(
             if (album != null) {
                 sectionStatus(catalog.tracks, retry = { selectRelease(album) })
                 val rows = (catalog.tracks as? ServerResult.Ok)?.value.orEmpty()
+                if (rows.isNotEmpty()) item {
+                    val missing = remember(rows, search.library, search.jobs) {
+                        rows.distinctBy { it.id }.filter { song ->
+                            val status = search.jobs[song.id]?.status
+                            search.library?.findSong(song) == null &&
+                                (status == null || status == ServerJobStatus.Error)
+                        }
+                    }
+                    val savedCount = remember(rows, search.library) {
+                        rows.count { search.library?.findSong(it) != null }
+                    }
+                    Column(Modifier.padding(horizontal = Spacing.screen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("$savedCount of ${rows.size} tracks on the server", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (missing.isNotEmpty()) {
+                            Button(onClick = { remote.onDownloadTracks(album, missing) }, modifier = Modifier.fillMaxWidth(),
+                                enabled = album.id !in search.submittingReleases) {
+                                Text(if (album.id in search.submittingReleases) "Adding to queue…"
+                                    else if (missing.size == rows.size) stringResource(R.string.search_link_download)
+                                    else "Download missing tracks (${missing.size})")
+                            }
+                        }
+                    }
+                }
                 remoteSongs(rows, search, navigation, remote)
                 return@LazyColumn
             }
@@ -171,12 +200,19 @@ internal fun CatalogArtistScreen(
                 ArtistTab.Releases -> {
                     sectionStatus(catalog.releases, retryReleases)
                     val releases = (catalog.releases as? ServerResult.Ok)?.value.orEmpty()
+                    if (releases.isNotEmpty()) item {
+                        Text(if (releases.size == 1) "1 release" else "${releases.size} releases",
+                            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = 6.dp),
+                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    }
                     items(releases, key = { "album:${it.id}" }) { release ->
                         CoverItem(
                             modifier = Modifier.padding(horizontal = Spacing.screen),
                             compact = true,
                             title = release.title,
-                            subtitle = release.description,
+                            subtitle = listOfNotNull(release.description.takeIf { it.isNotBlank() },
+                                saved?.albums?.firstOrNull { it.title.equals(release.title, true) }
+                                    ?.let { "${it.tracks.size} saved" }).joinToString(" · "),
                             coverUrl = release.coverUrl.ifBlank { null },
                             onClick = {
                                 tracks.requestScrollToItem(0)

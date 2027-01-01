@@ -36,7 +36,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class AlbumRoute(val albumId: String)
 
-@Serializable data class ArtistRoute(val artistId: String)
+@Serializable data class ArtistRoute(val artistId: String, val savedOnly: Boolean = false)
 
 @Serializable data class PlaylistRoute(val name: String)
 

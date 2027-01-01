@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.model.ArtistProfile
+import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.model.RemoteSong
@@ -48,15 +49,32 @@ internal class CatalogArtistViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     private val catalog: CatalogRepository,
 ) : ViewModel() {
-    private val route = savedState.toRoute<CatalogArtistRoute>()
-    private val initial = RemoteArtist(route.id, route.name, route.coverUrl)
+    private val route = savedState.get<String>("artistId")?.let {
+        CatalogArtistRoute(name = "", libraryId = it)
+    } ?: savedState.toRoute<CatalogArtistRoute>()
+    private var initial = RemoteArtist(route.id, route.name, route.coverUrl)
+    private var recording = route.songTitle
     private val current = MutableStateFlow(ArtistCatalog(initial, libraryId = route.libraryId))
     private val artist get() = current.value.artist
     val state = current.asStateFlow()
     private var trackJob: Job? = null
 
     init {
-        if (initial.id.isBlank()) resolveCredit() else loadArtist(initial)
+        if (initial.id.isNotBlank()) loadArtist(initial)
+        else if (initial.name.isNotBlank()) resolveCredit()
+    }
+
+    // The library route contains a local id, never a provider id.
+    fun resolveLibraryArtist(saved: Artist?) {
+        if (initial.name.isNotBlank()) return
+        if (saved == null) {
+            current.update { it.copy(candidates = ServerResult.Ok(emptyList())) }
+            return
+        }
+        initial = initial.copy(name = saved.name)
+        recording = saved.tracks.firstOrNull()?.displayTitle.orEmpty()
+        current.update { it.copy(artist = initial) }
+        resolveCredit()
     }
 
     fun resolveCredit() {
@@ -70,10 +88,10 @@ internal class CatalogArtistViewModel @Inject constructor(
     }
 
     private suspend fun matchByRecording(options: List<RemoteArtist>): RemoteArtist? {
-        if (route.songTitle.isBlank() || options.isEmpty()) return null
+        if (recording.isBlank() || options.isEmpty()) return null
         val namesakes = options.filter { TextSearch.normalize(it.name) == TextSearch.normalize(initial.name) }
         if (namesakes.size < 2) return null
-        val credit = catalog.creditedArtistId(initial.name, route.songTitle)
+        val credit = catalog.creditedArtistId(initial.name, recording)
         return namesakes.firstOrNull { it.id == (credit as? ServerResult.Ok)?.value }
     }
 

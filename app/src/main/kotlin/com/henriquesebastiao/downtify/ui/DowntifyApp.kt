@@ -373,7 +373,10 @@ private fun AppNavHost(
         )
         composable<SearchDestination> { SearchRoute(searchNavigation) }
         composable<SearchQueryRoute> { SearchRoute(searchNavigation) }
-        composable<CatalogArtistRoute> { SearchRoute(searchNavigation, showArtist = true) }
+        val artistNavigation = searchNavigation.copy(
+            onArtist = { navController.navigate(ArtistDestination(it, savedOnly = true)) },
+        )
+        composable<CatalogArtistRoute> { SearchRoute(artistNavigation, showArtist = true) }
         composable<SimilarRoute> {
             SimilarScreenRoute(onBack = navController::popBackStack)
         }
@@ -478,7 +481,13 @@ private fun AppNavHost(
         composable<LikedRoute> {
             CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
         }
-        composable<ArtistDestination> { ArtistRoute(onBack = navController::popBackStack, onAlbum = toAlbum) }
+        composable<ArtistDestination> {
+            if (it.toRoute<ArtistDestination>().savedOnly) {
+                ArtistRoute(onBack = navController::popBackStack, onAlbum = toAlbum)
+            } else {
+                SearchRoute(artistNavigation, showArtist = true)
+            }
+        }
     }
 }
 
