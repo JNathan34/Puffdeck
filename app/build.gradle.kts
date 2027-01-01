@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 87
-        versionName = "0.11.19"
+        versionCode = 88
+        versionName = "0.11.20"
         // A test channel must match the installed package and signing certificate.
         val metaId = providers.gradleProperty("mwdat_application_id").orNull?.ifBlank { null } ?: "0"
         val metaToken = providers.gradleProperty("mwdat_client_token").orNull?.ifBlank { null } ?: "0"
@@ -90,8 +90,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     implementation("com.meta.wearable:mwdat-core:1.2.0")
-    implementation("com.meta.wearable:mwdat-inputs:1.2.0")
-    implementation("com.meta.wearable:mwdat-speech:1.2.0")
     debugImplementation("com.meta.wearable:mwdat-mockdevice:1.2.0")
 
     testImplementation(libs.junit)

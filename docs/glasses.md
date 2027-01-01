@@ -6,7 +6,7 @@ Open **Settings → Devices**. The card shows the Meta AI connection separately 
 
 ## Connect once
 
-Wearables features require compatible glasses and firmware, the Meta AI app and an ARM64 Android phone running Android 10 or later. The [Device Access Toolkit](https://github.com/meta/meta-wearables-dat-android) features below are experimental and depend on Meta’s availability for your device.
+Wearables features require compatible glasses and firmware, the Meta AI app and an ARM64 Android phone running Android 10 or later. The [Device Access Toolkit](https://github.com/meta/meta-wearables-dat-android) voice features are experimental and depend on Meta’s availability for your device.
 
 | Installed build | Before connecting |
 | --- | --- |
@@ -17,50 +17,24 @@ In Simply Sound, choose **Connect Meta AI → Continue in Meta AI**. Allow Nearb
 
 [Meta AI allows one Developer Mode app at a time](https://github.com/meta/meta-wearables-dat-android/issues/197#issuecomment-6026172825). Approving Simply Sound in Developer Mode may replace access for an app such as Dotcha. Ordinary Bluetooth playback works without registration.
 
-## Request music
+## Launch from Meta AI
 
-1. Put on your glasses and select them as your phone’s media output.
-2. In **Devices → Music controls**, tap **Request music** and approve the glasses microphone in Meta AI. Stop the optional capture remote first if it’s running.
-3. Wait for the tone. Say “Play my playlist Road Trip”, “Play album Sunrise”, “Play music by [artist]” or “Play [title] by [artist]”. Use names from the signed-in account’s synced library.
+In the private beta, enable **Launch with Hey Meta** if offered in Meta AI. With your glasses selected for media and your library signed in, say **“Hey Meta, start Simply Sound.”** Meta can launch the app even when its process is closed. Opening the app normally leaves playback alone.
 
-[Speech recognition](https://wearables.developer.meta.com/docs/develop/dat/speech/) runs on the glasses. Simply Sound takes one final English request starting with “play” and stops listening after eight seconds at most. Tap **Cancel** to stop sooner. The app stores no recording or transcript. No phone microphone permission or always-on listener is used. If a name is ambiguous, include the type or artist. A missing match, sign-out or active listening room leaves the queue alone.
+When Meta delivers a verified launch action, Simply Sound resumes the current queue. Repeat during playback to switch playlists. Favourites come first, followed by the other eligible playlists in alphabetical order. If there is no other playlist, the current queue keeps playing. A listening room or signed-out account prevents this action.
 
-### Launch hands-free in the Meta beta
+[Voice Invocation](https://github.com/meta/meta-wearables-dat-android/blob/main/plugins/mwdat-android/skills/voice-invocations/SKILL.md) requires Meta approval and a compatible test channel. Meta handles the spoken phrase. Simply Sound opens a short-lived stream for launch events only after a Meta intent. It does not request microphone access, record speech, take over the capture button or keep a background listener running. Installing a standard GitHub update replaces the private build.
 
-Enable **Launch with Hey Meta** for Simply Sound in Meta AI. In **Devices → Music controls**, enable **Listen after voice launch** once if you want to make a request after opening the app.
+## Music defaults and touch controls
 
-1. Say **“Hey Meta, start Simply Sound.”**
-2. After the tone, say **“Play my playlist Road Trip.”**
+The [Music touchpad hold and default provider](https://www.meta.com/help/ai-glasses/1809764829519902/) are controlled by Meta. Simply Sound cannot currently be selected as the default for Music, Podcasts or Radio. Registering a developer app does not enable those options. Named requests such as “Hey Meta, play my playlist” still go to a provider supported by Meta.
 
-With that switch off, opening Simply Sound keeps your queue and playback state. [Voice Invocation](https://wearables.developer.meta.com/docs/develop/dat/voice-invocations/) delivers a launch action. Meta handles the initial phrase. A separate [test-channel version and account](https://github.com/meta/meta-wearables-dat-android/discussions/209) are required. Installing a standard GitHub update replaces the test build.
+[Meta AI Connectors](https://dev.meta.ai/products/connectors) offers OAuth account linking and API actions in a limited developer preview. Its public documentation does not describe registering a default audio provider, receiving the Music hold gesture or launching a closed Android player. Simply Sound has no connector enabled.
 
-## What the controls do
-
-| Action | Result |
-| --- | --- |
-| Tap once, twice or three times | Play or pause, next, or previous with standard Bluetooth controls. |
-| Swipe forward or back | Adjust volume. |
-| Hold the temple touchpad with Music assigned | Meta chooses the linked service. Simply Sound cannot claim this shortcut. |
-| Hold the physical capture button in a Simply Sound remote session | Resume the current queue or switch playlists if already playing. |
-
-The public toolkit has no registration option for **Apps → Assign defaults → Music, Podcasts or Radio**. Meta handles direct “Hey Meta, play …” requests and the [linked-service shortcut](https://www.ray-ban.com/global/c/frequently-asked-questions-ray-ban-meta-smart-glasses). On displayless glasses, [Meta reserves a one-finger temple hold](https://wearables.developer.meta.com/docs/develop/dat/inputs/) during an app session. The app has no station directory.
-
-## Optional capture button remote
-
-Choose **Music controls → Capture button → Start remote**. If prompted, choose your glasses for audio. Wait for **Hold the capture button**. This takes over the physical camera button during the session. Other capture presses do nothing in Simply Sound. Choose **Stop remote** to release it. Taking off the glasses, disconnecting, signing out or pausing music for two minutes ends the session.
-
-## Use Bluetooth buttons
-
-1. Pair the glasses with your phone and choose **Button controls**. Select the Bluetooth name of your glasses.
-2. Choose **Double tap** or **Triple tap**, then **Resume or switch playlist**. A single tap still controls play and pause.
-3. Play music in Simply Sound through your glasses. Pause, then try the button you mapped. It resumes your queue. Repeat during playback to switch playlists.
-
-The order is favourites first and then alphabetical. Empty lists, Liked songs and audiobooks are skipped. With no other playable list, the current queue keeps playing. The button selection stays on this phone.
-
-Android decides which player receives Bluetooth media commands. A hold works here only if the device sends a standard play/pause hold. [Spotify Tap](https://www.ray-ban.com/uk/c/frequently-asked-questions-ray-ban-meta-smart-glasses) belongs to Meta’s gesture settings. Simply Sound can’t claim that shortcut, become Meta’s default music provider or [launch from a physical button outside a session](https://github.com/meta/meta-wearables-dat-android/issues/153). **Pin Resume music** provides a separate home screen shortcut to resume your queue.
+Ordinary Bluetooth media controls work without Meta registration. Tap once to pause or resume, twice for next, three times for previous, or swipe to adjust volume. **Button controls** only remaps standard media buttons Android actually delivers to the app. Android chooses which player receives them.
 
 ## Building and testing
 
-The GitHub APK uses Developer Mode identifiers. For a private test build, use the matching `mwdat_application_id` and `mwdat_client_token` Gradle properties outside the repository. Match the Android package and public signing certificate in [Wearables Developer Center](https://wearables.developer.meta.com/docs/develop/dat/manage-projects/). Configure Voice invocation, Speech and Inputs. Upload the [1024 × 1024 PNG](images/simply-sound.png) to both product listing icon slots before creating the version. Assign the Ready version to Beta, then invite the wearer. The Developer Mode row can look different from a versioned listing.
+The GitHub APK uses Developer Mode identifiers. For a private test build use the matching `mwdat_application_id` and `mwdat_client_token` Gradle properties outside the repository. Match the Android package and public signing certificate in [Wearables Developer Center](https://wearables.developer.meta.com/docs/develop/dat/manage-projects/). Request Voice Invocation for the spoken name Simply Sound. Only the core toolkit is needed in release builds. Use the [1024 × 1024 PNG](images/simply-sound.png) for the product listing, assign the ready version to Beta and invite the wearer.
 
-DAT 1.2.0 includes core, speech and inputs with MockDeviceKit in debug only. See [Meta’s developer terms](https://wearables.developer.meta.com/terms). Unit tests cover registration, launch acknowledgement, microphone timeouts, command matching and queue safety. The Android test `MetaDeviceTest` exercises the simulated button and speech sessions on ARM64. Verify physical pairing, cold launch, audio routing and touch separately.
+Unit tests cover registration, duplicate and timed-out launch actions, player selection and room safety. The Android test `MetaDeviceTest` uses the ARM64 Mock Device Kit to simulate launch without microphone or input permissions. Test with physical glasses separately, including a cold launch after closing the app, a second invocation during playback and an ordinary launcher tap.

@@ -53,7 +53,7 @@ class DevicesTest {
         compose.onNodeWithText("No Bluetooth audio devices connected.").assertIsDisplayed()
     }
 
-    @Test fun registrationIsSeparateFromBluetoothAndRemote() {
+    @Test fun registrationIsSeparateFromBluetooth() {
         val device = OutputDevice(21, "RB Meta 05D7", AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
         val output = mutableStateOf(OutputState(listOf(device), playing = true, routed = 1))
         val link = mutableStateOf(MetaStatus())
@@ -71,33 +71,25 @@ class DevicesTest {
         compose.onNodeWithText("Playing here · Bluetooth").assertIsDisplayed()
         link.value = MetaStatus(linked = true, connected = true, battery = 82)
         compose.onNodeWithText("Meta AI linked · 82%").assertIsDisplayed()
-        compose.onNodeWithText("Music controls").performClick()
-        link.value = link.value.copy(remote = RemoteState.Ready)
-        compose.onNodeWithText("Hold the capture button").assertIsDisplayed()
-        compose.onNodeWithText("Stop remote").performClick()
-        assertEquals(2, clicked)
+        compose.onNodeWithText("Manage Meta AI").performClick()
+        compose.onNodeWithText("Capture button").assertDoesNotExist()
+        assertEquals(1, clicked)
         capture("routed")
         link.value = MetaStatus(linked = true)
         compose.onNodeWithText("Meta AI linked · Offline").assertIsDisplayed()
     }
 
-    @Test fun voiceLaunchOptInIsSeparateFromOneShotListeningAndRequiresBeta() {
+    @Test fun onlyMetaCanLaunchAndThereAreNoListeningOrCaptureControls() {
         val beta = mutableStateOf(false)
-        val enabled = mutableStateOf(false)
-        var requests = 0
         compose.setContent {
-            DowntifyTheme(groove = true) {
-                Surface { Column { RequestControls(beta.value, enabled.value, true, { enabled.value = it }, { requests++ }) } }
-            }
+            DowntifyTheme(groove = true) { Surface { Column { MetaLaunchInfo(beta.value) } } }
         }
-        compose.onNodeWithText("Listen after voice launch").assertDoesNotExist()
-        compose.onNodeWithText("Request music").performClick()
-        assertEquals(1, requests)
+        compose.onNodeWithText("Hey Meta, start Simply Sound").assertDoesNotExist()
         beta.value = true
-        compose.onNodeWithText("Listen after voice launch").assertIsDisplayed()
-        compose.onNode(isToggleable()).assertIsOff().performClick()
-        compose.onNode(isToggleable()).assertIsOn()
-        assertEquals(1, requests)
+        compose.onNodeWithText("Hey Meta, start Simply Sound").assertIsDisplayed()
+        compose.onNodeWithText("Listen after voice launch").assertDoesNotExist()
+        compose.onNodeWithText("Request music").assertDoesNotExist()
+        compose.onNodeWithText("Capture button").assertDoesNotExist()
         capture("voice-options")
     }
 

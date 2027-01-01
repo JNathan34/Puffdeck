@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- DAT is optional on API 29+. Its service and all entry points are disabled on 26–28. -->
-    <uses-sdk tools:overrideLibrary="com.meta.wearable.dat.core,com.meta.wearable.dat.inputs,com.meta.wearable.dat.speech,com.meta.wearable.dat.mockdevice" />
+    <uses-sdk tools:overrideLibrary="com.meta.wearable.dat.core,com.meta.wearable.dat.mockdevice" />
     <!-- Requested for explicit audio transfers or connecting Meta AI. No location use. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />

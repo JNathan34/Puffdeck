@@ -503,7 +503,7 @@ class PlaybackService : MediaLibraryService() {
             }
             if (customCommand.customAction == smartCommand.customAction) {
                 return scope.future {
-                    if (resumeOrSwitch(session.player, args) { true }) SessionResult(SessionResult.RESULT_SUCCESS)
+                    if (resumeOrSwitch(session.player, args) { !appPlayer.get().inRoom }) SessionResult(SessionResult.RESULT_SUCCESS)
                     else SessionResult(SessionError.ERROR_INVALID_STATE)
                 }
             }

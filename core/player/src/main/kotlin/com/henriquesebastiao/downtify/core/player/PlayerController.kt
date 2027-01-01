@@ -198,9 +198,6 @@ class PlayerController @Inject constructor(
         player.sendCustomCommand(resumeCommand, Bundle().apply { putString("owner", owner) }).await()
     }
 
-    /** True only when the service accepted a named selection from this account's synced library. */
-    suspend fun playSpokenRequest(text: String): Boolean = playbackCommand(spokenCommand, text)
-
     suspend fun resumeOrSwitchPlaylist(): Boolean = playbackCommand(smartCommand)
 
     /** An explicit request can arrive without an activity to release a controller. */
@@ -209,13 +206,18 @@ class PlayerController @Inject constructor(
         text: String? = null,
         androidSearch: Boolean = false,
     ): Boolean = withContext(Dispatchers.Main.immediate) {
-        if (text != null && (inRoom || text.isBlank() || text.length > MAX_MUSIC_REQUEST)) return@withContext false
-        val paired = withContext(Dispatchers.IO) { sessions.current } ?: return@withContext false
+        if (text != null && (text.isBlank() || text.length > MAX_MUSIC_REQUEST)) return@withContext false
+        // Meta can launch a completely cold process before the first activity bind.
+        if (inRoom) return@withContext false
+        val paired = withContext(Dispatchers.IO) {
+            sessions.ensureLoaded()
+            sessions.current
+        } ?: return@withContext false
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
         try {
             val remote = future.await()
-            if (sessions.current?.token != paired.token || (text != null && inRoom)) return@withContext false
+            if (sessions.current?.token != paired.token || inRoom) return@withContext false
             val args = Bundle().apply {
                 putString("owner", paired.playbackOwner)
                 putString("account", paired.accountOwner)

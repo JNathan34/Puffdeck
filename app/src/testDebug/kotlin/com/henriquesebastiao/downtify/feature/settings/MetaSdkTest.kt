@@ -8,10 +8,14 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.meta.wearable.dat.core.Wearables
 import com.meta.wearable.dat.core.types.RegistrationState
-import com.meta.wearable.dat.inputs.types.*
 import com.meta.wearable.dat.mockdevice.MockDeviceKit
 import com.meta.wearable.dat.mockdevice.api.MockDeviceKitConfig
+import com.henriquesebastiao.downtify.core.player.PlayerController
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import java.time.Duration
 import org.junit.Assert.*
 import org.junit.Test
@@ -33,21 +37,25 @@ class MetaSdkTest {
         fail("Timed out waiting for DAT. Registration = ${Wearables.registrationState.value}")
     }
 
-    @Test fun onlyDistinctCaptureHoldsReachPlaybackDuringAnActiveSession() {
-        val filter = CaptureHolds()
-        val press = InputEvent.Capture(CapturePressType.HOLD, InputSource.CAPTURE_BUTTON, 22L)
-        assertFalse(filter.accept(press, false))
-        assertFalse(filter.accept(press.copy(pressType = CapturePressType.SHORT_PRESS), true))
-        assertFalse(filter.accept(press.copy(pressType = CapturePressType.DOUBLE_PRESS), true))
-        assertFalse(filter.accept(press.copy(source = InputSource.CAPTOUCH), true))
-        assertTrue(filter.accept(press, true))
-        assertFalse(filter.accept(press, true))
-        assertTrue(filter.accept(press.copy(timestampMs = 1030L), true))
+    @Test fun verifiedLaunchUsesTheExistingPlayerOnlyWithPermissionOutsideRooms() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val player = mockk<PlayerController>()
+        every { player.inRoom } returns true
+        coEvery { player.resumeOrSwitchPlaylist() } returns true
+        val link = MetaRemote(app, player)
+        shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        assertFalse(link.onVoiceLaunch())
+        shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
+        assertFalse(link.onVoiceLaunch())
+        coVerify(exactly = 0) { player.resumeOrSwitchPlaylist() }
+        every { player.inRoom } returns false
+        assertTrue(link.onVoiceLaunch())
+        coVerify(exactly = 1) { player.resumeOrSwitchPlaylist() }
     }
 
     @Test fun permissionBeforeInitializationAndRegistrationWithoutBluetoothAudio() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val remote = MetaRemote(app, mockk(), mockk())
+        val remote = MetaRemote(app, mockk())
         val store = ViewModelStore().apply { put("remote", remote) }
         shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
         assertFalse(remote.initialize())

@@ -38,7 +38,7 @@ class MetaRegistrationTest {
     @Test fun cancelWithoutBluetoothAndIgnoreStaleResultsOrDuplicateFlows() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).denyPermissions(Manifest.permission.BLUETOOTH_CONNECT)
-        val link = MetaRemote(app, mockk(), mockk())
+        val link = MetaRemote(app, mockk())
         val store = ViewModelStore().apply { put("link", link) }
         val first = request("first")
         val duplicate = request("first")
@@ -67,7 +67,7 @@ class MetaRegistrationTest {
     @Test fun ordinaryLaunchPassesThroughAndContinueConsumesEvenAFailedRequestOnce() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).grantPermissions(Manifest.permission.BLUETOOTH_CONNECT)
-        val link = MetaRemote(app, mockk(), mockk())
+        val link = MetaRemote(app, mockk())
         val store = ViewModelStore().apply { put("link", link) }
         assertFalse(link.handleRegistration(Intent(Intent.ACTION_MAIN)))
         assertNull(link.registrations.pending)

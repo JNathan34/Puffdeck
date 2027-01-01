@@ -11,7 +11,6 @@ import android.os.Bundle
 import com.henriquesebastiao.downtify.feature.settings.supportsMeta
 import com.henriquesebastiao.downtify.feature.settings.MetaRemote
 import com.henriquesebastiao.downtify.feature.settings.MetaRegistrationHost
-import com.henriquesebastiao.downtify.feature.settings.GlassesRequestHost
 import com.henriquesebastiao.downtify.feature.settings.MetaVoice
 import android.provider.MediaStore
 import android.util.Log
@@ -113,10 +112,7 @@ class MainActivity : ComponentActivity() {
                     val scan by viewModel.browserScan.collectAsStateWithLifecycle()
                     if (scan == null) com.henriquesebastiao.downtify.updates.UpdatePrompt()
                 }
-                if (supportsMeta) {
-                    if (BuildConfig.META_BETA) MetaRegistrationHost(glasses, this@MainActivity)
-                    GlassesRequestHost(glasses.requests)
-                }
+                if (BuildConfig.META_BETA && supportsMeta) MetaRegistrationHost(glasses, this@MainActivity)
             }
         }
     }

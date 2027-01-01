@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.20", "Simpler glasses controls",
+        improved = "Simply Sound no longer requests the glasses microphone or takes over the capture button. Bluetooth playback controls work as before. Meta manages the Music shortcut and default apps.",
+    ),
+    VersionEntry(
         "0.11.19", "Swipe between pages",
         improved = "Swiping across songs no longer adds them to your queue by default. Use Add to queue in the song menu, or turn on Swipe to add to queue in Settings → Playback.",
     ),
