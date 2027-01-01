@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -67,7 +66,6 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import com.henriquesebastiao.downtify.core.network.ServerUrls
-import com.henriquesebastiao.downtify.core.player.PlayerEvent
 import com.henriquesebastiao.downtify.feature.about.AboutRoute
 import com.henriquesebastiao.downtify.feature.about.LicenseRoute
 import com.henriquesebastiao.downtify.feature.artist.ArtistRoute
@@ -164,17 +162,6 @@ private fun MainShell(main: MainViewModel) {
     // Only whether something is loaded: the full state ticks twice a second and would recompose the whole shell.
     val hasMedia by player.hasMedia.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val addedToQueue = stringResource(R.string.track_added_to_queue)
-    LaunchedEffect(player) {
-        player.events.collect { event ->
-            when (event) {
-                is PlayerEvent.AddedToQueue -> {
-                    snackbar.currentSnackbarData?.dismiss()
-                    snackbar.showSnackbar(addedToQueue)
-                }
-            }
-        }
-    }
     // Now Playing, open or closed or anywhere between: it grows out of the mini player and shrinks back into it.
     val expansion = rememberPlayerExpansion()
     val scope = rememberCoroutineScope()
@@ -292,7 +279,10 @@ private fun MainShell(main: MainViewModel) {
                             )
                         }
                     }
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
+                    QueueSnackbarHost(
+                        snackbar, player.events, player::undoQueueAdd,
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = covered),
+                    )
                 }
             }
             if (hasMedia) {

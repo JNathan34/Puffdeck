@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
@@ -303,18 +304,26 @@ class PlayerController @Inject constructor(
     fun skipTo(index: Int) = command { it.seekToDefaultPosition(index) }
 
     /** "Add to queue": plays after the current song and anything queued before it. */
-    suspend fun enqueueFromRoom(track: Track): Boolean {
+    private suspend fun enqueue(track: Track): SessionResult {
         val args = Bundle().apply { putString(PlaybackService.EXTRA_TRACK_ID, track.id) }
         val command = SessionCommand(PlaybackService.ACTION_ADD_TO_QUEUE, Bundle.EMPTY)
-        return connect().sendCustomCommand(command, args).await().resultCode == 0
+        return connect().sendCustomCommand(command, args).await()
     }
+
+    suspend fun enqueueFromRoom(track: Track): Boolean = enqueue(track).resultCode == SessionResult.RESULT_SUCCESS
 
     fun addToQueue(track: Track) {
         main.launch {
-            val args = Bundle().apply { putString(PlaybackService.EXTRA_TRACK_ID, track.id) }
-            connect().sendCustomCommand(SessionCommand(PlaybackService.ACTION_ADD_TO_QUEUE, Bundle.EMPTY), args)
-            mutableEvents.tryEmit(PlayerEvent.AddedToQueue(track.displayTitle))
+            val result = enqueue(track)
+            if (result.resultCode != SessionResult.RESULT_SUCCESS) return@launch
+            val id = result.extras.getString(PlaybackService.EXTRA_QUEUE_ADD_ID) ?: return@launch
+            mutableEvents.emit(PlayerEvent.AddedToQueue(id))
         }
+    }
+
+    fun undoQueueAdd(additionId: String) = command { controller ->
+        val args = Bundle().apply { putString(PlaybackService.EXTRA_QUEUE_ADD_ID, additionId) }
+        controller.sendCustomCommand(SessionCommand(PlaybackService.ACTION_UNDO_QUEUE_ADD, Bundle.EMPTY), args)
     }
 
     /**

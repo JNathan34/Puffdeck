@@ -130,6 +130,7 @@ class PlaybackService : MediaLibraryService() {
     private var warmer: TranscodeWarmer? = null
     private var persistence: PlaybackPersistence? = null
     private val likeCommand = SessionCommand(ACTION_TOGGLE_LIKE, Bundle.EMPTY)
+    private val undoQueueCommand = SessionCommand(ACTION_UNDO_QUEUE_ADD, Bundle.EMPTY)
     private val addToQueueCommand = SessionCommand(ACTION_ADD_TO_QUEUE, Bundle.EMPTY)
     private val moveInQueueCommand = SessionCommand(ACTION_MOVE_IN_QUEUE, Bundle.EMPTY)
 
@@ -312,15 +313,15 @@ class PlaybackService : MediaLibraryService() {
      * the album or playlist — in the shuffled order too, where ExoPlayer alone would put it
      * at a random spot. With nothing loaded it becomes the queue, paused.
      */
-    private fun addToQueue(player: ExoPlayer, item: MediaItem) {
+    private fun addToQueue(player: ExoPlayer, item: MediaItem): Boolean {
         if (player.mediaItemCount == 0) {
             player.setMediaItem(item)
             player.prepare()
-            return
+            return true
         }
         val anchor = PlayQueue.anchor(PlayOrder.fromCurrent(player)) {
             MediaItems.isQueued(player.getMediaItemAt(it))
-        } ?: return
+        } ?: return false
         if (player.shuffleModeEnabled) {
             val shuffled = PlayOrder.shuffled(player.currentTimeline)
             val newIndex = player.mediaItemCount
@@ -330,6 +331,20 @@ class PlaybackService : MediaLibraryService() {
         } else {
             player.addMediaItem(anchor + 1, item)
         }
+        return true
+    }
+
+    // This tag lives only on the service's MediaItem, including when moved or re-shuffled.
+    // A track ID may appear many times and a saved index can refer to a different song.
+    private data class QueueAddition(val id: String, val startedEmpty: Boolean)
+
+    private fun undoQueueAdd(player: Player, id: String) {
+        val index = PlayOrder.fromCurrent(player).firstOrNull { i ->
+            val tag = player.getMediaItemAt(i).localConfiguration?.tag as? QueueAddition
+            tag?.id == id && (i != player.currentMediaItemIndex ||
+                (tag.startedEmpty && !player.playWhenReady && player.currentPosition == 0L))
+        } ?: return
+        player.removeMediaItem(index)
     }
 
     /**
@@ -409,7 +424,7 @@ class PlaybackService : MediaLibraryService() {
             commands.add(likeCommand)
             notificationCommands.values.forEach { commands.add(it) }
             if (own(controller)) {
-                commands.add(widgetCommand).add(addToQueueCommand).add(moveInQueueCommand)
+                commands.add(widgetCommand).add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands.build()).build()
@@ -458,10 +473,20 @@ class PlaybackService : MediaLibraryService() {
             if (customCommand.customAction == ACTION_ADD_TO_QUEUE) {
                 val track = args.getString(EXTRA_TRACK_ID)?.let { library.library.value?.byId?.get(it) }
                     ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
-                addToQueue(
-                    session.player as ExoPlayer,
-                    MediaItems.from(track, sessions.current?.baseUrl, queued = true),
-                )
+                val player = session.player as ExoPlayer
+                val addition = QueueAddition(java.util.UUID.randomUUID().toString(), player.mediaItemCount == 0)
+                val item = MediaItems.from(track, sessions.current?.baseUrl, queued = true)
+                    .buildUpon().setTag(addition).build()
+                if (!addToQueue(player, item)) {
+                    return Futures.immediateFuture(SessionResult(SessionError.ERROR_INVALID_STATE))
+                }
+                val result = Bundle().apply { putString(EXTRA_QUEUE_ADD_ID, addition.id) }
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, result))
+            }
+            if (customCommand.customAction == ACTION_UNDO_QUEUE_ADD) {
+                val id = args.getString(EXTRA_QUEUE_ADD_ID)
+                    ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
+                undoQueueAdd(session.player, id)
                 return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             if (customCommand.customAction == ACTION_MOVE_IN_QUEUE) {
@@ -518,6 +543,8 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         const val ACTION_TOGGLE_LIKE = "com.henriquesebastiao.downtify.TOGGLE_LIKE"
+        const val ACTION_UNDO_QUEUE_ADD = "com.henriquesebastiao.downtify.UNDO_QUEUE_ADD"
+        const val EXTRA_QUEUE_ADD_ID = "queue_add_id"
         const val ACTION_ADD_TO_QUEUE = "com.henriquesebastiao.downtify.ADD_TO_QUEUE"
         const val ACTION_MOVE_IN_QUEUE = "com.henriquesebastiao.downtify.MOVE_IN_QUEUE"
         const val EXTRA_TRACK_ID = "track_id"

@@ -109,6 +109,7 @@ class PlayerViewModel @Inject constructor(
     fun cycleSpeed() = player.setSpeed(PlaybackSpeeds.next(state.value.speed))
     fun cycleMode() = player.cycleMode()
     fun skipTo(index: Int) = player.skipTo(index)
+    fun undoQueueAdd(additionId: String) = player.undoQueueAdd(additionId)
     fun removeFromQueue(index: Int) = player.removeFromQueue(index)
     fun clearQueued() = player.clearQueued()
     fun moveInQueue(from: Int, after: Int, queued: Boolean) = player.moveInQueue(from, after, queued)

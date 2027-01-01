@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Bundle
 import android.os.Looper
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaBrowser
@@ -138,6 +141,69 @@ class CarServiceIntegrationTest {
         gate.complete(Unit)
         pumpUntil { controller.mediaItemCount == 2 }
         assertFalse(controller.playWhenReady)
+    }
+
+    private fun MediaBrowser.queue(track: String): String {
+        val args = Bundle().apply { putString(PlaybackService.EXTRA_TRACK_ID, track) }
+        val result = await(sendCustomCommand(SessionCommand(PlaybackService.ACTION_ADD_TO_QUEUE, Bundle.EMPTY), args))
+        assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
+        return checkNotNull(result.extras.getString(PlaybackService.EXTRA_QUEUE_ADD_ID))
+    }
+
+    private fun MediaBrowser.undo(id: String) {
+        val args = Bundle().apply { putString(PlaybackService.EXTRA_QUEUE_ADD_ID, id) }
+        val result = await(sendCustomCommand(SessionCommand(PlaybackService.ACTION_UNDO_QUEUE_ADD, Bundle.EMPTY), args))
+        assertEquals(SessionResult.RESULT_SUCCESS, result.resultCode)
+    }
+
+    @Test fun undoTargetsOneDuplicateInShuffledQueue() {
+        val controller = connect()
+        pumpUntil { controller.mediaItemCount == 2 }
+        assertTrue(controller.shuffleModeEnabled)
+        val first = controller.queue("a")
+        val second = controller.queue("a")
+        assertTrue(first != second)
+        pumpUntil { controller.mediaItemCount == 4 }
+        controller.undo(second)
+        pumpUntil { controller.mediaItemCount == 3 }
+        controller.undo(second)
+        assertEquals(3, controller.mediaItemCount)
+        controller.undo(first)
+        pumpUntil { controller.mediaItemCount == 2 }
+        assertEquals("b", controller.currentMediaItem?.mediaId)
+        assertEquals(12_345L, controller.currentPosition)
+        assertEquals("a", controller.getMediaItemAt(0).mediaId)
+    }
+
+    @Test fun undoFollowsMovedItemAndLeavesCurrentSongAlone() {
+        val controller = connect()
+        pumpUntil { controller.mediaItemCount == 2 }
+        controller.shuffleModeEnabled = false
+        val first = controller.queue("a")
+        val second = controller.queue("b")
+        pumpUntil { controller.mediaItemCount == 4 }
+        controller.moveMediaItem(3, 2)
+        pumpUntil { controller.getMediaItemAt(2).mediaId == "b" }
+        controller.undo(first)
+        pumpUntil { controller.mediaItemCount == 3 }
+        assertEquals("b", controller.getMediaItemAt(2).mediaId)
+        controller.seekToDefaultPosition(2)
+        pumpUntil { controller.currentMediaItemIndex == 2 }
+        controller.undo(second)
+        assertEquals(3, controller.mediaItemCount)
+        assertEquals(2, controller.currentMediaItemIndex)
+    }
+
+    @Test fun undoCanRestoreAnEmptyQueue() {
+        val controller = connect()
+        pumpUntil { controller.mediaItemCount == 2 }
+        controller.clearMediaItems()
+        pumpUntil { controller.mediaItemCount == 0 }
+        val id = controller.queue("a")
+        pumpUntil { controller.mediaItemCount == 1 }
+        assertFalse(controller.playWhenReady)
+        controller.undo(id)
+        pumpUntil { controller.mediaItemCount == 0 }
     }
 
     private fun connect(): MediaBrowser = await(
