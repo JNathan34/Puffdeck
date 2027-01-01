@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.core.player
 
+import android.content.Intent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Looper
@@ -87,6 +88,47 @@ class GlassesControlsTest {
         event(play, 0, 0)
         shadowOf(Looper.getMainLooper()).idleFor(4, TimeUnit.SECONDS)
         assertEquals(listOf(RemoteAction.FORWARD, RemoteAction.TOGGLE, RemoteAction.SHUFFLE, RemoteAction.TOGGLE), actions)
+    }
+
+    @Test fun smartActionAppliesOnlyToTheLinkedRouteAndColdToggleFallsThroughToMedia3() {
+        val app = RuntimeEnvironment.getApplication()
+        val manager = shadowOf(app.getSystemService(AudioManager::class.java)!!)
+        val device = mockk<AudioDeviceInfo>(relaxed = true)
+        every { device.id } returns glasses.id
+        every { device.type } returns glasses.type
+        every { device.productName } returns glasses.name
+        manager.setOutputDevices(listOf(device))
+        val player = mockk<ExoPlayer>(relaxed = true)
+        GlassesControls.save(app, profile.copy(bindings = RemoteKey.entries.associateWith { RemoteAction.SMART }))
+        AudioOutputs.connect(app, player)
+        val buttons = GlassesButtons()
+        val calls = mutableListOf<() -> Boolean>()
+        fun send(key: Int, action: Int, time: Long, repeat: Int = 0): Boolean {
+            val event = KeyEvent(0L, time, action, key, repeat)
+            val intent = Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, event)
+            return buttons.handle(intent, player) { calls.add(it) }
+        }
+        try {
+            assertFalse(send(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_DOWN, 0L))
+            assertFalse(send(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.ACTION_DOWN, 0L))
+            every { player.mediaItemCount } returns 2
+            for (key in listOf(KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+                assertTrue(send(key, KeyEvent.ACTION_DOWN, 0L))
+                assertTrue(send(key, KeyEvent.ACTION_DOWN, 650L, 1))
+                assertTrue(send(key, KeyEvent.ACTION_UP, 900L))
+            }
+            assertEquals(3, calls.size)
+            assertTrue(calls.all { it() })
+            manager.setOutputDevices(emptyList())
+            AudioOutputs.recheck()
+            assertFalse(calls.any { it() })
+            assertFalse(send(KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.ACTION_DOWN, 0L))
+            assertEquals(3, calls.size)
+        } finally {
+            buttons.clear()
+            AudioOutputs.disconnect()
+            GlassesControls.save(app, GlassesProfile())
+        }
     }
 
     @Test fun aLongPressWithoutRepeatWaitsForReleaseAndRunsOnce() {

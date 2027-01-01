@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.14", "Simpler device controls",
+        added = "Set a glasses control to resume music or switch playlists. On Android 10 and up, try the optional Meta AI connection in Developer Mode.",
+        improved = "Every Settings page has a short description. Devices keeps audio output and PC sign-in within reach.",
+    ),
+    VersionEntry(
         "0.11.13", "More to explore on Home",
         added = "Browse trending songs, your most played tracks from the last seven days, artists and podcasts. Pick a song to find similar tracks.",
         improved = "Your two most recently played playlists lead Jump back in. Carousel edges fade gently as you reach the end.",

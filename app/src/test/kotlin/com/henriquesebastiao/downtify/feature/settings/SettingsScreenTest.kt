@@ -1,5 +1,9 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.henriquesebastiao.downtify.BuildConfig
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
@@ -26,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @Config(qualifiers = "w411dp-h914dp", sdk = [34])
 @RunWith(AndroidJUnit4::class)
@@ -77,11 +83,46 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun groupsTheSettings() {
+    fun everySettingsPageHasASummaryBeforeAccountDetailsLoad() {
         show()
-        listOf("Playback", "Downloads", "Appearance", "App", "Updates", "About Simply Sound", "Server").forEach {
-            compose.onNodeWithText(it).performScrollTo().assertExists()
+        compose.onNodeWithText("App").assertExists()
+        listOf(
+            "Account" to "Profile and sign-in",
+            "Devices" to "Glasses, audio and PC sign-in",
+            "Appearance" to "Themes, fonts and scale",
+            "Playback" to "Audio quality and controls",
+            "AI" to "ChatGPT and AI DJ",
+            "Downloads" to "Offline music and storage",
+            "Server" to "Connection details",
+            "Updates" to "New versions and history",
+            "About Simply Sound" to "Simply Sound ${BuildConfig.VERSION_NAME}",
+        ).forEach { (title, detail) ->
+            compose.onNode(hasText(title) and hasText(detail)).performScrollTo().assertIsDisplayed()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun settingsShowTheHandleAndServerNameOnSmallPhones() {
+        val settings = UserSettings(theme = ThemeMode.Dark)
+        compose.setContent {
+            SoundTheme(settings) {
+                SettingsScreen(SettingsUiState(settings = settings, username = "nathan", serverName = "Home"), SettingsActions())
+            }
+        }
+        fun capture(name: String) {
+            val dir = System.getenv("SOUND_PREVIEWS") ?: return
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "$name.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNode(hasText("Account") and hasText("@nathan")).assertIsDisplayed()
+        capture("settings-index")
+        compose.onNode(hasText("Server") and hasText("Home")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("About Simply Sound").performScrollTo().assertIsDisplayed()
+        capture("settings-app")
     }
 
     @Test

@@ -10,8 +10,15 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 81
-        versionName = "0.11.13"
+        versionCode = 82
+        versionName = "0.11.14"
+        // A Wearables Developer Center beta has its own package and signing identity.
+        val metaId = providers.gradleProperty("mwdat_application_id").orNull?.ifBlank { null } ?: "0"
+        val metaToken = providers.gradleProperty("mwdat_client_token").orNull?.ifBlank { null } ?: "0"
+        require((metaId == "0") == (metaToken == "0")) { "Configure both Meta beta values or neither" }
+        manifestPlaceholders["datAppId"] = metaId
+        manifestPlaceholders["datClientToken"] = metaToken
+        buildConfigField("boolean", "META_BETA", (metaId != "0").toString())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -81,6 +88,10 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.kotlinx.coroutines.guava)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+
+    implementation("com.meta.wearable:mwdat-core:1.2.0")
+    implementation("com.meta.wearable:mwdat-inputs:1.2.0")
+    debugImplementation("com.meta.wearable:mwdat-mockdevice:1.2.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

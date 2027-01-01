@@ -36,61 +36,69 @@ class DevicesTest {
     }
 
     @Test fun openDevicesAndSeeDisconnectedState() {
+        org.robolectric.shadows.ShadowBuild.setSupportedAbis(arrayOf("arm64-v8a"))
         compose.setContent { DowntifyTheme(groove = true) { SettingsScreen(SettingsUiState(), SettingsActions()) } }
         compose.onNodeWithText("Devices").performScrollTo().performClick()
         compose.onNodeWithText("Scan PC QR code").assertIsDisplayed()
-        compose.onNodeWithText("Link glasses").assertIsDisplayed()
+        compose.onNodeWithText("Connect Meta AI").assertIsDisplayed()
+        compose.onNodeWithText("Audio output").assertIsDisplayed()
+        compose.onNodeWithText("Button controls").assertIsDisplayed()
+        compose.onNodeWithText("Hold play / pause").assertDoesNotExist()
         capture("devices")
-        compose.onNodeWithText("Link glasses").performClick()
-        compose.onNodeWithText("Link your glasses").assertIsDisplayed()
+        compose.onNodeWithText("Connect Meta AI").performClick()
+        compose.onNodeWithText("Developer Mode").assertIsDisplayed()
+        capture("meta-setup")
+        compose.onNodeWithText("Use Bluetooth controls").performClick()
+        compose.onNodeWithText("Glasses audio").assertIsDisplayed()
         compose.onNodeWithText("No Bluetooth audio devices connected.").assertIsDisplayed()
     }
 
-    @Test fun onlyShowPlayingWhenTheAudioRouteMatches() {
-        val device = OutputDevice(21, "Ray-Ban Meta", AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+    @Test fun registrationIsSeparateFromBluetoothAndRemote() {
+        val device = OutputDevice(21, "RB Meta 05D7", AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
         val output = mutableStateOf(OutputState(listOf(device), playing = true, routed = 1))
-        var routed = false
-        var toggled = false
+        val link = mutableStateOf(MetaStatus())
+        var clicked = 0
         compose.setContent {
             DowntifyTheme(groove = true) {
-                Surface { Column {
-                    GlassesCard(output.value, GlassesProfile(device.name), "Next button", true,
-                        {}, {}, true, { toggled = true }, { routed = true }, {})
-                } }
+                Surface {
+                    GlassesCard(output.value, GlassesProfile(device.name), link.value, true, {}, { clicked++ })
+                }
             }
         }
-        compose.onNodeWithText("Playing here").assertDoesNotExist()
-        compose.onNodeWithText("Use glasses").performClick()
-        assertTrue(routed)
+        compose.onNodeWithText("Bluetooth connected").assertIsDisplayed()
+        compose.onNodeWithText("Connect Meta AI").assertIsDisplayed()
         output.value = output.value.copy(routed = 21)
-        compose.onNodeWithText("Playing here").assertIsDisplayed()
-        compose.onNodeWithText("Pause").performClick()
-        assertTrue(toggled)
+        compose.onNodeWithText("Playing here · Bluetooth").assertIsDisplayed()
+        link.value = MetaStatus(linked = true, connected = true, battery = 82)
+        compose.onNodeWithText("Meta AI linked · 82%").assertIsDisplayed()
+        compose.onNodeWithText("Set up remote").performClick()
+        link.value = link.value.copy(remote = RemoteState.Ready)
+        compose.onNodeWithText("Hold the capture button").assertIsDisplayed()
+        compose.onNodeWithText("Stop remote").performClick()
+        assertEquals(2, clicked)
         capture("routed")
-        output.value = output.value.copy(devices = emptyList(), routed = null)
-        compose.onNodeWithText("Disconnected").assertIsDisplayed()
+        link.value = MetaStatus(linked = true)
+        compose.onNodeWithText("Meta AI linked · Offline").assertIsDisplayed()
     }
 
-    @Test fun guideShowsCustomActionsAndUpdatesWhenReset() {
+    @Test fun customActionsUpdateWhenReset() {
         val profile = mutableStateOf(GlassesProfile("Ray-Ban Meta", bindings = mapOf(
-            RemoteKey.NEXT to RemoteAction.FORWARD, RemoteKey.PREVIOUS to RemoteAction.BACK,
+            RemoteKey.NEXT to RemoteAction.SMART, RemoteKey.PREVIOUS to RemoteAction.BACK,
             RemoteKey.HOLD to RemoteAction.SHUFFLE,
         )))
+        var chosen: RemoteKey? = null
         compose.setContent {
             DowntifyTheme(groove = true) {
-                Surface { Column {
-                    GlassesCard(OutputState(), profile.value, "", false, {}, {}, true, {}, {}, {})
-                } }
+                Surface { Column { ButtonBindings(profile.value) { chosen = it } } }
             }
         }
-        compose.onNodeWithText("Forward 30 seconds").assertIsDisplayed()
+        compose.onNodeWithText("Resume or switch playlist").performClick()
+        assertEquals(RemoteKey.NEXT, chosen)
         compose.onNodeWithText("Back 15 seconds").assertIsDisplayed()
         compose.onNodeWithText("Toggle shuffle").assertIsDisplayed()
-        compose.onNodeWithText("Next").assertDoesNotExist()
-        capture("custom")
         profile.value = GlassesProfile()
-        compose.onNodeWithText("Next").assertIsDisplayed()
-        compose.onNodeWithText("Previous").assertIsDisplayed()
+        compose.onNodeWithText("Next song").assertIsDisplayed()
+        compose.onNodeWithText("Previous song").assertIsDisplayed()
         compose.onNodeWithText("Toggle shuffle").assertDoesNotExist()
     }
 

@@ -8,6 +8,9 @@ import android.app.SearchManager
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import com.henriquesebastiao.downtify.feature.settings.supportsMeta
+import com.henriquesebastiao.downtify.feature.settings.MetaRemote
+import com.henriquesebastiao.downtify.feature.settings.MetaVoice
 import android.provider.MediaStore
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -44,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var player: PlayerController
 
+    internal val glasses by viewModels<MetaRemote>()
     private val viewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +124,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        if (BuildConfig.META_BETA && supportsMeta && intent != null &&
+            glasses.initialize() && MetaVoice.handle(intent, player::resumeOrSwitchPlaylist)) return
         val peer = intent?.getIntExtra(EXTRA_CHAT, 0) ?: 0
         if (peer > 0 && intent != null) {
             viewModel.chatTarget.value = ChatTarget(peer, intent.getStringExtra(EXTRA_OWNER).orEmpty())

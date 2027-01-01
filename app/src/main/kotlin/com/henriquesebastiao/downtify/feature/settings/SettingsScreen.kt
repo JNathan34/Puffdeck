@@ -238,43 +238,7 @@ fun SettingsScreen(
             ) {
                 Spacer(Modifier.height(Spacing.xs))
                 when (section) {
-                    null -> {
-                        val pages = listOf(
-                            R.string.settings_account to DowntifyIcons.Person,
-                            R.string.settings_devices to R.drawable.output_glasses,
-                            R.string.settings_appearance to DowntifyIcons.Palette,
-                            R.string.settings_playback to DowntifyIcons.Graphic,
-                            R.string.settings_ai to R.drawable.ic_dj,
-                            R.string.settings_downloads to DowntifyIcons.Downloads,
-                            R.string.settings_server to DowntifyIcons.Server,
-                        )
-                        GroupedList(pages.map { (label, icon) ->
-                            GroupedRow(
-                                title = stringResource(label),
-                                icon = icon,
-                                summary = when (label) {
-                                    R.string.settings_account -> state.username.takeIf { it.isNotBlank() }?.asHandle()
-                                    R.string.settings_devices -> "Meta glasses, audio output and PC sign-in"
-                                    R.string.settings_ai -> "ChatGPT and AI DJ preferences"
-                                    R.string.settings_server -> state.serverName.ifBlank { state.address }.ifBlank { null }
-                                    else -> null
-                                },
-                                action = RowAction.Click({ section = label }, DowntifyIcons.ChevronRight),
-                            )
-                        })
-                        GroupTitle(stringResource(R.string.settings_app))
-                        GroupedList(listOf(GroupedRow(
-                            title = stringResource(R.string.settings_updates),
-                            icon = DowntifyIcons.Refresh,
-                            action = RowAction.Click({ section = R.string.settings_updates }, DowntifyIcons.ChevronRight),
-                        ), GroupedRow(
-                            title = stringResource(R.string.settings_about_entry),
-                            summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
-                            summaryValues = listOf(BuildConfig.VERSION_NAME),
-                            icon = DowntifyIcons.Info,
-                            action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
-                        )))
-                    }
+                    null -> SettingsIndex(state, actions.onOpenAbout) { section = it }
                     R.string.settings_updates -> {
                         com.henriquesebastiao.downtify.updates.UpdateSettings()
                         GroupedList(listOf(GroupedRow(
@@ -492,6 +456,48 @@ private fun ConnectionTag(connection: ConnectionState) {
         ConnectionState.DifferentServer ->
             Tag(stringResource(R.string.settings_different_server), icon = DowntifyIcons.Warning, tone = TagTone.Error)
     }
+}
+
+@Composable
+private fun SettingsIndex(state: SettingsUiState, onOpenAbout: () -> Unit, open: (Int) -> Unit) {
+    @Composable
+    fun page(label: Int, icon: Int, summary: String) = GroupedRow(
+        title = stringResource(label),
+        icon = icon,
+        summary = summary,
+        action = RowAction.Click({ open(label) }, DowntifyIcons.ChevronRight),
+    )
+
+    GroupedList(
+        listOf(
+            page(
+                R.string.settings_account, DowntifyIcons.Person,
+                state.username.asHandle().ifBlank { stringResource(R.string.settings_account_summary) },
+            ),
+            page(R.string.settings_devices, R.drawable.output_glasses, stringResource(R.string.settings_devices_summary)),
+            page(R.string.settings_appearance, DowntifyIcons.Palette, stringResource(R.string.settings_appearance_summary)),
+            page(R.string.settings_playback, DowntifyIcons.Graphic, stringResource(R.string.settings_playback_summary)),
+            page(R.string.settings_ai, R.drawable.ic_dj, stringResource(R.string.settings_ai_summary)),
+            page(R.string.settings_downloads, DowntifyIcons.Downloads, stringResource(R.string.settings_downloads_summary)),
+            page(
+                R.string.settings_server, DowntifyIcons.Server,
+                state.serverName.ifBlank { state.address }.ifBlank { stringResource(R.string.settings_server_summary) },
+            ),
+        ),
+    )
+    GroupTitle(stringResource(R.string.settings_app))
+    GroupedList(
+        listOf(
+            page(R.string.settings_updates, DowntifyIcons.Refresh, stringResource(R.string.settings_updates_summary)),
+            GroupedRow(
+                title = stringResource(R.string.settings_about_entry),
+                summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
+                summaryValues = listOf(BuildConfig.VERSION_NAME),
+                icon = DowntifyIcons.Info,
+                action = RowAction.Click(onOpenAbout, DowntifyIcons.ChevronRight),
+            ),
+        ),
+    )
 }
 
 @Composable

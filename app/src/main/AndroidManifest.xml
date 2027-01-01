@@ -4,7 +4,9 @@
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- Optional, requested only for an explicit Android media transfer. No location use. -->
+    <!-- DAT is optional on API 29+. Its service and all entry points are disabled on 26–28. -->
+    <uses-sdk tools:overrideLibrary="com.meta.wearable.dat.core,com.meta.wearable.dat.inputs,com.meta.wearable.dat.mockdevice" />
+    <!-- Requested for explicit audio transfers or connecting Meta AI. No location use. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Android 17+: reaching the server on the home network (runtime permission). -->
@@ -37,6 +39,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Downtify.Splash"
         tools:targetApi="36">
+        <meta-data android:name="com.meta.wearable.mwdat.APPLICATION_ID" android:value="${datAppId}" />
+        <meta-data android:name="com.meta.wearable.mwdat.CLIENT_TOKEN" android:value="${datClientToken}" />
+        <meta-data android:name="com.meta.wearable.mwdat.ANALYTICS_OPT_OUT" android:value="true" />
+        <service android:name="com.meta.wearable.acdc.sdk.service.ACDCRegistrationService"
+            android:enabled="@bool/supports_meta_ai" />
+
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <meta-data android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

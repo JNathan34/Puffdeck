@@ -1,0 +1,10 @@
+<resources>
+    <string name="settings_account_summary">Profile and sign-in</string>
+    <string name="settings_devices_summary">Glasses, audio and PC sign-in</string>
+    <string name="settings_appearance_summary">Themes, fonts and scale</string>
+    <string name="settings_playback_summary">Audio quality and controls</string>
+    <string name="settings_ai_summary">ChatGPT and AI DJ</string>
+    <string name="settings_downloads_summary">Offline music and storage</string>
+    <string name="settings_server_summary">Connection details</string>
+    <string name="settings_updates_summary">New versions and history</string>
+</resources>

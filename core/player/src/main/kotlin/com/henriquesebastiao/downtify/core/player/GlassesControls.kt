@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal val resumeCommand = SessionCommand("uk.plexpoint.puffdeck.RESUME_QUEUE", Bundle.EMPTY)
+internal val smartCommand = SessionCommand("uk.plexpoint.puffdeck.RESUME_OR_SWITCH_PLAYLIST", Bundle.EMPTY)
 
 internal fun resumeQueue(player: Player): Boolean {
     if (player.mediaItemCount == 0) return false
@@ -31,12 +32,13 @@ enum class RemoteKey(val label: String) {
 }
 
 enum class RemoteAction(val label: String) {
-    SYSTEM("Standard"), TOGGLE("Play / pause"), NEXT("Next song"), PREVIOUS("Previous song"),
+    SYSTEM("Standard"), SMART("Resume or switch playlist"), TOGGLE("Play / pause"), NEXT("Next song"), PREVIOUS("Previous song"),
     RESTART("Restart song"), BACK("Back 15 seconds"), FORWARD("Forward 30 seconds"), SHUFFLE("Toggle shuffle");
 
-    internal fun run(player: Player) {
+    internal fun run(player: Player, smart: () -> Unit) {
         when (this) {
             SYSTEM -> Unit
+            SMART -> smart()
             TOGGLE -> if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) player.pause() else resumeQueue(player)
             NEXT -> player.seekToNextMediaItem()
             PREVIOUS -> player.seekToPreviousMediaItem()
@@ -124,20 +126,26 @@ internal class GlassesButtons : Player.Listener {
     }
 
     @Suppress("DEPRECATION")
-    fun handle(intent: Intent, player: Player): Boolean {
+    fun handle(intent: Intent, player: Player, smart: (stillActive: () -> Boolean) -> Unit): Boolean {
         if (intent.action != Intent.ACTION_MEDIA_BUTTON) return false
         val event = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT) as? KeyEvent ?: return false
         val profile = GlassesControls.profile.value
         val output = AudioOutputs.state.value
-        if (!profile.active(output)) {
+        // A cold media-button start needs Media3's onPlaybackResumption. The key-up
+        // may never reach this process, and the saved queue may still be loading.
+        val toggle = event.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || event.keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+        if (!profile.active(output) || (toggle && player.mediaItemCount == 0)) {
             clear()
             return false
         }
         val linkedId = profile.connected(output.devices)?.id
-        return dispatch(event, profile) { action ->
+        fun stillActive(): Boolean {
             val now = AudioOutputs.state.value
-            if (profile == GlassesControls.profile.value && linkedId == profile.connected(now.devices)?.id &&
-                profile.active(now)) action.run(player)
+            return profile == GlassesControls.profile.value && linkedId == profile.connected(now.devices)?.id &&
+                profile.active(now)
+        }
+        return dispatch(event, profile) { action ->
+            if (stillActive()) action.run(player) { smart(::stillActive) }
         }
     }
 

@@ -32,6 +32,8 @@ import com.henriquesebastiao.downtify.core.data.NetworkMonitor
 import com.henriquesebastiao.downtify.core.data.activity.PlaybackActivityReporter
 import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import com.henriquesebastiao.downtify.core.data.listens.ListenReporter
 import com.henriquesebastiao.downtify.core.data.loudness.LoudnessProfiles
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
@@ -86,6 +88,8 @@ class PlaybackService : MediaLibraryService() {
     @Inject lateinit var sleepTimer: SleepTimer
 
     @Inject lateinit var library: LibraryRepository
+
+    @Inject lateinit var recents: RecentsRepository
 
     @Inject lateinit var reporter: ListenReporter
 
@@ -373,11 +377,25 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private inner class SessionCallback : CarBrowser(this@PlaybackService, library, offline, sessions, artwork, scope) {
+        private val switcher = PlaylistSwitcher(library, recents, sessions)
+
+        private suspend fun resumeOrSwitch(player: Player, request: Bundle?, active: () -> Boolean): Boolean {
+            val saved = persistence ?: return false
+            saved.awaitReady()
+            val paired = sessions.current ?: return false
+            if (saved.queueSession?.token != paired.token) return false
+            if (request != null && (request.getString("owner") != paired.playbackOwner ||
+                    request.getString("account") != paired.accountOwner)) return false
+            return switcher.run(player, paired, active)
+        }
+
         override fun onMediaButtonEvent(
             session: MediaSession,
             controllerInfo: MediaSession.ControllerInfo,
             intent: Intent,
-        ): Boolean = glassesButtons.handle(intent, session.player)
+        ): Boolean = glassesButtons.handle(intent, session.player) { active ->
+            scope.launch { resumeOrSwitch(session.player, null, active) }
+        }
 
         private fun own(controller: MediaSession.ControllerInfo): Boolean =
             ControllerAccess.isApp(controller, packageName, Process.myUid())
@@ -440,7 +458,8 @@ class PlaybackService : MediaLibraryService() {
             commands.add(likeCommand)
             notificationCommands.values.forEach { commands.add(it) }
             if (own(controller)) {
-                commands.add(widgetCommand).add(resumeCommand).add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
+                commands.add(widgetCommand).add(resumeCommand).add(smartCommand)
+                    .add(addToQueueCommand).add(undoQueueCommand).add(moveInQueueCommand)
             }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands.build()).build()
@@ -458,6 +477,12 @@ class PlaybackService : MediaLibraryService() {
             }
             if (!own(controller) && customCommand.customAction != ACTION_TOGGLE_LIKE) {
                 return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+            }
+            if (customCommand.customAction == smartCommand.customAction) {
+                return scope.future {
+                    if (resumeOrSwitch(session.player, args) { true }) SessionResult(SessionResult.RESULT_SUCCESS)
+                    else SessionResult(SessionError.ERROR_INVALID_STATE)
+                }
             }
             if (customCommand.customAction == resumeCommand.customAction) {
                 return scope.future {

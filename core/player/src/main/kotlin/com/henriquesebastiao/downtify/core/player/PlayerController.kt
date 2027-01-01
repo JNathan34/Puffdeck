@@ -18,6 +18,7 @@ import androidx.media3.session.SessionToken
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PodcastEpisode
@@ -29,6 +30,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -198,6 +200,28 @@ class PlayerController @Inject constructor(
         player.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
         player.prepare()
         player.play()
+    }
+
+    /** Explicit app action. A voice request can arrive without an activity to release a controller. */
+    suspend fun resumeOrSwitchPlaylist(): Boolean = withContext(Dispatchers.Main.immediate) {
+        val paired = withContext(Dispatchers.IO) { sessions.current } ?: return@withContext false
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        try {
+            val remote = future.await()
+            if (sessions.current?.token != paired.token) return@withContext false
+            val args = Bundle().apply {
+                putString("owner", paired.playbackOwner)
+                putString("account", paired.accountOwner)
+            }
+            remote.sendCustomCommand(smartCommand, args).await().resultCode == SessionResult.RESULT_SUCCESS
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        } finally {
+            MediaController.releaseFuture(future)
+        }
     }
 
     /** A null index starts at the head of the active play order. A row tap always plays that song. */

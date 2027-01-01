@@ -12,6 +12,7 @@ import com.henriquesebastiao.downtify.core.data.playback.PlaybackRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
 import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
 import com.henriquesebastiao.downtify.core.model.SavedPlaybackItem
+import com.henriquesebastiao.downtify.core.network.session.Session
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ internal class PlaybackPersistence(
     private var order: List<Int> = emptyList()
     private var ticker: Job? = null
     private var owner: String? = null
+    var queueSession: Session? = null
+        private set
     private var observing = false
     private var hadQueue = false
 
@@ -64,7 +67,8 @@ internal class PlaybackPersistence(
                     Log.w("PlaybackPersistence", "Could not restore playback", error)
                     null
                 }
-                if (sessions.current?.playbackOwner != paired.playbackOwner) return@launch
+                if (sessions.current?.token != paired.token) return@launch
+                queueSession = paired
                 if (state != null && !queueTouched && player.mediaItemCount == 0) {
                     player.setMediaItems(
                         state.items.map {

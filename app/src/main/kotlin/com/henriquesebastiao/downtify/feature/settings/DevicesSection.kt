@@ -1,5 +1,12 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.henriquesebastiao.downtify.BuildConfig
+import com.henriquesebastiao.downtify.ui.common.GroupedList
+import com.henriquesebastiao.downtify.ui.common.GroupedRow
+import com.henriquesebastiao.downtify.ui.common.RowAction
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -71,7 +78,6 @@ internal fun DevicesSection(actions: SettingsActions) {
     val active = state.devices.find { it.id == state.routed }
     val colors = MaterialTheme.colorScheme
     var output by remember { mutableStateOf(false) }
-    var choose by remember { mutableStateOf(false) }
     var mapping by remember { mutableStateOf<RemoteKey?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var scanError by remember { mutableStateOf("") }
@@ -81,7 +87,6 @@ internal fun DevicesSection(actions: SettingsActions) {
         GlassesControls.load(context)
         AudioOutputs.recheck()
     }
-    val meta = remember { context.packageManager.getLaunchIntentForPackage(META) }
     val shortcuts = remember { context.getSystemService(ShortcutManager::class.java) }
 
     fun scan() {
@@ -117,90 +122,198 @@ internal fun DevicesSection(actions: SettingsActions) {
     fun openMeta() = context.launchDeviceSettings(context.packageManager.getLaunchIntentForPackage(META)
         ?: Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=com.facebook.stella".toUri()))
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        DeviceCard {
-            DeviceRow(R.drawable.output_desktop, if (scanning) "Scanning…" else "Scan PC QR code",
-                "Choose QR login on your computer, then check the matching number.", ::scan)
-            if (scanError.isNotEmpty()) Text(scanError, Modifier.padding(16.dp), color = colors.error)
-        }
 
-        GlassesCard(state, profile, last, actions.hasMedia, { choose = true }, ::openMeta, meta != null,
-            actions.onTogglePlayback, { linked?.let { AudioOutputs.choose(it.id) } }, { output = true })
+    val link = if (supportsMeta) (activity as? MainActivity)?.glasses else null
+    val status = link?.status ?: MetaStatus()
+    var sheet by remember { mutableStateOf<DeviceSheet?>(null) }
+    var installed by remember { mutableStateOf(false) }
+    var denied by remember { mutableStateOf(false) }
+    var remove by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && activity != null) {
+            link?.register(activity, remove)
+            sheet = null
+        } else denied = true
+    }
+    DisposableEffect(link) {
+        link?.enter()
+        onDispose { link?.leave() }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        installed = context.packageManager.getLaunchIntentForPackage(META) != null
+        if (context.nearbyGranted()) denied = false
+    }
+    fun request(unlink: Boolean) {
+        if (!installed) return openMeta()
+        if (activity == null || link == null) return
+        if (!context.nearbyGranted()) {
+            remove = unlink
+            permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            link.register(activity, unlink)
+            sheet = null
+        }
+    }
+    fun controls() { sheet = if (profile.name.isBlank()) DeviceSheet.Audio else DeviceSheet.Controls }
+    val outputs = state.devices.filter { it.bluetoothMedia }
+    val suggested = outputs.singleOrNull { it.name.isNotBlank() && it.name == status.name }
+    val supported = supportsMeta
+    val remoteOn = status.remote != RemoteState.Off
+    fun startRemote() {
+        if (linked == null) {
+            if (suggested == null || profile.name.isNotBlank()) {
+                sheet = DeviceSheet.Audio
+                return
+            }
+            save(GlassesProfile(suggested.name))
+        }
+        link?.startRemote()
+    }
 
-        if (profile.name.isNotBlank()) {
-            DeviceCard {
-                Row(Modifier.fillMaxWidth().toggleable(profile.autoSelect, role = Role.Switch) {
-                    save(profile.copy(autoSelect = it))
-                    if (it && linked != null) AudioOutputs.choose(linked.id)
-                }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text("Prefer these glasses", fontWeight = FontWeight.SemiBold)
-                        Text("Select them when they reconnect without starting playback.",
-                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
-                    Switch(checked = profile.autoSelect, onCheckedChange = null)
-                }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
-                RemoteKey.entries.forEach { button ->
-                    Row(Modifier.fillMaxWidth().clickable { mapping = button }.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(button.label, Modifier.weight(1f))
-                        Text(profile.action(button).label, color = colors.primary, style = MaterialTheme.typography.labelLarge)
-                        Icon(painterResource(DowntifyIcons.ChevronRight), null, Modifier.size(18.dp))
-                    }
-                }
-                Text("Bindings apply to Android media keys while these glasses are the output. A hold assigned to Meta AI or another service stays with Meta.",
-                    Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                TextButton(onClick = {
-                    if (linked != null && state.preferred == linked.id) AudioOutputs.choose(null)
-                    save(GlassesProfile())
-                }, modifier = Modifier.padding(horizontal = 6.dp)) { Text("Forget in Simply Sound", color = colors.error) }
+    GlassesCard(state, profile, status, supported,
+        manage = { sheet = DeviceSheet.Connect },
+        primary = {
+            when {
+                remoteOn -> link?.stopRemote()
+                !supported -> controls()
+                !status.linked || !context.nearbyGranted() -> sheet = DeviceSheet.Connect
+                !status.connected -> openMeta()
+                else -> sheet = DeviceSheet.Remote
             }
+        })
+    val destination = when {
+        state.playing && active != null -> active.name
+        state.preferred != null -> state.devices.firstOrNull { it.id == state.preferred }?.name
+        else -> null
+    }
+    GroupedList(listOf(
+        GroupedRow("Button controls", RowAction.Click(::controls, DowntifyIcons.ChevronRight),
+            profile.name.ifBlank { "Set up Bluetooth buttons" }, DowntifyIcons.Graphic),
+        GroupedRow("Audio output", RowAction.Click({ output = true }, DowntifyIcons.ChevronRight),
+            destination ?: "Choose where to listen", R.drawable.output_bluetooth),
+        GroupedRow(if (scanning) "Scanning…" else "Scan PC QR code", RowAction.Click(::scan, DowntifyIcons.ChevronRight),
+            scanError.ifEmpty { "Sign in on your computer" }, R.drawable.output_desktop, enabled = !scanning),
+    ))
+    if (shortcuts?.isRequestPinShortcutSupported == true) {
+        TextButton(modifier = Modifier.padding(horizontal = 12.dp), onClick = {
+            if (!runCatching { shortcuts.requestPinShortcut(resumeShortcut(context), null) }.getOrDefault(false))
+                Toast.makeText(context, "Your launcher couldn't add this shortcut.", Toast.LENGTH_SHORT).show()
+        }) {
+            Icon(painterResource(DowntifyIcons.Play), null, Modifier.size(20.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Pin Resume music")
         }
-        DeviceCard {
-            DeviceRow(R.drawable.output_bluetooth, "Audio output",
-                active?.name?.takeIf { state.playing } ?: "Choose a connected device", { output = true })
-            DeviceRow(DowntifyIcons.Settings, "Bluetooth settings", "Pair or reconnect an audio device", ::bluetooth)
-            if (shortcuts?.isRequestPinShortcutSupported == true) {
-                DeviceRow(DowntifyIcons.Play, "Pin Resume music", "Put a shortcut to your last queue on your home screen") {
-                    if (runCatching { shortcuts.requestPinShortcut(resumeShortcut(context), null) }.getOrDefault(false).not())
-                        Toast.makeText(context, "Your launcher couldn't add this shortcut.", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
     }
     if (output) OutputPicker { output = false }
-    if (choose) PuffSheet({ choose = false }) {
-        val devices = state.devices.filter { it.bluetoothMedia }.sortedByDescending { it.kind() == OutputKind.Glasses }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Link your glasses", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Pair in Meta AI first. Select the Bluetooth name of your glasses below.",
-                color = colors.onSurfaceVariant)
-            if (devices.isEmpty()) Text("No Bluetooth audio devices connected.", Modifier.padding(vertical = 12.dp))
-            devices.forEach { device ->
-                val unique = device.name.isNotBlank() && devices.count { it.name == device.name } == 1
-                DeviceRow(device.kind().icon, device.name.ifBlank { "Unnamed device" },
-                    if (unique) "Use as glasses" else "Give these glasses a unique name in Bluetooth settings") {
-                    if (unique) {
-                        if (profile.name != device.name) save(GlassesProfile(device.name))
-                        AudioOutputs.choose(device.id)
-                        choose = false
-                    } else bluetooth()
+    sheet?.takeIf { mapping == null }?.let { page ->
+        PuffSheet({ sheet = null }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                when (page) {
+                    DeviceSheet.Connect -> {
+                        if (status.linked && context.nearbyGranted()) {
+                            Hint(if (status.connected) "Connected through Meta AI" else "Paired in Meta AI · Offline")
+                            DeviceRow(R.drawable.output_glasses, "Open Meta AI", "Glasses and gesture settings", ::openMeta)
+                            TextButton(onClick = { request(true) }, enabled = !status.pending && !remoteOn) {
+                                Text("Disconnect Simply Sound", color = colors.error)
+                            }
+                        } else {
+                            Hint("Pair in Meta AI to use the capture button for music. The Spotify Tap gesture stays with Meta.")
+                            if (!BuildConfig.META_BETA) {
+                                Text("Developer Mode", fontWeight = FontWeight.Bold)
+                                Hint("In Meta AI, go to App info and tap App version five times. Turn on Developer Mode for your glasses.")
+                                Hint("Connecting may replace another developer app, such as Dotcha. Bluetooth controls work without this step.")
+                            }
+                            if (installed) TextButton(onClick = ::openMeta) { Text("Open Meta AI") }
+                            Button(onClick = { request(false) }, modifier = Modifier.fillMaxWidth(), enabled = !status.pending) {
+                                Text(if (installed) "Continue in Meta AI" else "Get Meta AI")
+                            }
+                            OutlinedButton(onClick = ::controls, modifier = Modifier.fillMaxWidth()) {
+                                Text("Use Bluetooth controls")
+                            }
+                        }
+                        if (denied) DeviceRow(DowntifyIcons.Settings, "Allow Nearby devices", "Open app permissions") {
+                            context.launchDeviceSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                "package:${context.packageName}".toUri()))
+                        }
+                    }
+                    DeviceSheet.Remote -> {
+                        Hint("Hold the physical capture button to resume music. Hold it again while playing to switch playlists, favourites first.")
+                        Hint("This takes over the capture button during the session. It stops when you take the glasses off or pause for two minutes.")
+                        Button(onClick = { sheet = null; startRemote() }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (linked == null && (suggested == null || profile.name.isNotBlank())) "Choose glasses audio" else "Start remote")
+                        }
+                    }
+                    DeviceSheet.Audio -> {
+                        Hint("Choose your glasses from connected Bluetooth devices.")
+                        if (outputs.isEmpty()) Hint("No Bluetooth audio devices connected.")
+                        outputs.sortedByDescending { it.kind() == OutputKind.Glasses }.forEach { device ->
+                            val unique = device.name.isNotBlank() && outputs.count { it.name == device.name } == 1
+                            DeviceRow(device.kind().icon, device.name.ifBlank { "Unnamed device" },
+                                if (unique) "Use these glasses" else "Rename in Bluetooth settings") {
+                                if (unique) {
+                                    if (profile.name != device.name) {
+                                        link?.stopRemote()
+                                        save(GlassesProfile(device.name))
+                                    }
+                                    AudioOutputs.choose(device.id)
+                                    sheet = DeviceSheet.Controls
+                                } else bluetooth()
+                            }
+                        }
+                        DeviceRow(R.drawable.output_bluetooth, "Bluetooth settings", "Pair or reconnect", ::bluetooth)
+                        DeviceRow(R.drawable.output_glasses, if (installed) "Open Meta AI" else "Get Meta AI", "Set up your glasses", ::openMeta)
+                    }
+                    DeviceSheet.Controls -> {
+                        DeviceRow(R.drawable.output_glasses, profile.name, if (linked == null) "Disconnected · Change" else "Connected · Change") {
+                            sheet = DeviceSheet.Audio
+                        }
+                        if (linked != null) {
+                            val playing = state.playing && state.routed == linked.id
+                            val failed = state.failed && state.failedDevice == linked.id
+                            val selected = state.preferred == linked.id
+                            if (failed || (!playing && !selected) || actions.hasMedia) {
+                                FilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = !state.pending, onClick = {
+                                    when {
+                                        failed -> { sheet = null; output = true }
+                                        playing || selected -> actions.onTogglePlayback()
+                                        else -> AudioOutputs.choose(linked.id)
+                                    }
+                                }) { Text(when {
+                                    failed -> "Choose output"
+                                    playing -> "Pause"
+                                    !selected -> "Use glasses"
+                                    else -> "Resume music"
+                                }) }
+                            }
+                        }
+                        ButtonBindings(profile, onChoose = { mapping = it })
+                        if (last.isNotBlank() && linked != null) Hint("Last button · $last")
+                        Row(Modifier.fillMaxWidth().toggleable(profile.autoSelect, role = Role.Switch) {
+                            save(profile.copy(autoSelect = it))
+                            if (it && linked != null) AudioOutputs.choose(linked.id)
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Prefer on reconnect", Modifier.weight(1f))
+                            Switch(checked = profile.autoSelect, onCheckedChange = null)
+                        }
+                        TextButton(onClick = {
+                            link?.stopRemote()
+                            if (linked != null && state.preferred == linked.id) AudioOutputs.choose(null)
+                            save(GlassesProfile())
+                            sheet = null
+                        }) { Text("Forget audio device", color = colors.error) }
+                    }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = ::openMeta) { Text("Meta AI") }
-                FilledTonalButton(onClick = ::bluetooth) { Text("Bluetooth") }
             }
         }
     }
     mapping?.let { button ->
         PuffSheet({ mapping = null }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
-                Text(button.label, style = MaterialTheme.typography.titleLarge)
-                RemoteAction.entries.forEach { action ->
+                Text(button.gesture(), style = MaterialTheme.typography.titleLarge)
+                Hint("Resume or switch playlist picks up where you paused. While playing, it moves to another playlist, favourites first.")
+                RemoteAction.entries.sortedBy { if (it == RemoteAction.SMART) 0 else 1 }.forEach { action ->
                     Row(Modifier.fillMaxWidth().clickable {
                         save(profile.copy(bindings = profile.bindings + (button to action)))
                         mapping = null
@@ -211,13 +324,6 @@ internal fun DevicesSection(actions: SettingsActions) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DeviceCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth(), content = content)
     }
 }
 
@@ -235,84 +341,93 @@ private fun DeviceRow(icon: Int, title: String, detail: String, action: () -> Un
     }
 }
 
+private enum class DeviceSheet(val title: String) {
+    Connect("Meta AI"), Remote("Capture button"), Audio("Glasses audio"), Controls("Button controls")
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+}
+
+internal fun RemoteKey.gesture() = when (this) {
+    RemoteKey.NEXT -> "Double tap"
+    RemoteKey.PREVIOUS -> "Triple tap"
+    RemoteKey.HOLD -> "Hold play / pause"
+}
+
+@Composable
+internal fun ButtonBindings(profile: GlassesProfile, onChoose: (RemoteKey) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Hint("Choose what happens when Android sends a media button. Meta’s Spotify Tap stays separate.")
+    RemoteKey.entries.forEach { key ->
+        val action = profile.action(key)
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onChoose(key) }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(key.gesture(), fontWeight = FontWeight.SemiBold)
+                Text(if (action == RemoteAction.SYSTEM) when (key) {
+                    RemoteKey.NEXT -> "Next song"
+                    RemoteKey.PREVIOUS -> "Previous song"
+                    RemoteKey.HOLD -> "System default"
+                } else action.label, style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+            }
+            Icon(painterResource(DowntifyIcons.ChevronRight), null, Modifier.size(18.dp))
+        }
+    }
+}
+
 @Composable
 internal fun GlassesCard(
-    state: OutputState, profile: GlassesProfile, last: String, hasMedia: Boolean,
-    choose: () -> Unit, openMeta: () -> Unit, installed: Boolean,
-    toggle: () -> Unit, route: () -> Unit, outputs: () -> Unit,
+    state: OutputState, profile: GlassesProfile, status: MetaStatus, supported: Boolean,
+    manage: () -> Unit, primary: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val device = profile.connected(state.devices)
-    val selected = device != null && device.id == state.preferred
     val playing = state.playing && device != null && state.routed == device.id
-    val failed = device != null && state.failedDevice == device.id && state.failed
-    val status = when {
-        playing -> "Playing here"
-        failed -> "Check audio output"
-        selected && state.pending -> "Switching…"
-        selected -> "Selected for playback"
-        device != null -> "Connected"
-        profile.name.isNotEmpty() -> "Disconnected"
-        else -> "Bluetooth audio"
+    val remoteOn = status.remote != RemoteState.Off
+    val detail = when {
+        status.pending -> "Waiting for Meta AI…"
+        status.remote == RemoteState.Starting -> "Starting remote…"
+        status.remote == RemoteState.Ready -> "Hold the capture button"
+        status.linked && !status.connected -> "Meta AI linked · Offline"
+        status.connected -> listOfNotNull("Meta AI linked", status.battery?.let { "$it%" }).joinToString(" · ")
+        playing -> "Playing here · Bluetooth"
+        device != null -> "Bluetooth connected"
+        profile.name.isNotEmpty() -> "Bluetooth disconnected"
+        !supported -> "Bluetooth controls"
+        else -> "Use your glasses as a remote"
     }
-    Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
-        colors.primary.copy(alpha = .18f), colors.surfaceContainer, colors.surfaceContainer)),
-        RoundedCornerShape(26.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(58.dp).background(colors.primary.copy(alpha = .14f), CircleShape),
-                contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.output_glasses), null, Modifier.size(38.dp), tint = colors.primary)
+    Surface(Modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(26.dp), color = colors.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(
+            colors.primary.copy(alpha = .16f), colors.surfaceContainer, colors.surfaceContainer))).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(58.dp).background(colors.primary.copy(alpha = .13f), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.output_glasses), null, Modifier.size(38.dp), tint = colors.primary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(status.name.ifBlank { profile.name }.ifBlank { "Meta glasses" },
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(detail, color = if (status.connected || playing) colors.primary else colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                if (status.linked) IconButton(onClick = manage) {
+                    Icon(painterResource(DowntifyIcons.Settings), "Manage Meta AI")
+                }
             }
-            Column(Modifier.weight(1f)) {
-                Text("Meta glasses", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (profile.name.isNotBlank()) Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(status, color = if (failed) colors.error else colors.primary, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        if (device != null) {
-            Button(onClick = when {
-                failed -> outputs
-                playing || selected -> toggle
-                else -> route
-            }, enabled = failed || (!state.pending && ((!selected && !playing) || hasMedia)), modifier = Modifier.fillMaxWidth()) {
+            if (status.message.isNotBlank()) Text(status.message, color = colors.error, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = primary, enabled = !status.pending, modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) {
                 Text(when {
-                    failed -> "Choose output"
-                    playing -> "Pause"
-                    !selected -> "Use glasses"
-                    !hasMedia -> "Choose a song in your library"
-                    else -> "Resume music"
+                    remoteOn -> "Stop remote"
+                    !supported -> "Bluetooth controls"
+                    !status.linked -> "Connect Meta AI"
+                    !status.connected -> "Open Meta AI"
+                    else -> "Set up remote"
                 })
             }
-            if (last.isNotBlank()) Text("Last button received · " + last, color = colors.primary, style = MaterialTheme.typography.labelLarge)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = choose, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
-                Text(if (profile.name.isBlank()) "Link glasses" else "Change")
-            }
-            OutlinedButton(onClick = openMeta, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
-                Text(if (installed) "Open Meta AI" else "Get Meta AI")
-            }
-        }
-        HorizontalDivider(color = colors.outlineVariant)
-        Text("Playback controls", fontWeight = FontWeight.SemiBold)
-        fun assigned(key: RemoteKey, standard: String) =
-            profile.action(key).takeUnless { it == RemoteAction.SYSTEM }?.label ?: standard
-        buildList {
-            add("One tap" to "Play / pause")
-            add("Two taps" to assigned(RemoteKey.NEXT, "Next"))
-            add("Three taps" to assigned(RemoteKey.PREVIOUS, "Previous"))
-            add("Swipe" to "Volume")
-            if (profile.action(RemoteKey.HOLD) != RemoteAction.SYSTEM) {
-                add("Hold play / pause" to profile.action(RemoteKey.HOLD).label)
-            }
-        }.forEach { (key, action) ->
-            Row(Modifier.fillMaxWidth()) {
-                Text(key, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                Text(action, Modifier.weight(1.3f), textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            }
-        }
-        Text("Start a song in Simply Sound, then try “Hey Meta, pause” or “Hey Meta, play”. Meta decides which app receives voice commands and which services can be the default.",
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }

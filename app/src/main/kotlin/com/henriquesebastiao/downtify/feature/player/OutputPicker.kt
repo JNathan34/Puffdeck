@@ -52,7 +52,7 @@ internal fun OutputDevice.kind(): OutputKind {
     return when {
         type == Device.TYPE_BUILTIN_SPEAKER -> OutputKind.Phone
         matches("nest hub", "home hub", "echo show", "smart display") -> OutputKind.Hub
-        matches("ray ban", "rayban", "oakley meta", "smart glasses", "meta glasses", "meta vanguard", "meta hstn") -> OutputKind.Glasses
+        matches("rb meta", "ray ban", "rayban", "oakley meta", "smart glasses", "meta glasses", "meta vanguard", "meta hstn") -> OutputKind.Glasses
         matches("projector", "nebula capsule", "freestyle") -> OutputKind.Projector
         matches("ipad", "tablet", "galaxy tab", "pixel tab") -> OutputKind.Tablet
         matches("iphone", "pixel phone", "galaxy phone", "mobile phone") || n == "phone" -> OutputKind.Phone
