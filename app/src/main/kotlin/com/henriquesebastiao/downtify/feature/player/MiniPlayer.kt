@@ -107,6 +107,7 @@ fun MiniPlayer(
             title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty(),
             subtitle = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty(),
             coverUrl = coverUrl,
+            progress = if (state.durationMs > 0) state.progress else null,
             onOpen = onOpen,
             openLabel = stringResource(R.string.player_open),
             coverModifier = coverModifier,

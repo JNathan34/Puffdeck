@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -86,6 +87,7 @@ fun MiniPlayerCard(
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
+    progress: Float? = null,
     actions: @Composable RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -95,43 +97,65 @@ fun MiniPlayerCard(
         shape = RoundedCornerShape(DowntifyShape.MiniPlayerCorner),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(horizontal = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
+        Box {
             Row(
-                Modifier
-                    .weight(1f)
-                    .clipToBounds()
-                    .then(contentModifier)
-                    .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-                    .padding(vertical = Spacing.xs),
+                Modifier.heightIn(min = MINI_PLAYER_HEIGHT).padding(horizontal = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
-                Artwork(
-                    url = coverUrl,
-                    contentDescription = null,
-                    shape = CircleShape,
-                    modifier = Modifier.size(40.dp).then(coverModifier),
-                )
-                Column(Modifier.weight(1f)) {
-                    MarqueeText(
-                        title,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .clipToBounds()
+                        .then(contentModifier)
+                        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                        .padding(vertical = Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Artwork(
+                        url = coverUrl,
+                        contentDescription = null,
+                        shape = CircleShape,
+                        modifier = Modifier.size(40.dp).then(coverModifier),
                     )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onPrimaryContainer.copy(alpha = SUBTITLE_ALPHA),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Column(Modifier.weight(1f)) {
+                        MarqueeText(
+                            title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onPrimaryContainer.copy(alpha = SUBTITLE_ALPHA),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
+            }
+            // Keep the bar stationary while the cover and title slide between songs.
+            if (progress != null) {
+                val inset = maxOf(12.dp, DowntifyShape.MiniPlayerCorner * 0.75f)
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = inset, end = inset, bottom = 1.dp)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .progressSemantics(progress)
+                        .background(scheme.onPrimaryContainer.copy(alpha = 0.22f), CircleShape),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress)
+                            .height(2.dp)
+                            .background(scheme.onPrimaryContainer, CircleShape),
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), content = actions)
         }
     }
 }
@@ -574,6 +598,7 @@ private fun PlayerPreview() {
                     coverUrl = null,
                     onOpen = {},
                     openLabel = "Open player",
+                    progress = 0.36f,
                 ) {
                     MiniPlayerButton(DowntifyIcons.Previous, "Previous", {})
                     MiniPlayerButton(DowntifyIcons.Pause, "Pause", {}, main = true, playing = true)

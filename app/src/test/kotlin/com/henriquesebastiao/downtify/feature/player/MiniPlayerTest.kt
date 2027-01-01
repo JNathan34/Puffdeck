@@ -1,5 +1,11 @@
 package com.henriquesebastiao.downtify.feature.player
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,15 +23,65 @@ import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.core.player.PlayingEpisode
 import com.henriquesebastiao.downtify.core.player.PlayingStream
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class MiniPlayerTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun progressFollowsPlaybackWithoutResizingTheCard() {
+        val state = mutableStateOf(PlayerState(track = PreviewData.tracks[1], isPlaying = true))
+        compose.setContent {
+            DowntifyTheme(groove = true, darkTheme = true) {
+                MiniPlayer(state.value, onOpen = {}, onTogglePlay = {}, modifier = Modifier.testTag("mini"))
+            }
+        }
+        val card = compose.onNodeWithTag("mini")
+        val original = card.fetchSemanticsNode().boundsInRoot
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
+
+        fun checkProgress(fraction: Float) {
+            val bar = compose.onNode(
+                SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo(fraction, 0f..1f)),
+            )
+            val bounds = bar.fetchSemanticsNode().boundsInRoot
+            assertEquals(original, card.fetchSemanticsNode().boundsInRoot)
+            assertEquals(original.center.x, bounds.center.x, 0.5f)
+            assertEquals(2f, bounds.height, 0.5f)
+            assertEquals(original.bottom - 1f, bounds.bottom, 0.5f)
+        }
+
+        compose.runOnIdle { state.value = state.value.copy(positionMs = 50_000, durationMs = 200_000) }
+        checkProgress(0.25f)
+        val bitmap = card.captureToImage().asAndroidBitmap()
+        val y = bitmap.height - 2
+        val elapsed = bitmap.getPixel(bitmap.width / 8, y)
+        val remaining = bitmap.getPixel(bitmap.width / 2, y)
+        assertNotEquals(elapsed, remaining)
+        assertNotEquals(remaining, bitmap.getPixel(bitmap.width / 2, y - 3))
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            File(dir, "mini-progress.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.runOnIdle { state.value = state.value.copy(isPlaying = false) }
+        checkProgress(0.25f)
+        compose.runOnIdle { state.value = state.value.copy(positionMs = 150_000) }
+        checkProgress(0.75f)
+        compose.runOnIdle { state.value = PlayerState(track = PreviewData.tracks[0], durationMs = 145_000) }
+        checkProgress(0f)
+    }
 
     @Test
     fun showsTheTrackAndTogglesPlayback() {
@@ -67,7 +123,7 @@ class MiniPlayerTest {
             DowntifyTheme {
                 expansion = rememberPlayerExpansion()
                 MiniPlayer(
-                    state = PlayerState(track = PreviewData.tracks[1], isPlaying = false),
+                    state = PlayerState(track = PreviewData.tracks[1], positionMs = 25_000, durationMs = 100_000),
                     onOpen = { opened++ },
                     onTogglePlay = { play++ },
                     onDevices = { output++ },
