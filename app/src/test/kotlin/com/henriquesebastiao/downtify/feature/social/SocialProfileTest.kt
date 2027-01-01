@@ -334,7 +334,7 @@ class SocialProfileTest {
         val tracks = PreviewData.tracks
         var messages = listOf(
             ChatMessage(3, false, "text", "That bass line 🎧", 1798790460000),
-            ChatMessage(2, true, "song", tracks.first().id, 1798790400000),
+            ChatMessage(2, true, "song", tracks.first().id, 1798790400000, status = "seen"),
             ChatMessage(1, false, "text", "What are you listening to?", 1798790400000),
         )
         val api = object : PuffdeckApi {
@@ -373,7 +373,10 @@ class SocialProfileTest {
         compose.onNodeWithText("On repeat 🔥").assertIsDisplayed()
         assertEquals("On repeat 🔥", messages.first().body)
         screenshot("chat")
+        compose.onNodeWithContentDescription("Sent").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Seen").assertIsDisplayed()
         compose.onNodeWithContentDescription("Attach").performClick()
+        screenshot("chat-attachments")
         compose.onNodeWithText("Photo or GIF").assertIsDisplayed()
         compose.onNodeWithText("Video").assertIsDisplayed()
         compose.onNodeWithText("Song").performClick()

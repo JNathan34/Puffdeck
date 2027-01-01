@@ -51,6 +51,8 @@ data class SocialCommand(
     val before: Long = 0,
     val roster: Int = 0,
     val foreground: Boolean = false,
+    val manualRead: Boolean = false,
+    val receipts: List<Long> = emptyList(),
 )
 
 /** Source pixel coordinates, only present while submitting a newly cropped GIF. */
@@ -103,6 +105,7 @@ data class Person(
     val preview: String = "",
     val unread: Int = 0,
     val latest: Long = 0,
+    val delivery: Long = 0,
 )
 
 @Serializable
@@ -112,6 +115,7 @@ data class ChatMessage(
     val kind: String,
     val body: String = "",
     val time: Long,
+    val status: String = "sent",
 )
 
 @Serializable

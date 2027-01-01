@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.6", "A better chat",
+        improved = "The message field sits just above the keyboard. Tap + for a compact row of photos, GIFs, videos and songs. One tick means sent, two mean delivered, and blue ticks mean seen.",
+    ),
+    VersionEntry(
         "0.11.5", "Listening now",
         added = "See who’s online and what friends are playing in Friends, chats and profiles. Change who can see your activity with Share live activity in Edit profile.",
     ),

@@ -22,6 +22,7 @@ import com.henriquesebastiao.downtify.MainActivity
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.PuffdeckApi
 import com.henriquesebastiao.downtify.core.network.SocialCommand
 import com.henriquesebastiao.downtify.core.network.SocialState
 import com.henriquesebastiao.downtify.core.network.session.Session
@@ -55,6 +56,12 @@ internal const val EXTRA_OWNER = "chat_owner"
 internal fun Session.alertOwner() = UUID.nameUUIDFromBytes(cacheOwner.toByteArray()).toString()
 
 internal data class ChatTarget(val peer: Int, val owner: String)
+
+// An inbox preview has reached this client. Only the open conversation marks it read.
+internal suspend fun PuffdeckApi.confirmDelivery(inbox: SocialState) {
+    val keys = inbox.people.map { it.delivery }.filter { it > 0 }.take(100)
+    if (keys.isNotEmpty()) command(SocialCommand("delivered", receipts = keys))
+}
 
 /** Only opaque delivery markers are kept locally. Dismissing an alert does not mark chat read. */
 internal class FriendNotifications(private val context: Context) {
@@ -207,8 +214,12 @@ class SocialAlerts @Inject constructor(
             val owner = sessions.current ?: return@withLock false
             if (foreground || !notices.enabled()) return@withLock false
             try {
-                val result = factory.puffdeck(owner.baseUrl).command(SocialCommand("room_inbox"))
-                if (!foreground) update(owner, result)
+                val api = factory.puffdeck(owner.baseUrl)
+                val result = api.command(SocialCommand("room_inbox"))
+                if (sessions.current == owner) {
+                    if (!foreground) update(owner, result)
+                    api.confirmDelivery(result)
+                }
                 true
             } catch (cancelled: CancellationException) {
                 throw cancelled

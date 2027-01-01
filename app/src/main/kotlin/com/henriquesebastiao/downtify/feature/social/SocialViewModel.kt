@@ -266,6 +266,13 @@ class SocialViewModel @Inject constructor(
         invitations = inbox.invitations
         presence = inbox.presence.associateBy { it.id }
         alerts.update(owner, inbox)
+        try {
+            api.confirmDelivery(inbox)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The next inbox response will include any outstanding acknowledgements.
+        }
     }
 
     fun decline(roomId: String) = submit("Couldn’t decline this invitation.", forRoom = true) {
