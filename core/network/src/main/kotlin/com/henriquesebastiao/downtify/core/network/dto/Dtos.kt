@@ -273,6 +273,17 @@ data class PlaylistSharing(
 )
 
 @Serializable
+data class PlaylistBatchesDto(val playlists: List<PlaylistBatchDto> = emptyList())
+
+@Serializable
+data class PlaylistBatchDto(
+    @SerialName("playlist_name") val name: String = "",
+    @SerialName("downloaded_count") val downloaded: Int = 0,
+    @SerialName("expected_count") val expected: Int = 0,
+    @SerialName("active_in_queue") val active: Int = 0,
+)
+
+@Serializable
 data class PlaylistDto(
     val name: String,
     val liked: Boolean = false,

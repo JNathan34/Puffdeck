@@ -34,6 +34,12 @@ data class Playlist(
     val favorite: Boolean = false,
     val displayName: String = "",
     val favoriteSupported: Boolean = false,
+    val importProgress: PlaylistImport? = null,
 ) {
     val title: String get() = displayName.ifBlank { name }
+}
+
+/** Server import progress. Independent of membership and offline copies on this phone. */
+data class PlaylistImport(val downloaded: Int, val total: Int, val active: Boolean) {
+    val fraction: Float get() = (downloaded.toFloat() / total).coerceIn(0f, 1f)
 }

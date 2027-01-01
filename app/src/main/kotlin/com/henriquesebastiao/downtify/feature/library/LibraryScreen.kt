@@ -44,7 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -90,7 +90,8 @@ import com.henriquesebastiao.downtify.ui.common.TrackItem
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.artistSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
-import com.henriquesebastiao.downtify.ui.common.songsCount
+import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
+import com.henriquesebastiao.downtify.ui.common.playlistCount
 
 /** Where the library can navigate to. */
 data class LibraryNavigation(
@@ -110,6 +111,10 @@ fun LibraryRoute(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (state.tab == LibraryTab.Playlists) {
+        WatchPlaylistImports(state.playlists.any { it.playlist.importProgress?.active == true },
+            state.refreshing, viewModel::checkImports)
+    }
     LibraryScreen(
         state = state,
         navigation = navigation,
@@ -154,8 +159,8 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
+        LibraryRefresh(
+            syncing = state.refreshing,
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding).padding(top = Spacing.xs),
         ) {
@@ -421,7 +426,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                     CoverCard(
                         title = item.playlist.title,
                         tiles = item.tiles,
-                        subtitle = songsCount(item.playlist.trackIds.size),
+                        subtitle = playlistCount(item.playlist, compact = true),
                         coverUrl = covers.playlist(item.playlist, null, 300),
                         onClick = { navigation.onPlaylist(item.playlist.name) },
                         placeholderIcon = DowntifyIcons.Playlist,
@@ -436,7 +441,8 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                     CoverItem(
                         title = item.playlist.title,
                         tiles = item.tiles,
-                        subtitle = songsCount(item.playlist.trackIds.size),
+                        subtitle = playlistCount(item.playlist),
+                        subtitleLines = 2,
                         coverUrl = covers.playlist(item.playlist, null, 150),
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         compact = true,

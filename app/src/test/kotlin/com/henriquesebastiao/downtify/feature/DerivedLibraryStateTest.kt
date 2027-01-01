@@ -123,7 +123,7 @@ class DerivedLibraryStateTest {
         val offline = mockk<OfflineRepository>()
         every { offline.state } returns MutableStateFlow(null)
         playlists.value = listOf(Playlist("Mix", false, "", listOf("a", "b")))
-        val playlist = CollectionViewModel(SavedStateHandle(mapOf("name" to "Mix")), repository, player, offline)
+        val playlist = CollectionViewModel(SavedStateHandle(mapOf("name" to "Mix")), repository, player, offline, mockk())
         val artist = ArtistViewModel(SavedStateHandle(mapOf("artistId" to "artist")), repository, player)
         viewModels.put("playlist", playlist)
         viewModels.put("artist", artist)

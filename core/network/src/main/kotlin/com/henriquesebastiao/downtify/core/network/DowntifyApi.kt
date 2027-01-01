@@ -89,6 +89,7 @@ interface DowntifyApi {
     ): Response<LibraryPageDto>
 
     @GET("api/v1/playlists")
+    @retrofit2.http.Headers("Cache-Control: no-cache")
     suspend fun playlists(): List<PlaylistDto>
 
     @POST("api/v1/playlists")

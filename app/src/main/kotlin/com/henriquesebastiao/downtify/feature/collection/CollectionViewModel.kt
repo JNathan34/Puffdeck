@@ -62,7 +62,12 @@ class CollectionViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val player: PlayerController,
     private val offline: OfflineRepository,
+    private val sync: com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator,
 ) : ViewModel() {
+    val syncStatus = library.syncStatus
+    fun refresh() = sync.requestSync(refresh = true)
+    fun checkImports() = sync.requestSync()
+
     private val albumId: String? = savedState["albumId"]
     private val playlistName: String? = savedState["name"]
     private val kind = when {

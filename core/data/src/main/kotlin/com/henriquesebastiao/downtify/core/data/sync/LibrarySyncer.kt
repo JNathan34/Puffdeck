@@ -41,10 +41,11 @@ sealed interface SyncOutcome {
 class LibrarySyncer(private val store: LibraryLocalStore, private val remote: LibraryRemote) {
     private val mutex = Mutex()
 
-    suspend fun sync(serverId: String, refresh: Boolean = false): SyncOutcome = mutex.withLock {
+    suspend fun sync(serverId: String, refresh: Boolean = false, full: Boolean = false): SyncOutcome = mutex.withLock {
         val state = store.syncState()
-        val since = if (state != null && state.serverId == serverId) state.cursor else 0L
+        val since = if (!full && state != null && state.serverId == serverId) state.cursor else 0L
         val page = remote.changes(since, refresh) ?: return SyncOutcome.Unchanged
+        check(!full || page.full) { "Server did not return a complete library" }
         if (page.full || since == 0L) {
             store.replaceAll(serverId, page.tracks, page.cursor)
             SyncOutcome.Replaced(page.tracks.size)

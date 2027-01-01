@@ -79,7 +79,7 @@ import com.henriquesebastiao.downtify.ui.common.TrackItem
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.artistSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
-import com.henriquesebastiao.downtify.ui.common.songsCount
+import com.henriquesebastiao.downtify.ui.common.playlistCount
 
 data class SearchNavigation(
     val onAlbum: (String) -> Unit = {},
@@ -356,7 +356,7 @@ private fun Results(
                     subtitle = stringResource(
                         R.string.album_subtitle,
                         stringResource(R.string.search_kind_playlist),
-                        songsCount(playlist.trackIds.size),
+                        playlistCount(playlist, compact = true),
                     ),
                     coverUrl = covers.playlist(playlist, null, ServerUrls.COVER_SMALL),
                     tiles = remember(playlist, state.library) {

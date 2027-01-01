@@ -14,6 +14,7 @@ import com.henriquesebastiao.downtify.core.network.dto.LyricsDto
 import com.henriquesebastiao.downtify.core.network.dto.MeResponse
 import com.henriquesebastiao.downtify.core.network.dto.PlaybackActivityRequest
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistDto
+import com.henriquesebastiao.downtify.core.network.dto.PlaylistBatchesDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodeDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastEpisodesDto
 import com.henriquesebastiao.downtify.core.network.dto.PodcastPlaybackRequest
@@ -37,6 +38,10 @@ import retrofit2.http.Query
  * (the contract only says devices may use them), so what they answer is read leniently.
  */
 interface WebApi {
+    @GET("api/playlists/batches")
+    @retrofit2.http.Headers("Cache-Control: no-cache")
+    suspend fun playlistBatches(): PlaylistBatchesDto
+
     @GET("api/finder/search")
     suspend fun findArtists(@Query("query") query: String, @Query("limit") limit: Int): JsonObject
 

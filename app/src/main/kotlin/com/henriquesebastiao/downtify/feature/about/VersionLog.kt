@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.23", "Playlist progress",
+        improved = "See how many songs have downloaded on the server. Pull down in a playlist to refresh its tracks and progress. Active imports update while you watch.",
+    ),
+    VersionEntry(
         "0.11.22", "Compact downloads",
         improved = "Storage usage and your limit sit together. Smaller covers and tighter rows fit more downloads on screen. Server details take up less space too.",
     ),

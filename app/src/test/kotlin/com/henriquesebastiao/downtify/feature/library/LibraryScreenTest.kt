@@ -42,6 +42,21 @@ class LibraryScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    @Test
+    fun playlistProgressUpdatesInListAndGrid() {
+        val playlist = com.henriquesebastiao.downtify.core.model.Playlist("Night Mix", false, "", emptyList(),
+            importProgress = com.henriquesebastiao.downtify.core.model.PlaylistImport(382, 871, true))
+        var state by mutableStateOf(LibraryUiState(loading = false, tab = LibraryTab.Playlists,
+            playlists = listOf(PlaylistItem(playlist, null))))
+        compose.setContent {
+            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), {}, {}, { _, _ -> }) }
+        }
+        compose.onNodeWithText("382 of 871 downloaded").assertIsDisplayed()
+        state = state.copy(layout = com.henriquesebastiao.downtify.core.data.settings.LibraryLayout.Grid,
+            playlists = listOf(PlaylistItem(playlist.copy(importProgress = playlist.importProgress!!.copy(downloaded = 383)), null)))
+        compose.onNodeWithText("383 / 871 downloaded").assertIsDisplayed()
+    }
+
     private fun songsState() = LibraryUiState(
         loading = false,
         tab = LibraryTab.Songs,

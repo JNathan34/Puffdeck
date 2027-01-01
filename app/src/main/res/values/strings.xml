@@ -297,6 +297,12 @@
     <string name="downloads_options">Options for %1$s</string>
     <string name="downloads_remove">Remove from this phone</string>
     <string name="downloads_downloaded">Downloaded</string>
+    <string name="playlist_progress">%1$d of %2$d downloaded</string>
+    <string name="playlist_playable">%1$d playable in this playlist</string>
+    <string name="playlist_progress_short">%1$d / %2$d downloaded</string>
+    <string name="playlist_import_active">Downloading</string>
+    <string name="playlist_import_idle">Incomplete</string>
+    <string name="playlist_import_done">Complete</string>
     <string name="collection_download">Download</string>
     <string name="collection_downloading">Downloading %1$d of %2$d</string>
     <string name="collection_on_phone">On this phone</string>

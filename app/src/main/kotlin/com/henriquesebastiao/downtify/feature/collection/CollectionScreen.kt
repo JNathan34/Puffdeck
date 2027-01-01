@@ -36,6 +36,11 @@ import com.henriquesebastiao.downtify.ui.common.mosaicIds
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
+import com.henriquesebastiao.downtify.core.data.library.SyncStatus
+import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
+import com.henriquesebastiao.downtify.ui.common.playlistCount
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -100,6 +105,11 @@ fun CollectionRoute(
     onJam: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
+    if (state.kind == CollectionKind.Playlist) {
+        WatchPlaylistImports(state.playlist?.importProgress?.active == true,
+            syncStatus == SyncStatus.Syncing, viewModel::checkImports)
+    }
     val share = LocalShare.current
     var confirmRemove by remember { mutableStateOf(false) }
     val download: () -> Unit = { if (state.offline.kept) confirmRemove = true else viewModel.toggleOffline() }
@@ -128,6 +138,8 @@ fun CollectionRoute(
         ),
         modifier = modifier,
         onOptions = { state.playlist?.let { viewModel.tools.open(PlaylistPanel.Menu, it.name) } },
+        onRefresh = viewModel::refresh,
+        refreshing = syncStatus == SyncStatus.Syncing,
         onShare = { share(MusicShare.collection(state)) },
     )
 }
@@ -149,6 +161,8 @@ fun CollectionScreen(
     trackActions: TrackActions = TrackActions(),
     onOptions: () -> Unit = {},
     onShare: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    refreshing: Boolean = false,
 ) {
     val covers = LocalCoverUrls.current
     val coverUrl = state.playlist?.let { covers.playlist(it, state.coverTrackId, ServerUrls.COVER_LARGE) }
@@ -196,51 +210,57 @@ fun CollectionScreen(
                 modifier = Modifier.padding(padding),
             )
 
-            else -> Box(Modifier.fillMaxSize().padding(padding)) {
-                LazyColumn(
-                    state = list,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    item(key = "header") {
-                        CoverTheme(seedUrl) {
-                            Header(
-                                state,
-                                title,
-                                coverUrl,
-                                appSurface,
-                                onArtist,
-                                onPlayOrPause,
-                                onCycleMode,
-                                onToggleOffline,
-                                onShare,
+            else -> {
+                val content: @Composable BoxScope.() -> Unit = {
+                    LazyColumn(
+                        state = list,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        item(key = "header") {
+                            CoverTheme(seedUrl) {
+                                Header(
+                                    state,
+                                    title,
+                                    coverUrl,
+                                    appSurface,
+                                    onArtist,
+                                    onPlayOrPause,
+                                    onCycleMode,
+                                    onToggleOffline,
+                                    onShare,
+                                )
+                            }
+                        }
+                        itemsIndexed(state.tracks, key = { i, t -> "$i:${t.id}" }) { index, track ->
+                            TrackItem(
+                                track = track,
+                                onClick = { onPlay(index) },
+                                number = if (state.kind == CollectionKind.Album) {
+                                    track.trackNumber.takeIf { it > 0 } ?: (index + 1)
+                                } else {
+                                    null
+                                },
+                                coverUrl = covers.track(track.id.takeIf { track.hasCover }, ServerUrls.COVER_SMALL),
+                                isCurrent = track.id == state.currentTrackId && state.isCurrentContext,
+                                isPlaying = state.isPlaying,
+                                isLiked = track.id in state.likedIds,
+                                downloaded = track.id in state.offline.downloadedIds,
+                                actions = trackActions,
+                                compact = true,
+                                containerColor = Color.Transparent,
+                                modifier = Modifier.widthIn(max = CONTENT_WIDTH).padding(horizontal = Spacing.screen),
                             )
                         }
                     }
-                    itemsIndexed(state.tracks, key = { i, t -> "$i:${t.id}" }) { index, track ->
-                        TrackItem(
-                            track = track,
-                            onClick = { onPlay(index) },
-                            number = if (state.kind == CollectionKind.Album) {
-                                track.trackNumber.takeIf { it > 0 } ?: (index + 1)
-                            } else {
-                                null
-                            },
-                            coverUrl = covers.track(track.id.takeIf { track.hasCover }, ServerUrls.COVER_SMALL),
-                            isCurrent = track.id == state.currentTrackId && state.isCurrentContext,
-                            isPlaying = state.isPlaying,
-                            isLiked = track.id in state.likedIds,
-                            downloaded = track.id in state.offline.downloadedIds,
-                            actions = trackActions,
-                            compact = true,
-                            containerColor = Color.Transparent,
-                            modifier = Modifier.widthIn(max = CONTENT_WIDTH).padding(horizontal = Spacing.screen),
-                        )
-                    }
+                    Scrollbar(list)
                 }
-                Scrollbar(list)
+                val body = Modifier.fillMaxSize().padding(padding)
+                if (state.kind == CollectionKind.Playlist) {
+                    LibraryRefresh(refreshing, onRefresh, body, content)
+                } else Box(body, content = content)
             }
         }
     }
@@ -312,6 +332,30 @@ private fun Header(
                 )
             }
             Details(state)
+            state.playlist?.takeIf { it.importProgress != null }?.let { playlist ->
+                val progress = checkNotNull(playlist.importProgress)
+                val label = when {
+                    progress.active -> R.string.playlist_import_active
+                    progress.downloaded < progress.total -> R.string.playlist_import_idle
+                    else -> R.string.playlist_import_done
+                }
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(playlistCount(playlist), style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onPrimaryContainer, modifier = Modifier.padding(end = 8.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
+                }
+                LinearProgressIndicator(
+                    progress = { progress.fraction },
+                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                    color = scheme.onPrimaryContainer,
+                    trackColor = scheme.onPrimaryContainer.copy(alpha = 0.16f),
+                    drawStopIndicator = {},
+                )
+            }
         }
         Actions(state, title, onPlayOrPause, onCycleMode, onToggleOffline, onShare)
     }
@@ -336,7 +380,10 @@ private fun Details(state: CollectionUiState) {
     val duration = if (minutes >= 60) {
         "${minutes / 60} h " + stringResource(R.string.minutes_short, minutes % 60)
     } else stringResource(R.string.minutes_short, minutes)
-    val labels = listOf(state.year, songsCount(state.tracks.size), duration).filter { it.isNotBlank() }
+    val count = if (state.playlist?.importProgress?.let { it.downloaded != state.tracks.size } == true) {
+        stringResource(R.string.playlist_playable, state.tracks.size)
+    } else songsCount(state.tracks.size)
+    val labels = listOf(state.year, count, duration).filter { it.isNotBlank() }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),

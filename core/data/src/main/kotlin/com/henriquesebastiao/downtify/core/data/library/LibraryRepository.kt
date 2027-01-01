@@ -34,6 +34,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import com.henriquesebastiao.downtify.core.model.PlaylistImport
+import com.henriquesebastiao.downtify.core.network.session.Session
+import com.henriquesebastiao.downtify.core.network.session.cacheOwner
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -71,8 +77,15 @@ class LibraryRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, null)
 
+    // Keep the server's transient queue state out of the offline playlist database.
+    private val imports = MutableStateFlow<Pair<String, Map<String, PlaylistImport>>?>(null)
+    private val syncMutex = Mutex()
+    private val playlistMutex = Mutex()
     val playlists: StateFlow<List<Playlist>> = db.playlists().observeAll()
-        .map { rows -> rows.map { it.toModel() } }
+        .combine(imports) { rows, current ->
+            val reports = current?.takeIf { it.first == sessions.current?.cacheOwner }?.second
+            rows.map { row -> row.toModel().copy(importProgress = reports?.get(row.name)) }
+        }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Liked track ids, most recently liked first. */
@@ -93,14 +106,33 @@ class LibraryRepository @Inject constructor(
      * to rescan its folder now (pull to refresh). Returns false when the server
      * couldn't be reached.
      */
-    suspend fun sync(refresh: Boolean = false): Boolean {
-        val session = sessions.current ?: return false
+    suspend fun sync(refresh: Boolean = false): Boolean = syncMutex.withLock {
+        val session = sessions.current ?: return@withLock false
         val api = apis.create(session.baseUrl)
         status.value = SyncStatus.Syncing
-        return try {
-            val outcome = LibrarySyncer(store, remoteFor(api)).sync(session.serverId, refresh)
+        try {
+            val syncer = LibrarySyncer(store, remoteFor(api, session))
+            val outcome = try {
+                syncer.sync(session.serverId, refresh)
+            } catch (error: java.io.IOException) {
+                // A slow folder scan must not leave the playlist and its counts frozen.
+                if (sessions.current == session) refreshPlaylists(api, session)
+                throw error
+            }
             if (outcome != SyncOutcome.Unchanged) Log.i(TAG, "Library sync: $outcome")
-            refreshPlaylists(api)
+            val lists = refreshPlaylists(api, session)
+            // A playlist can change after the track delta, or gain access to tracks
+            // older than the saved cursor. Repair missing references in one request.
+            if (refresh && sessions.current == session) {
+                val known = db.tracks().allIds().toHashSet()
+                if (lists.any { list -> list.trackIds.any { it !in known } }) {
+                    syncer.sync(session.serverId, full = true)
+                }
+            }
+            if (sessions.current != session) {
+                status.value = SyncStatus.Idle
+                return@withLock false
+            }
             refreshLikes(api)
             successful.value += 1
             status.value = SyncStatus.Idle
@@ -161,7 +193,7 @@ class LibraryRepository @Inject constructor(
                 api.resetCover(name)
             }
             check(sessions.current == session)
-            refreshPlaylists(api)
+            refreshPlaylists(api, session)
         }
     }
 
@@ -192,7 +224,7 @@ class LibraryRepository @Inject constructor(
         return try {
             api.setPlaylistFavorite(PlaylistFavoriteRequest(name, favorite))
             if (sessions.current != session) return false
-            refreshPlaylists(api)
+            refreshPlaylists(api, session)
             true
         } catch (error: CancellationException) {
             throw error
@@ -270,8 +302,8 @@ class LibraryRepository @Inject constructor(
         if (account != null) saveLyricsTiming(trackId, null) else db.lyricsOffsets().delete(trackId)
     }
 
-    private suspend fun refreshPlaylists(api: DowntifyApi) {
-        val session = sessions.current ?: return
+    private suspend fun refreshPlaylists(api: DowntifyApi, session: Session): List<PlaylistDto> = playlistMutex.withLock {
+        if (sessions.current != session) return@withLock emptyList()
         val remote = api.playlists()
         db.withTransaction {
             if (sessions.current != session) return@withTransaction
@@ -291,6 +323,19 @@ class LibraryRepository @Inject constructor(
                 },
             )
         }
+        if (sessions.current != session) return@withLock emptyList()
+        val reports = try {
+            if (remote.none { it.mine && !it.manual && !it.liked }) emptyMap()
+            else playlistImports(remote, apis.createWeb(session.baseUrl).playlistBatches().playlists)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Older servers may not expose batch summaries. Membership still synced.
+            Log.d(TAG, "Playlist progress unavailable", e)
+            emptyMap()
+        }
+        if (sessions.current == session) imports.value = session.cacheOwner to reports
+        remote
     }
 
     private suspend fun refreshLikes(api: DowntifyApi) {
@@ -303,8 +348,10 @@ class LibraryRepository @Inject constructor(
         }
     }
 
-    private fun remoteFor(api: DowntifyApi) = LibraryRemote { since, refresh ->
+    private fun remoteFor(api: DowntifyApi, session: Session) = LibraryRemote { since, refresh ->
+        check(sessions.current == session)
         val response = api.library(since, if (refresh) true else null)
+        check(sessions.current == session)
         when {
             response.code() == HTTP_NOT_MODIFIED -> null
             response.isSuccessful -> response.body()?.toModel() ?: error("Empty library response")

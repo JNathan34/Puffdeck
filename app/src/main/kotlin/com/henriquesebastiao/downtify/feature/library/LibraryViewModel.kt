@@ -115,6 +115,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun refresh() = sync.requestSync(refresh = true)
+    fun checkImports() = sync.requestSync()
 
     fun playSong(tab: LibraryTab, index: Int) {
         // Both lists can be on screen during the transition. Play the list that was tapped.

@@ -4,6 +4,15 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import com.henriquesebastiao.downtify.core.model.PlaylistImport
+import org.robolectric.annotation.GraphicsMode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.Playlist
@@ -37,6 +46,7 @@ class CollectionScreenTest {
         onCycleMode: () -> Unit = {},
         onToggleOffline: () -> Unit = {},
         onOptions: () -> Unit = {},
+        onRefresh: () -> Unit = {},
     ) {
         compose.setContent {
             DowntifyTheme {
@@ -49,9 +59,33 @@ class CollectionScreenTest {
                     onCycleMode = onCycleMode,
                     onToggleOffline = onToggleOffline,
                     onOptions = onOptions,
+                    onRefresh = onRefresh,
                 )
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun playlistShowsServerProgressAndSupportsPullToRefresh() {
+        var pulls = 0
+        val tracks = List(382) { album.tracks[it % album.tracks.size].copy(id = "track-$it") }
+        val list = Playlist("Night Mix", false, "", tracks.map { it.id },
+            importProgress = PlaylistImport(382, 871, true))
+        show(CollectionUiState(loading = false, kind = CollectionKind.Playlist, title = list.name,
+            playlist = list, tracks = tracks), onRefresh = { pulls++ })
+        compose.onNodeWithText("382 of 871 downloaded").assertIsDisplayed()
+        compose.onNodeWithText("Downloading").assertIsDisplayed()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "playlist-progress.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(1, pulls)
     }
 
     @Test
