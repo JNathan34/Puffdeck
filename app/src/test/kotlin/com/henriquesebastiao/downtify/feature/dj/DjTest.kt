@@ -24,6 +24,17 @@ import org.robolectric.annotation.GraphicsMode
 class DjTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun longChatsKeepTheFirstRequestAndRecentSongReferences() {
+        val track = PreviewData.tracks.first()
+        val lines = (0..40).map { Line("Turn " + it, it % 2 == 0, listOf(track.card())) }
+        val turns = lines.context()
+        assertEquals(12, turns.size)
+        assertEquals("Turn 0", turns.first().text)
+        assertEquals("Turn 30", turns[1].text)
+        assertEquals("listener", turns.last().role)
+        assertEquals(listOf("Kenji Aoki — Low Tide"), turns.last().songs)
+    }
+
     @Test fun picksRespectSourceAndOnlyTrustLocalIndices() {
         val tracks = PreviewData.tracks
         val library = LibrarySnapshot(tracks)
@@ -59,7 +70,7 @@ class DjTest {
         assertEquals("connect", tapped)
         state.value = DjState(linked = true)
         capture("ready")
-        compose.onNodeWithText("Describe your playlist").performTextInput("Make me a party mix")
+        compose.onNodeWithText("Ask AI DJ…").performTextInput("Make me a party mix")
         compose.onNodeWithContentDescription("Send").performClick()
         assertEquals("Make me a party mix", tapped)
         val lines = listOf(Line(tapped, true), Line("Where should I look for songs?"))
@@ -73,10 +84,51 @@ class DjTest {
         compose.onNodeWithText("Disco classics").performClick()
         assertEquals("Disco classics", tapped)
         state.value = state.value.copy(lines = state.value.lines + Line(tapped, true) + Line("A warm start and a big finish."),
-            choices = emptyList(), title = "After Hours", target = 3,
+            choices = emptyList(), title = "After Hours", target = 3, draftIndex = state.value.lines.size + 1,
             songs = PreviewData.tracks.take(3).map { Pick(it.displayTitle, it.displayArtist, it.id) })
         capture("draft")
-        compose.onNodeWithText("Create playlist").performScrollTo().performClick()
+        compose.onNodeWithText("Review playlist").performScrollTo().performClick()
+        compose.onNodeWithText("Create playlist").assertIsDisplayed().performClick()
         assertEquals("save", tapped)
+    }
+
+    @Test fun attachSearchPlayAndTypeInsteadOfTapping() {
+        val tracks = PreviewData.tracks
+        val state = mutableStateOf(DjState(linked = true, lines = listOf(
+            Line("What goes with this?", true, listOf(tracks.first().card())),
+            Line("Try these two for a late drive. Should I keep it mellow?", cards = tracks.takeLast(2).map { it.card() }),
+        ), choices = listOf("Keep it mellow", "More energy", "Make a mix")))
+        var played: Pick? = null
+        var sent = ""
+        compose.setContent {
+            DowntifyTheme(groove = true, darkTheme = true) {
+                DjContent(state.value, {}, {}, {}, { sent = it }, {}, {}, tracks,
+                    attach = { state.value = state.value.copy(attachments = listOf(it.card())) },
+                    detach = { state.value = state.value.copy(attachments = emptyList()) },
+                    play = { played = it })
+            }
+        }
+        fun capture(name: String) {
+            compose.waitForIdle()
+            System.getenv("SOUND_PREVIEWS")?.let { dir ->
+                File(dir, name + ".png").outputStream().use {
+                    compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+        }
+        capture("conversation")
+        compose.onNodeWithContentDescription("Play Midnight Atlas").performClick()
+        assertEquals(tracks.last().card(), played)
+        compose.onNodeWithContentDescription("Attach songs").performClick()
+        compose.onNodeWithText("Search songs or artists").performTextInput("Rivera")
+        compose.onNodeWithContentDescription("Select Afterglow").performClick()
+        compose.onNodeWithText("Done (1/6)").performClick()
+        compose.onNodeWithContentDescription("Detach Afterglow").assertExists()
+        compose.onNodeWithText("Ask AI DJ…").performTextInput("More like this one")
+        capture("attached")
+        compose.onNodeWithText("More like this one").performImeAction()
+        assertEquals("More like this one", sent)
+        compose.onNodeWithContentDescription("Detach Afterglow").performClick()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
     }
 }

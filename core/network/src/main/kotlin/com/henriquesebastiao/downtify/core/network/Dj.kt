@@ -10,6 +10,9 @@ interface DjApi {
 }
 
 @Serializable
+data class DjTurn(val role: String, val text: String, val songs: List<String> = emptyList())
+
+@Serializable
 data class DjRequest(
     val action: String,
     val source: String = "library",
@@ -17,10 +20,16 @@ data class DjRequest(
     val tracks: List<String> = emptyList(),
     val taste: List<String> = emptyList(),
     val personal: Boolean = true,
+    val turns: List<DjTurn> = emptyList(),
+    val draft: List<String> = emptyList(),
+    val title: String = "",
+    val sourceChosen: Boolean = false,
 )
 
 @Serializable
 data class DjReply(
+    val kind: String = "",
+    val message: String = "",
     val connected: Boolean = false,
     val busy: Boolean = false,
     val code: String = "",

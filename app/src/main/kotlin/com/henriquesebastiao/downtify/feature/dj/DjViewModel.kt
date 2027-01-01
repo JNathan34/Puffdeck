@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.dj
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +18,7 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DjReply
 import com.henriquesebastiao.downtify.core.network.DjRequest
+import com.henriquesebastiao.downtify.core.network.DjTurn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -32,7 +34,24 @@ import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 
 internal val sources = linkedMapOf("Library only" to "library", "Liked songs" to "liked", "Allow downloads" to "downloads")
-internal data class Line(val text: String, val mine: Boolean = false)
+internal const val maxAttachments = 6
+internal data class Line(
+    val text: String,
+    val mine: Boolean = false,
+    val cards: List<Pick> = emptyList(),
+    val mix: String = "",
+    val playlist: String = "",
+)
+internal fun Track.card() = Pick(displayTitle, displayArtist, id)
+private fun Pick.label() = (artist + " — " + title).take(160)
+
+internal fun List<Line>.context(): List<DjTurn> {
+    val recent = if (size > 12) take(1) + takeLast(11) else this
+    return recent.map {
+        DjTurn(if (it.mine) "listener" else "dj", it.text.take(900), it.cards.take(6).map(Pick::label))
+    }
+}
+
 internal data class Pick(val title: String, val artist: String, val id: String? = null)
 internal data class DjState(
     val linked: Boolean = false,
@@ -44,12 +63,13 @@ internal data class DjState(
     val choices: List<String> = emptyList(),
     val source: String = "",
     val personal: Boolean = true,
+    val attachments: List<Pick> = emptyList(),
+    val draftIndex: Int = -1,
+    val draftSource: String = "",
     val title: String = "",
     val songs: List<Pick> = emptyList(),
     val target: Int = 0,
-    val saved: String = "",
     val locked: Boolean = false,
-    val result: String = "",
     val retry: String = "",
 )
 
@@ -77,6 +97,7 @@ internal class DjViewModel @Inject constructor(
     private var operation: Job? = null
     private val session = checkNotNull(server.session.value)
     private val api = factory.dj(session.baseUrl)
+    val snapshot = library.library
     private var created = ""
     private var added = false
 
@@ -101,6 +122,7 @@ internal class DjViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 val reason = when ((e as? HttpException)?.code()) {
+                    422 -> "Update Simply Sound Server to use DJ chat."
                     404, 405, 503 -> "AI DJ needs a Simply Sound server with Codex enabled."
                     409 -> if (retry == "save") "That playlist name is taken. Try another." else "A DJ session is busy. Try again shortly."
                     429 -> "Give the DJ a moment and try again."
@@ -135,37 +157,67 @@ internal class DjViewModel @Inject constructor(
         }
     }
 
-    fun send(text: String) {
-        val input = text.trim().take(600)
-        if (input.isBlank() || state.busy.isNotEmpty() || !state.linked || created.isNotEmpty()) return
-        val conversation = state.lines + Line(input, true)
-        if (state.lines.isEmpty()) {
-            state = state.copy(
-                lines = conversation + Line("Where should I look for songs?"),
-                choices = sources.keys.toList(),
-            )
-            return
-        }
-        if (state.source.isEmpty()) {
-            val source = sources[input] ?: return
-            state = state.copy(lines = conversation, source = source, choices = emptyList())
-            request("ask")
-        } else {
-            state = state.copy(lines = conversation, choices = emptyList())
-            request("mix")
+    fun attach(track: Track) {
+        if (state.attachments.size < maxAttachments && track.id !in state.attachments.map { it.id }) {
+            state = state.copy(attachments = state.attachments + track.card())
         }
     }
 
+    fun detach(song: Pick) { state = state.copy(attachments = state.attachments - song) }
+
+    // Only turn links from this server into references, without sending the URL or track ID.
+    fun parseInput(text: String): String {
+        val prefix = session.baseUrl.trimEnd('/') + "/library/tracks?"
+        if (prefix !in text) return text.take(600)
+        val parsed = Regex("""https?://[^\s]+""").replace(text) { match ->
+            val link = match.value
+            if (!link.startsWith(prefix)) return@replace link
+            val id = Uri.parse(link).getQueryParameter("track")
+            val track = snapshot.value?.byId?.get(id) ?: return@replace link
+            attach(track)
+            if (state.attachments.any { it.id == id }) "" else link
+        }
+        return parsed.trimEnd().take(600)
+    }
+
+    fun send(text: String) {
+        if (state.busy.isNotEmpty() || !state.linked || created.isNotEmpty()) return
+        val input = parseInput(text).trim()
+        if (input.isBlank() && state.attachments.isEmpty()) return
+        val source = when (input.lowercase()) {
+            "library", "library only", "my library" -> "library"
+            "liked", "liked songs", "my liked songs" -> "liked"
+            "allow downloads", "downloads" -> "downloads"
+            else -> state.source.ifEmpty { if (state.choices == sources.keys.toList()) "library" else "" }
+        }
+        state = state.copy(
+            lines = state.lines + Line(input, true, state.attachments),
+            source = source, choices = emptyList(), attachments = emptyList(),
+        )
+        if (source == "liked" && library.likedIds.value.isEmpty()) {
+            askSource("You haven’t liked any songs yet. Where else should I look?")
+        } else request("chat")
+    }
+
+    private fun askSource(question: String) {
+        state = state.copy(lines = state.lines + Line(question), source = "", choices = sources.keys.toList())
+    }
+
     fun rename(title: String) { if (created.isEmpty()) state = state.copy(title = title.take(70)) }
-    fun remove(pick: Pick) { if (created.isEmpty()) state = state.copy(songs = state.songs - pick) }
+    fun remove(pick: Pick) {
+        if (created.isNotEmpty()) return
+        val songs = state.songs - pick
+        val lines = state.lines.toMutableList()
+        lines[state.draftIndex] = lines[state.draftIndex].copy(cards = songs)
+        state = state.copy(songs = songs, lines = lines)
+    }
 
     private fun request(action: String) = run(when (action) {
-        "ask" -> "Finding the right question…"
-        "mix" -> "Picking your songs…"
+        "chat" -> "DJ is thinking…"
         "connect" -> "Waiting for ChatGPT…"
         else -> "Checking connection…"
     }, action) {
-        val generate = action == "ask" || action == "mix"
+        val generate = action == "chat"
         val snapshot = library.library.value ?: LibrarySnapshot.Empty
         val likes = if (generate) library.likedIds.value else emptyList()
         val taste = mutableListOf<String>()
@@ -187,30 +239,30 @@ internal class DjViewModel @Inject constructor(
                 taste.add("Liked: " + it.displayArtist + " — " + it.displayTitle)
             }
         }
-        val candidates = if (action != "mix") emptyList() else withContext(Dispatchers.Default) {
-            val pool = if (state.source == "liked") snapshot.tracks(likes) else snapshot.tracks
-            val terms = state.lines.filter { it.mine }.flatMap { it.text.lowercase().split(' ') }.filter { it.length > 3 }.take(30)
-            pool.shuffled().sortedByDescending { track ->
+        val source = state.source.ifEmpty { "library" }
+        val chat = state
+        val candidates = if (!generate) emptyList() else withContext(Dispatchers.Default) {
+            val pool = if (source == "liked") snapshot.tracks(likes) else snapshot.tracks
+            val pinned = (chat.lines.takeLast(12).flatMap { it.cards } + chat.songs).mapNotNull { it.id }.toSet()
+            val terms = chat.lines.asReversed().filter { it.mine }.flatMap { it.text.lowercase().split(' ') }
+                .filter { it.length > 3 }.distinct().take(30)
+            pool.shuffled().map { track ->
                 val label = (track.displayArtist + " " + track.displayTitle).lowercase()
-                terms.count { it in label } + if (track.id in priority) 2 else 0
-            }.take(550)
-        }
-        if (generate && state.source != "downloads" &&
-            (snapshot.isEmpty || (state.source == "liked" && likes.isEmpty()))) {
-            state = state.copy(source = "", choices = sources.keys.toList(), error = "No songs here yet. Choose another source.")
-            return@run
-        }
-        val lines = state.lines.map { (if (it.mine) "Listener: " else "DJ: ") + it.text }
-        val messages = if (lines.size > 10) lines.take(1) + lines.takeLast(9) else lines
-        val context = if (state.songs.isEmpty()) emptyList() else state.songs.chunked(50).map { list ->
-            "Draft: " + list.joinToString { it.artist + " - " + it.title }
+                val score = when (track.id) {
+                    in pinned -> 100
+                    else -> terms.count { it in label } + if (track.id in priority) 2 else 0
+                }
+                track to score
+            }.sortedByDescending { it.second }.take(550).map { it.first }
         }
         active()
-        var reply = api.dj(DjRequest(
-            action, state.source.ifEmpty { "library" }, (messages + context).map { it.take(600) },
-            candidates.map { (it.displayArtist + " — " + it.displayTitle).take(110) },
-            taste.map { it.take(155) }, state.personal,
-        ))
+        val request = if (!generate) DjRequest(action) else DjRequest(
+            action = action, source = source, sourceChosen = chat.source.isNotEmpty(),
+            tracks = candidates.map { it.card().label() }, taste = taste.map { it.take(155) },
+            personal = chat.personal, turns = chat.lines.context(),
+            draft = chat.songs.map(Pick::label), title = chat.title,
+        )
+        var reply = api.dj(request)
         while (reply.busy) {
             state = state.copy(code = reply.code)
             delay(if (reply.code.isEmpty()) 1100 else 2200)
@@ -221,16 +273,21 @@ internal class DjViewModel @Inject constructor(
         when {
             action == "disconnect" -> state = DjState()
             action == "status" && reply.connected -> Unit
-            action == "cancel" && state.source.isNotEmpty() && state.songs.isEmpty() ->
-                state = state.copy(choices = sources.keys.toList(), source = "")
             reply.error.isNotEmpty() -> state = state.copy(error = reply.error, retry = action)
-            action == "ask" -> state = state.copy(lines = state.lines + Line(reply.question), choices = reply.options)
-            action == "mix" -> {
-                val list = picks(reply, candidates, snapshot, state.source)
-                state = state.copy(
-                    lines = state.lines + Line(reply.note), title = reply.title, songs = list, target = reply.target,
-                    error = if (list.isEmpty()) "No matches. Try changing your request." else "",
-                )
+            generate && reply.kind == "source" -> askSource("Where should I look for songs?")
+            generate -> {
+                val list = picks(reply, candidates, snapshot, source)
+                when {
+                    reply.kind == "mix" && list.isNotEmpty() -> state = state.copy(
+                        draftIndex = state.lines.size, draftSource = source,
+                        lines = state.lines + Line(reply.message, cards = list, mix = reply.title),
+                        title = reply.title, songs = list, target = reply.target, choices = reply.options,
+                    )
+                    reply.kind == "answer" -> state = state.copy(
+                        lines = state.lines + Line(reply.message, cards = list), choices = reply.options,
+                    )
+                    else -> state = state.copy(error = "No DJ reply. Try again.", retry = action)
+                }
             }
         }
     }
@@ -238,7 +295,7 @@ internal class DjViewModel @Inject constructor(
     private fun save() = run("Checking songs…", "save") {
         val list = state.songs
         val local = list.mapNotNull { it.id }
-        val wanted = list.filter { it.id == null && state.source == "downloads" }
+        val wanted = list.filter { it.id == null && state.draftSource == "downloads" }
         val matches = mutableListOf<RemoteSong>()
         for (batch in wanted.chunked(3)) {
             active()
@@ -265,6 +322,13 @@ internal class DjViewModel @Inject constructor(
             if (matches.isNotEmpty()) add(matches.distinctBy { it.id }.size.toString() + " queued for download")
             if (wanted.size > matches.size) add((wanted.size - matches.size).toString() + " unmatched")
         }
-        state = state.copy(saved = created, result = details.joinToString(" · "))
+        val lines = state.lines.toMutableList()
+        lines[state.draftIndex] = lines[state.draftIndex].copy(mix = state.title)
+        lines += Line("Saved “" + state.title + "” · " + details.joinToString(" · "), playlist = created)
+        state = state.copy(
+            lines = lines, draftIndex = -1, songs = emptyList(), title = "", locked = false, choices = emptyList(),
+        )
+        created = ""
+        added = false
     }
 }

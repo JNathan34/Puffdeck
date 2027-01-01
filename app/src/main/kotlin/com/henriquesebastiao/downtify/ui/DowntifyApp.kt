@@ -378,8 +378,10 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
         composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
-        composable<DjRoute> {
-            DjScreen(hiltViewModel(), navController::popBackStack, toPlaylist)
+        composable<DjRoute> { entry ->
+            // Keep the chat in memory across tab changes, scoped to this signed-in navigation graph.
+            val owner = remember(entry) { navController.getBackStackEntry<HomeDestination>() }
+            DjScreen(hiltViewModel(owner), navController::popBackStack, toPlaylist, social)
         }
         composable<StatsRoute> {
             ListeningStatsRoute(social, navController::popBackStack) { name, track ->
