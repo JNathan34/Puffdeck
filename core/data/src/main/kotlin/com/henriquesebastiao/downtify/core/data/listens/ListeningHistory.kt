@@ -5,7 +5,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.henriquesebastiao.downtify.core.model.Track
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.Instant
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -16,7 +18,45 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
-data class Ranking(val name: String, val plays: Int)
+// Keep the title and credit separate, including when either contains a middle dot.
+data class Ranking(val name: String, val plays: Int, val trackId: String, val artist: String = "")
+
+enum class Interval { Day, Month, Year }
+data class PlayCount(val date: LocalDate, val plays: Int)
+data class ActivitySeries(val interval: Interval, val counts: List<PlayCount>)
+
+internal fun activitySeries(plays: Map<LocalDate, Int>, days: Int, today: LocalDate): ActivitySeries {
+    val first = if (days > 0) today.minusDays(days - 1L)
+        else minOf(plays.keys.minOrNull() ?: today, today.minusDays(6))
+    val months = ChronoUnit.MONTHS.between(first.withDayOfMonth(1), today.withDayOfMonth(1))
+    val interval = when {
+        ChronoUnit.DAYS.between(first, today) < 31 -> Interval.Day
+        months < 12 -> Interval.Month
+        else -> Interval.Year
+    }
+    fun bucket(date: LocalDate) = when (interval) {
+        Interval.Day -> date
+        Interval.Month -> date.withDayOfMonth(1)
+        Interval.Year -> date.withDayOfYear(1)
+    }
+    val totals = mutableMapOf<LocalDate, Int>()
+    for ((date, count) in plays) {
+        val key = bucket(date)
+        totals[key] = (totals[key] ?: 0) + count
+    }
+    val counts = buildList {
+        var date = bucket(first)
+        while (date <= today) {
+            add(PlayCount(date, totals[date] ?: 0))
+            date = when (interval) {
+                Interval.Day -> date.plusDays(1)
+                Interval.Month -> date.plusMonths(1)
+                Interval.Year -> date.plusYears(1)
+            }
+        }
+    }
+    return ActivitySeries(interval, counts)
+}
 
 data class Listening(
     val plays: Int,
@@ -25,6 +65,7 @@ data class Listening(
     val tracks: Int,
     val topArtists: List<Ranking>,
     val topTracks: List<Ranking>,
+    val activity: ActivitySeries,
 )
 
 @Singleton
@@ -66,16 +107,35 @@ class ListeningHistory @Inject constructor(@ApplicationContext context: Context)
         ).use { if (it.moveToFirst()) it.getString(0) else null }
     }
 
+    fun reports(owner: String, days: Int) = revision.map { report(owner, days) }
+
     suspend fun report(owner: String, days: Int): Listening = withContext(Dispatchers.IO) {
-        val start = if (days == 0) 0L else LocalDate.now().minusDays(days - 1L)
-            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val args = arrayOf(owner, start.toString())
-        val source = "FROM listens WHERE owner=? AND started>=?"
-        fun top(field: String, label: String): List<Ranking> = readableDatabase.rawQuery(
-            "SELECT $label, COUNT(*) AS n $source GROUP BY $field ORDER BY n DESC, MAX(started) DESC LIMIT 10",
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val start = if (days == 0) 0L else today.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val args = arrayOf(owner, start.toString(), end.toString())
+        val source = "FROM listens WHERE owner=? AND started>=? AND started<?"
+        // SQLite takes the ungrouped values from the row with MAX(started).
+        fun top(field: String): List<Ranking> = readableDatabase.rawQuery(
+            """SELECT title, artist, song, COUNT(*) AS n, MAX(started) AS latest $source
+               GROUP BY $field ORDER BY n DESC, latest DESC, $field LIMIT 10""",
             args,
         ).use { rows ->
-            buildList { while (rows.moveToNext()) add(Ranking(rows.getString(0), rows.getInt(1))) }
+            buildList {
+                while (rows.moveToNext()) {
+                    val artist = rows.getString(1)
+                    val name = if (field == "artist") artist else rows.getString(0)
+                    add(Ranking(name, rows.getInt(3), rows.getString(2), artist))
+                }
+            }
+        }
+        val daily = mutableMapOf<LocalDate, Int>()
+        readableDatabase.rawQuery("SELECT started $source", args).use { rows ->
+            while (rows.moveToNext()) {
+                val date = Instant.ofEpochMilli(rows.getLong(0)).atZone(zone).toLocalDate()
+                daily[date] = (daily[date] ?: 0) + 1
+            }
         }
         readableDatabase.rawQuery(
             "SELECT COUNT(*), SUM(seconds), COUNT(DISTINCT artist), COUNT(DISTINCT song) $source",
@@ -84,7 +144,7 @@ class ListeningHistory @Inject constructor(@ApplicationContext context: Context)
             row.moveToFirst()
             Listening(
                 row.getInt(0), row.getLong(1), row.getInt(2), row.getInt(3),
-                top("artist", "artist"), top("song", "title || ' · ' || artist"),
+                top("artist"), top("song"), activitySeries(daily, days, today),
             )
         }
     }

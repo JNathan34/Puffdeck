@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -26,12 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,12 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
-import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.model.RecentContext
-import com.henriquesebastiao.downtify.core.data.listens.Listening
-import com.henriquesebastiao.downtify.core.data.listens.Ranking
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
@@ -70,7 +64,6 @@ fun SocialScreen(
     openProfile: (Int) -> Unit = {},
     onRecent: (RecentContext) -> Unit = {},
 ) {
-    var days by rememberSaveable { mutableIntStateOf(30) }
     val recent by model.recents.collectAsStateWithLifecycle()
     val library by model.library.collectAsStateWithLifecycle()
     if (page == DrawerDestination.Friends) {
@@ -88,28 +81,17 @@ fun SocialScreen(
         }
     }
 
-    fun refresh() {
-        when (page) {
-            DrawerDestination.Stats -> model.loadStats(days)
-            else -> Unit
-        }
-    }
     DisposableEffect(page) {
         onDispose { if (page == DrawerDestination.Rooms) model.clearRoomMessage() }
     }
-    LaunchedEffect(page, days) {
+    LaunchedEffect(page) {
         snapshotFlow { model.busy }.first { !it }
         if (page != DrawerDestination.Rooms) model.clearMessage()
-        refresh()
     }
     SoundScaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            PageHeader(stringResource(page.label), onBack = back, backLabel = stringResource(R.string.action_back)) {
-                if (page == DrawerDestination.Stats) {
-                    CircleButton(DowntifyIcons.Refresh, stringResource(R.string.action_retry), ::refresh, enabled = !model.busy)
-                }
-            }
+            PageHeader(stringResource(page.label), onBack = back, backLabel = stringResource(R.string.action_back))
         },
     ) { insets ->
         LazyColumn(
@@ -131,19 +113,6 @@ fun SocialScreen(
                             onRecent(entry)
                         }
                     }
-                }
-                DrawerDestination.Stats -> {
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for ((period, label) in listOf(7 to "7 days", 30 to "30 days", 0 to "All time")) {
-                                FilterChip(
-                                    selected = period == days, onClick = { days = period }, enabled = !model.busy,
-                                    label = { Text(label) }, shape = CircleShape,
-                                )
-                            }
-                        }
-                    }
-                    model.stats?.let { report -> item { StatsCard(report) } }
                 }
                 DrawerDestination.Rooms -> {
                     val room = model.room
@@ -240,35 +209,5 @@ internal fun MusicRow(title: String, subtitle: String, cover: String?, click: ()
                 Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
             }
         }
-    }
-}
-
-@Composable
-internal fun StatsCard(report: Listening) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text("${report.seconds / 3600}h ${report.seconds / 60 % 60}m", style = MaterialTheme.typography.headlineLarge)
-            Text("${report.plays} plays · ${report.tracks} songs · ${report.artists} artists")
-        }
-    }
-    Text("On this phone · Estimated time from counted library plays", style = MaterialTheme.typography.bodySmall)
-    if (report.plays == 0) Text("No counted plays in this period.")
-    RankingList("Top artists", report.topArtists)
-    RankingList("Top songs", report.topTracks)
-}
-
-@Composable
-private fun RankingList(title: String, entries: List<Ranking>) {
-    if (entries.isEmpty()) return
-    Heading(title)
-    for (entry in entries.take(10)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(entry.name, Modifier.weight(1f))
-            Text(entry.plays.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        }
-        LinearProgressIndicator(
-            progress = { entry.plays.toFloat() / entries.first().plays.coerceAtLeast(1) },
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }

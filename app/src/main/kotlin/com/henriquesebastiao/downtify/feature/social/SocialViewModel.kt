@@ -20,6 +20,11 @@ import com.henriquesebastiao.downtify.core.network.SocialCommand
 import com.henriquesebastiao.downtify.core.network.SocialState
 import com.henriquesebastiao.downtify.core.network.SocialProfile
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -44,8 +49,6 @@ class SocialViewModel @Inject constructor(
     val library = repository.library
     val recents = recent.recents(24).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val playback = player.state
-    var stats by mutableStateOf<Listening?>(null)
-        private set
     var mine by mutableStateOf<SocialProfile?>(null)
         private set
     var visiting by mutableStateOf<Pair<Int, SocialProfile>?>(null)
@@ -77,7 +80,6 @@ class SocialViewModel @Inject constructor(
                     mine = null
                     visiting = null
                     roomMessage = ""
-                    stats = null
                     friends = null
                     message = ""
                 }
@@ -156,10 +158,13 @@ class SocialViewModel @Inject constructor(
         message = ""
     }
 
-    fun loadStats(days: Int) = submit("Could not read the listening history on this phone.") {
-        stats = null
-        stats = history.report(checkNotNull(server.session.value).playbackOwner, days)
-    }
+    // Local listening activity must not wait for a network request in Friends or Rooms.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun listeningStats(days: Int) = server.session.map { it?.playbackOwner }.distinctUntilChanged()
+        .flatMapLatest { owner ->
+            if (owner == null) flowOf(null)
+            else history.reports(owner, days).onStart<Listening?> { emit(null) }
+        }
 
     internal fun friendApi() = api
 

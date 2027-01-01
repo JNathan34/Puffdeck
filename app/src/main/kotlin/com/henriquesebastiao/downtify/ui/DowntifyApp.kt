@@ -122,6 +122,7 @@ import com.henriquesebastiao.downtify.ui.navigation.SearchRoute as SearchDestina
 import com.henriquesebastiao.downtify.ui.navigation.SettingsRoute as SettingsDestination
 import com.henriquesebastiao.downtify.ui.navigation.ShowRoute as ShowDestination
 import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
+import com.henriquesebastiao.downtify.feature.social.ListeningStatsRoute
 import com.henriquesebastiao.downtify.feature.social.SocialScreen
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
@@ -378,7 +379,13 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
         composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
-        composable<StatsRoute> { SocialScreen(DrawerDestination.Stats, social, navController::popBackStack) }
+        composable<StatsRoute> {
+            ListeningStatsRoute(social, navController::popBackStack) { name, track ->
+                navController.navigate(CatalogArtistRoute(
+                    name = name, libraryId = track?.artistId.orEmpty(), songTitle = track?.displayTitle.orEmpty(),
+                ))
+            }
+        }
         composable<RecentsRoute> {
             SocialScreen(DrawerDestination.Recents, social, navController::popBackStack) {
                 navController.navigate(routeFor(it))
