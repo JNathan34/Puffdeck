@@ -37,6 +37,13 @@ data class SocialCommand(
     val before: Long = 0,
 )
 
+/** Source pixel coordinates, only present while submitting a newly cropped GIF. */
+@Serializable
+data class BannerCrop(
+    val left: Int, val top: Int, val width: Int, val height: Int,
+    val fullWidth: Int, val fullHeight: Int,
+)
+
 @Serializable
 data class SocialProfile(
     val name: String = "",
@@ -44,6 +51,7 @@ data class SocialProfile(
     val bio: String = "",
     val avatar: String = "",
     val banner: String = "",
+    val bannerCrop: BannerCrop? = null,
     val anthem: String = "",
     val friends: Int = 0,
     val pins: List<String>? = null,

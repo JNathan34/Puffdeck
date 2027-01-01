@@ -138,7 +138,8 @@ class SocialViewModel @Inject constructor(
                     in accessErrors -> if (feature.isEmpty()) fallback else {
                         socialAccessMessage(status, true, feature)
                     }
-                    413 -> "The server could not accept this photo. Try a smaller image."
+                    413 -> "Try a smaller picture or a shorter GIF with fewer frames."
+                    429 -> "The server is busy. Try saving again in a moment."
                     422 -> if (forRoom) fallback else "Check your profile details and photos, then try again."
                     409 -> "This room is full or already in use."
                     else -> fallback

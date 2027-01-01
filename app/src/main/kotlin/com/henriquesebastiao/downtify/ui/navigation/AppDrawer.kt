@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -167,7 +168,7 @@ private fun AppDrawerSheet(
                 .padding(horizontal = Spacing.screen, vertical = if (compact) Spacing.md else Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.md else Spacing.xl),
         ) {
-            DrawerProfile(synced, onProfile, compact)
+            DrawerProfile(synced, onProfile, compact, !drawerState.isClosed || drawerState.isAnimationRunning)
             DrawerSection(stringResource(R.string.drawer_social), social, selected, onSelect)
             DrawerSection(stringResource(R.string.drawer_music), music, selected, onSelect)
         }
@@ -182,7 +183,7 @@ private fun AppDrawerSheet(
 }
 
 @Composable
-private fun DrawerProfile(synced: SocialProfile?, onProfile: (() -> Unit)?, compact: Boolean) {
+private fun DrawerProfile(synced: SocialProfile?, onProfile: (() -> Unit)?, compact: Boolean, visible: Boolean) {
     val local = LocalProfile.current
     val name = local.username.ifBlank { stringResource(R.string.profile_name) }
     val colors = MaterialTheme.colorScheme
@@ -192,7 +193,9 @@ private fun DrawerProfile(synced: SocialProfile?, onProfile: (() -> Unit)?, comp
         color = colors.surfaceContainer,
     ) {
         Column {
-            ProfileBanner(synced, Modifier.fillMaxWidth().height(if (compact) 56.dp else 92.dp).clipToBounds())
+            // A closed ModalDrawerSheet stays composed. Detach its GIF so it stops drawing frames.
+            val banner = Modifier.fillMaxWidth().height(if (compact) 56.dp else 92.dp).clipToBounds()
+            if (visible) ProfileBanner(synced, banner) else Spacer(banner)
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = if (compact) Spacing.sm else Spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md),

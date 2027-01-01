@@ -47,6 +47,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.SocialProfile
+import com.henriquesebastiao.downtify.core.network.BannerCrop
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import kotlinx.coroutines.CancellationException
@@ -56,9 +57,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun Photo(encoded: String, label: String) {
-    val bytes = remember(encoded) { runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull() }
-    AsyncImage(bytes, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+private fun Photo(encoded: String, label: String, crop: BannerCrop? = null) {
+    val bytes = if (encoded.length < 180_000) {
+        remember(encoded) { runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull() }
+    } else key(encoded) {
+        produceState<ByteArray?>(null) {
+            value = withContext(Dispatchers.Default) {
+                runCatching { Base64.decode(encoded, Base64.DEFAULT) }.getOrNull()
+            }
+        }.value
+    }
+    if (bytes == null) return
+    if (crop == null) AsyncImage(bytes, label, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    else AnimatedBanner(bytes, crop, label)
 }
 
 @Composable
@@ -76,8 +87,9 @@ internal fun ProfileBanner(profile: SocialProfile?, modifier: Modifier) {
     val tint = MaterialTheme.colorScheme.primary
     val shade = MaterialTheme.colorScheme.tertiary
     Box(modifier.background(Color(0xFF091618))) {
-        if (profile != null && profile.banner.isNotBlank()) Photo(profile.banner, "Profile banner")
-        else Canvas(Modifier.fillMaxSize()) {
+        if (profile != null && profile.banner.isNotBlank()) {
+            Photo(profile.banner, "Profile banner", profile.bannerCrop)
+        } else Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
             drawRect(Brush.linearGradient(listOf(tint.copy(.58f), shade.copy(.24f), Color.Transparent)))
@@ -290,6 +302,8 @@ internal fun ProfileContent(
                 source = withContext(Dispatchers.IO) { readPhoto(resolver, uri, banner) }
             } catch (cancel: CancellationException) {
                 throw cancel
+            } catch (_: LargeBanner) {
+                photoError = "Try a smaller GIF. Banners can be up to 8 MB and 2 megapixels, with a maximum side of 2048 pixels."
             } catch (_: Exception) {
                 photoError = "Could not open this picture. Try a different photo."
             } finally {
@@ -302,8 +316,8 @@ internal fun ProfileContent(
             loading = true
             scope.launch {
                 try {
-                    val data = withContext(Dispatchers.Default) { Base64.encodeToString(photo.jpeg(crop), Base64.NO_WRAP) }
-                    draft = if (banner) draft?.copy(banner = data) else draft?.copy(avatar = data)
+                    val data = withContext(Dispatchers.Default) { photo.encoded(crop) }
+                    draft = if (banner) draft?.copy(banner = data, bannerCrop = photo.gifCrop(crop)) else draft?.copy(avatar = data)
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (_: Exception) {
@@ -383,7 +397,7 @@ internal fun ProfileContent(
                     }
                     item {
                         ProfileHero(current, editing, own, !loading && !busy, editImage = { isBanner, clear ->
-                            if (clear) draft = if (isBanner) current.copy(banner = "") else current.copy(avatar = "")
+                            if (clear) draft = if (isBanner) current.copy(banner = "", bannerCrop = null) else current.copy(avatar = "")
                             else {
                                 banner = isBanner
                                 choose.launch("image/*")

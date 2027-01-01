@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.39", "Animated profile banners",
+        added = "Choose a GIF with the banner pencil. Preview it while you crop, then see it loop on your profile and in the side menu.",
+    ),
+    VersionEntry(
         "0.10.38", "Your personal AI DJ",
         added = "Connect ChatGPT from AI DJ in the side menu. Choose your sources, refine the mix and review up to 100 songs before saving.",
     ),

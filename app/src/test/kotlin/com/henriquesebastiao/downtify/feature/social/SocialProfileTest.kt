@@ -55,6 +55,35 @@ class SocialProfileTest {
     }
 
     @Test
+    fun gifBannerPreservesAnimationAndSendsThePreviewRectangle() {
+        // Same two-frame, partial-update fixture as the server's test_banner.py.
+        val gif = "R0lGODlhKAAYAIEAAP////8AAAAAAAAAACH/C05FVFNDQVBFMi4wAwECAAAh/gdwcml2YXRlACH5BAAKAAAALAAAAAAoABgAAAhNAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDM+DMCxo8ePHymCHDlSJMmTHE2iJKlyJciWLj3CjJlyIs2XGnPq3Mmzp8+fQIM6DAgAIfkEASAAAgAsFAAIABQACACB////AAD/AAAAAAAACBcAAwgcSLCgwYMIEypcyLChw4cQIx4MCAA7"
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val source = java.io.File.createTempFile("banner", ".dat", context.cacheDir)
+        try {
+            source.writeBytes(android.util.Base64.decode(gif, android.util.Base64.DEFAULT))
+            val uri = android.net.Uri.fromFile(source)
+            val photo = readPhoto(context.contentResolver, uri, banner = true)
+            val crop = Crop(zoom = 2f, x = 1f, y = .5f)
+            val submitted = me.copy(banner = photo.encoded(crop), bannerCrop = photo.gifCrop(crop))
+            val request = SocialCommand("update_profile", profile = submitted)
+            val wire = NetworkJson.encodeToString(SocialCommand.serializer(), request)
+            val received = checkNotNull(NetworkJson.decodeFromString(SocialCommand.serializer(), wire).profile)
+            assertEquals(gif, received.banner)
+            assertEquals(BannerCrop(20, 8, 20, 8, 40, 24), received.bannerCrop)
+            assertEquals(null, readPhoto(context.contentResolver, uri, banner = false).gif)
+            var accepted = false
+            compose.setContent {
+                DowntifyTheme(darkTheme = true) { ProfileCrop(photo, false, {}) { accepted = true } }
+            }
+            compose.onNodeWithText("Use GIF").assertIsDisplayed().performClick()
+            assertEquals(true, accepted)
+        } finally {
+            source.delete()
+        }
+    }
+
+    @Test
     fun cropPreviewMatchesExportAndPinsRemainCompatible() {
         val bitmap = android.graphics.Bitmap.createBitmap(900, 300, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
