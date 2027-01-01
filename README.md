@@ -31,7 +31,9 @@ Already have a username but no email? Select **No email yet? Use username** at l
 
 ## On your phone
 
-- **Home** opens on All. Swipe left or right to move between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there. Jump back in shows up to two albums and four songs from your account’s counted plays. It stays hidden until you have listened to music. Discover stays in the All feed.
+- **Home** opens on All. Swipe left or right to move between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there. Jump back in puts the two playlists you played most recently first, then your recent songs. Recent albums fill unused playlist slots. Only your own playback history appears here.
+  - **Trending now** shows the Deezer global chart when available. Tap a song to open its catalogue details. **Your top songs this week** ranks your own plays over the last seven days. Tap a track to play from that position in the list.
+  - **Discover** opens artist profiles, **Similar tracks** starts a search from a song you choose, and **Your shows** opens subscribed podcasts. Pull down to refresh the chart and shows.
 - **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
 - **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. Use + to create a playlist and choose songs, or open a song’s menu to add it to a playlist you can edit. Albums, artists and playlists use compact rows by default and keep your saved layout and sort order.
 - **Animated banners** are available under Edit profile. Tap the banner pencil, choose a GIF, drag or zoom and tap Use GIF, then Save. GIFs loop on your profile and in the drawer. The server accepts up to 8 MiB, 180 frames, 2,048 pixels per side, 2 megapixels per frame and 60 megapixels in total. Photos still work as before.

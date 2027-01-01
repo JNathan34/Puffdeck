@@ -48,7 +48,7 @@ Left for later:
 
 ## Phase 4 — Discover and podcasts — done
 
-There's no board for these in the design canvas, so they follow the existing screens' style (Material 3, the same list rows, cards and carousels). Both are reached from two cards under "Recently added" on Home — the four tabs stay as designed — and only when the server's `capabilities` say it has them.
+There's no board for these in the design canvas, so they follow the existing screens' style (Material 3, the same list rows, cards and carousels). Both are available through Home carousels when the server supports them. Compact shortcuts keep them accessible when previews are unavailable.
 
 Shipped:
 

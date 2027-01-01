@@ -73,8 +73,8 @@ class AccountSync @Inject constructor(
             }
         }
 
-    internal fun values(kind: String): Flow<List<String>> = combine(sessions.session, changes) { session, _ ->
-        session?.let { read(it, kind) }.orEmpty()
+    internal fun values(kind: String, owner: String? = null): Flow<List<String>> = combine(sessions.session, changes) { session, _ ->
+        session?.takeIf { owner == null || it.accountOwner == owner }?.let { read(it, kind) }.orEmpty()
     }.distinctUntilChanged().flowOn(Dispatchers.IO)
 
     internal fun read(session: Session, kind: String): List<String> {

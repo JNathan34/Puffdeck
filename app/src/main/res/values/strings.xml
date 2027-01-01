@@ -57,6 +57,10 @@
     <string name="home_syncing">Syncing with %1$s…</string>
     <string name="home_jump_back_in">Jump back in</string>
     <string name="home_recently_added">Recently added</string>
+    <string name="home_trending">Trending now</string>
+    <string name="home_week">Your top songs this week</string>
+    <string name="home_similar_hint">Pick a song to find more like it</string>
+    <string name="home_chart_source">Deezer global chart</string>
     <string name="home_see_all">See all</string>
     <string name="home_empty_title">Your library is empty</string>
     <string name="home_empty_body">Music you download on the server shows up here. Pull down to check again.</string>

@@ -365,6 +365,9 @@ private fun AppNavHost(
                 onOpenPodcasts = { navController.navigate(PodcastsDestination) },
                 onShow = { navController.navigate(ShowDestination(it)) },
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },
+                onFindSimilar = { navController.navigate(SimilarRoute(it.displayArtist, it.displayTitle)) },
+                onSearch = { navController.navigate(SearchQueryRoute(it)) },
+                onArtist = { navController.navigate(CatalogArtistRoute(it.id, it.name, it.coverUrl)) },
             )
         }
         val searchNavigation = SearchNavigation(

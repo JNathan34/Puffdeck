@@ -14,7 +14,7 @@ import org.json.JSONObject
 /** Recently opened contexts follow the listener, independently of counted plays. */
 @Singleton
 class RecentsRepository @Inject constructor(private val account: AccountSync) {
-    fun recents(limit: Int = 6): Flow<List<RecentContext>> = account.values("recent").map { rows ->
+    fun recents(limit: Int = 6, owner: String? = null): Flow<List<RecentContext>> = account.values("recent", owner).map { rows ->
         rows.take(limit).mapNotNull { value ->
             runCatching {
                 val row = JSONObject(value)

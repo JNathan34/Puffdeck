@@ -6,13 +6,27 @@ import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.model.DiscoverArtists
 import com.henriquesebastiao.downtify.core.model.DiscoverCollections
 import com.henriquesebastiao.downtify.core.model.DiscoverInput
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.model.RemoteSong
+import com.henriquesebastiao.downtify.core.network.CatalogJson
 import com.henriquesebastiao.downtify.core.network.ApiFactory
+import kotlinx.serialization.json.JsonObject
 import com.henriquesebastiao.downtify.core.network.dto.BlockArtistRequest
 import com.henriquesebastiao.downtify.core.network.dto.DiscoverRequest
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
 import javax.inject.Inject
 import javax.inject.Singleton
 import retrofit2.HttpException
+
+data class Chart(val tracks: List<RemoteSong> = emptyList(), val artists: List<RemoteArtist> = emptyList())
+
+internal fun parseChart(data: JsonObject): Chart {
+    // Library-only servers return a local catalogue at this endpoint, not chart positions.
+    val tracks = CatalogJson.similarTracks(data)
+        .filter { it.id.startsWith("deezer-") && it.title.isNotBlank() && it.artist.isNotBlank() }
+        .distinctBy { it.id }
+    return Chart(tracks, CatalogJson.artists(data))
+}
 
 /**
  * Artists, albums and playlists suggested from the library (`/api/discover…`).
@@ -25,6 +39,10 @@ class DiscoverRepository @Inject constructor(
     private val apis: ApiFactory,
     private val library: LibraryRepository,
 ) {
+    suspend fun chart(): ServerResult<Chart> = callServer(sessions, apis) { api ->
+        parseChart(api.chart(15))
+    }
+
     /** Suggested artists, best first. Empty until the library is synced. */
     suspend fun artists(): ServerResult<DiscoverArtists> {
         val seeds = seeds()

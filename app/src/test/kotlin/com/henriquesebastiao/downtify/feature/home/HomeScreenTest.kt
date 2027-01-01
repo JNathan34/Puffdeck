@@ -71,24 +71,35 @@ class HomeScreenTest {
     }
 
     @Test
-    fun topRowsRankAlbumsByTotalAndSongsIndividually() {
-        val albums = PreviewData.albums
-        val first = albums.first().tracks
-        val other = albums.last().tracks.first()
-        val picks = topPicks(albums, mapOf(other.id to 8L, first[0].id to 6L, first[1].id to 5L))
-        assertEquals(listOf(albums.first().id, albums.last().id), picks.take(2).map { it.refId })
-        assertEquals(5, picks.size)
+    fun twoLatestDistinctPlaylistsLeadEvenWhenTheyAreNotFavourites() {
+        val tracks = PreviewData.tracks
+        val lists = PreviewData.playlists + PreviewData.playlists.first().copy(name = "Third", favorite = true)
+        fun played(name: String, time: Long) = RecentContext(PlaybackContextType.Playlist, name, "Old title", null, time)
+        val history = listOf(played("Third", 1), played(lists[0].name, 5), played(lists[1].name, 9),
+            played(lists[1].name, 8), played("Deleted", 20))
+        val picks = recentPicks(PreviewData.albums, tracks, lists, history)
+        assertEquals(listOf(lists[1].name, lists[0].name), picks.take(2).map { it.refId })
+        assertEquals(lists[1].title, picks.first().title)
+        assertEquals(tracks.take(4).map { it.id }, picks.drop(2).map { it.refId })
+        assertTrue(picks.take(2).all { it.type == PlaybackContextType.Playlist })
         assertTrue(picks.drop(2).all { it.type == PlaybackContextType.Songs })
-        assertEquals(other.id, picks[2].refId)
-        assertEquals(3, picks.drop(2).map { it.refId }.distinct().size)
+        var opened: RecentContext? = null
+        show(state.copy(jumpBackIn = picks, recentPlaylists = lists), onOpenRecent = { opened = it })
+        compose.onNodeWithText(lists[1].title).performClick()
+        assertEquals(picks.first(), opened)
     }
 
     @Test fun jumpBackInNeverFillsWithUnplayedMusic() {
         val albums = PreviewData.albums
         val song = albums.first().tracks.first()
-        assertTrue(topPicks(albums, emptyMap()).isEmpty())
-        assertTrue(topPicks(albums, mapOf("absent" to 5L, song.id to 0L)).isEmpty())
-        assertEquals(listOf(albums.first().id, song.id), topPicks(albums, mapOf(song.id to 1L)).map { it.refId })
+        val lists = PreviewData.playlists
+        assertTrue(recentPicks(albums, emptyList(), lists, emptyList()).isEmpty())
+        val entry = RecentContext(PlaybackContextType.Playlist, lists.first().name, "", null, 25)
+        assertEquals(listOf(entry.refId), recentPicks(albums, emptyList(), lists, listOf(entry)).map { it.refId })
+        assertEquals(listOf(entry.refId, song.albumId, song.id),
+            recentPicks(albums, listOf(song, song), lists, listOf(entry)).map { it.refId })
+        assertEquals(listOf(song.albumId, song.id),
+            recentPicks(albums, listOf(song), emptyList(), listOf(entry)).map { it.refId })
     }
 
     @Test
@@ -252,7 +263,7 @@ class HomeScreenTest {
 
     @Test
     fun newListenerWithAFullLibraryHasNoJumpBackSection() {
-        show(state.copy(jumpBackIn = topPicks(PreviewData.albums, emptyMap())))
+        show(state.copy(jumpBackIn = recentPicks(PreviewData.albums, emptyList(), PreviewData.playlists, emptyList())))
         compose.onNodeWithText("Jump back in").assertDoesNotExist()
         compose.onNodeWithText("Recently added").assertIsDisplayed()
     }

@@ -2,6 +2,17 @@ package com.henriquesebastiao.downtify.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.henriquesebastiao.downtify.core.data.ServerResult
+import com.henriquesebastiao.downtify.core.data.discover.Chart
+import com.henriquesebastiao.downtify.core.data.discover.DiscoverRepository
+import com.henriquesebastiao.downtify.core.data.podcasts.PodcastsRepository
+import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
+import com.henriquesebastiao.downtify.core.model.PodcastShow
+import com.henriquesebastiao.downtify.core.model.Track
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
 import com.henriquesebastiao.downtify.core.data.listens.accountOwner
@@ -34,7 +45,12 @@ data class HomeUiState(
     val loading: Boolean = true,
     val serverName: String = "",
     val status: ServerStatus = ServerStatus.Streaming,
-    /** "Jump back in": only songs and albums this listener has played. */
+    val recentPlaylists: List<Playlist> = emptyList(),
+    val weekly: List<Track> = emptyList(),
+    val seeds: List<Track> = emptyList(),
+    val chart: Chart = Chart(),
+    val shows: List<PodcastShow> = emptyList(),
+    /** Only playback from the active account belongs in Jump back in. */
     val jumpBackIn: List<RecentContext> = emptyList(),
     val recentlyAdded: List<Album> = emptyList(),
     val favoritePlaylists: List<Playlist> = emptyList(),
@@ -57,41 +73,103 @@ internal fun Album.isAudiobook() = tracks.any { track ->
             track.file.replace('\\', '/').split('/').dropLast(1).any { it.isBookLabel() })
 }
 
-internal fun topPicks(albums: List<Album>, counts: Map<String, Long>): List<RecentContext> {
-    val played = counts.filterValues { it > 0L }
-    if (played.isEmpty()) return emptyList()
-    val topAlbums = albums.map { album -> album to album.tracks.sumOf { played[it.id] ?: 0L } }
-        .filter { it.second > 0 }.sortedByDescending { it.second }.take(2).map { it.first }
-    val tracks = albums.flatMap { it.tracks }.associateBy { it.id }
-    val songs = played.entries.sortedByDescending { it.value }.mapNotNull { tracks[it.key] }.take(4)
-    return buildList {
-        topAlbums.forEach { add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0)) }
-        songs.forEach { add(RecentContext(PlaybackContextType.Songs, it.id, it.displayTitle, it.id, 0)) }
+internal fun recentPicks(
+    albums: List<Album>,
+    songs: List<Track>,
+    playlists: List<Playlist>,
+    contexts: List<RecentContext>,
+): List<RecentContext> {
+    val available = playlists.filterNot { it.liked || it.title.substringBeforeLast(".m3u").isBookLabel() }
+        .associateBy { it.name }
+    val picks = contexts.asSequence().filter { it.type == PlaybackContextType.Playlist }
+        .sortedByDescending { it.playedAt }.distinctBy { it.refId }
+        .mapNotNull { recent ->
+            val list = available[recent.refId] ?: return@mapNotNull null
+            if (list.trackIds.isEmpty()) return@mapNotNull null
+            recent.copy(title = list.title, coverTrackId = list.trackIds.first())
+        }.take(2).toMutableList()
+    if (picks.size < 2) {
+        val byAlbum = albums.associateBy { it.id }
+        songs.asSequence().mapNotNull { byAlbum[it.albumId] }.distinctBy { it.id }.take(2 - picks.size).forEach {
+            picks.add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0))
+        }
     }
+    songs.distinctBy { it.id }.take(6 - picks.size).forEach {
+        picks.add(RecentContext(PlaybackContextType.Songs, it.id, it.displayTitle, it.id, 0))
+    }
+    return picks
 }
+
+private data class ListeningPicks(
+    val owner: String? = null,
+    val contexts: List<RecentContext> = emptyList(),
+    val songs: List<String> = emptyList(),
+    val weekly: List<String> = emptyList(),
+)
+
+private data class FeedKey(val owner: String?, val chart: Boolean, val podcasts: Boolean, val refresh: Int)
+private data class Feed(val owner: String?, val chart: Chart = Chart(), val shows: List<PodcastShow> = emptyList())
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val player: PlayerController,
     history: ListeningHistory,
-    server: ServerRepository,
+    recent: RecentsRepository,
+    discover: DiscoverRepository,
+    podcasts: PodcastsRepository,
+    private val server: ServerRepository,
     private val sync: SyncCoordinator,
 ) : ViewModel() {
 
+    private val refreshes = MutableStateFlow(0)
+
+    // Metadata only. Start the two requests independently and keep local Home usable offline.
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val feed = combine(server.session, server.serverInfo, server.connection, refreshes) { session, info, connection, refresh ->
+        val online = session != null && connection != ConnectionState.DifferentServer && connection != ConnectionState.Unreachable
+        FeedKey(session?.accountOwner, online && info?.capabilities?.discover == true,
+            online && info?.capabilities?.podcasts == true, refresh)
+    }.distinctUntilChanged().flatMapLatest { key ->
+        val chart = flow {
+            emit(Chart())
+            if (key.chart) (discover.chart() as? ServerResult.Ok)?.let { emit(it.value) }
+        }
+        val shows = flow {
+            emit(emptyList<PodcastShow>())
+            if (key.podcasts) (podcasts.shows() as? ServerResult.Ok)?.let { emit(it.value.distinctBy { show -> show.id }.take(12)) }
+        }
+        combine(chart, shows) { music, series -> Feed(key.owner, music, series) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(300_000L, replayExpirationMillis = 0), Feed(null))
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val listens = combine(server.session, refreshes) { session, refresh -> session?.accountOwner to refresh }
+        .distinctUntilChanged().flatMapLatest { (owner, _) ->
+            if (owner == null) return@flatMapLatest flowOf(ListeningPicks())
+            combine(recent.recents(limit = 24, owner = owner), history.reports(owner, 7).map { report ->
+                history.recentSongs(owner) to report.topTracks.map { it.trackId }
+            }) { contexts, (songs, weekly) -> ListeningPicks(owner, contexts, songs, weekly) }
+        }.onStart { emit(ListeningPicks()) }
+
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.playlists, ::Pair),
-        server.session.flatMapLatest { session ->
-            val owner = session?.accountOwner
-            val counts = if (owner == null) flowOf(emptyMap()) else history.counts(owner).onStart { emit(emptyMap()) }
-            counts.map { owner to it }
-        },
+        listens,
+        feed,
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-    ) { (snapshot, playlists), (owner, counts), syncStatus, (connection, session, info) ->
+    ) { (snapshot, playlists), listening, remote, syncStatus, (connection, session, info) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val (books, music) = newest.partition { it.isAudiobook() }
+        val owner = session?.accountOwner
+        val personal = listening.takeIf { owner != null && it.owner == owner } ?: ListeningPicks()
+        val bookIds = books.mapTo(hashSetOf()) { it.id }
+        fun musicTrack(id: String) = snapshot?.byId?.get(id)?.takeUnless {
+            it.albumId in bookIds || it.file.endsWith(".m4b", ignoreCase = true)
+        }
+        val latest = personal.songs.mapNotNull(::musicTrack)
+        val picks = recentPicks(music, latest, playlists, personal.contexts)
+        val listIds = picks.filter { it.type == PlaybackContextType.Playlist }.map { it.refId }.toSet()
+        val extras = remote.takeIf { it.owner == owner && owner != null }
         HomeUiState(
             loading = snapshot == null,
             serverName = session?.serverName.orEmpty().ifBlank { session?.baseUrl?.substringAfter("://").orEmpty() },
@@ -101,7 +179,13 @@ class HomeViewModel @Inject constructor(
                 connection == ConnectionState.Unreachable || syncStatus is SyncStatus.Failed -> ServerStatus.Unreachable
                 else -> ServerStatus.Streaming
             },
-            jumpBackIn = if (session?.accountOwner == owner) topPicks(music, counts) else emptyList(),
+            jumpBackIn = picks,
+            recentPlaylists = playlists.filter { it.name in listIds },
+            weekly = personal.weekly.mapNotNull(::musicTrack),
+            seeds = (latest.asSequence() + music.asSequence().mapNotNull { it.tracks.firstOrNull() })
+                .filter { it.displayArtist.isNotBlank() }.distinctBy { it.displayArtist.lowercase() }.take(12).toList(),
+            chart = extras?.chart ?: Chart(),
+            shows = extras?.shows.orEmpty(),
             music = music,
             books = books,
             bookPlaylists = playlists.filter { !it.liked && it.title.substringBeforeLast(".m3u").isBookLabel() },
@@ -122,8 +206,17 @@ class HomeViewModel @Inject constructor(
         if (index >= 0) player.play(songs, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
     }
 
-    /** Pull to refresh: the server rescans its folder, then the app syncs. */
-    fun refresh() = sync.requestSync(refresh = true)
+    fun playWeekly(track: Track) {
+        val songs = uiState.value.weekly
+        val index = songs.indexOfFirst { it.id == track.id }
+        if (index >= 0) player.play(songs, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
+    }
+
+    /** Pull to refresh also updates the chart, podcasts and seven-day window. */
+    fun refresh() {
+        refreshes.update { it + 1 }
+        sync.requestSync(refresh = true)
+    }
 
     private companion object {
         const val RECENTLY_ADDED_SIZE = 12

@@ -103,6 +103,9 @@ interface WebApi {
     suspend fun setPodcastPlayback(@Path("id") episodeId: Long, @Body body: PodcastPlaybackRequest): PodcastEpisodeDto
 
     /** Slow the first time: the server asks Deezer for the library's artists. Use a patient client. */
+    @GET("api/discover/chart")
+    suspend fun chart(@Query("limit") limit: Int): JsonObject
+
     @POST("api/discover")
     suspend fun discover(@Body body: DiscoverRequest): DiscoverArtistsDto
 

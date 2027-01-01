@@ -70,7 +70,8 @@ class AccountSyncTest {
                 assertTrue(account.sync(a))
                 assertEquals("Bearer alice", server.takeRequest().headers["Authorization"])
                 assertEquals(mapOf("one" to 1L), history.counts(a.accountOwner).first())
-                assertEquals("Record", RecentsRepository(account).recents().first().single().title)
+                assertEquals("Record", RecentsRepository(account).recents(owner = a.accountOwner).first().single().title)
+                assertTrue(RecentsRepository(account).recents(owner = b.accountOwner).first().isEmpty())
                 history.record(a.accountOwner, "offline", 40, song)
                 paired.value = b
                 assertEquals(ListenFlusher.Result.Done, reporter.flush())

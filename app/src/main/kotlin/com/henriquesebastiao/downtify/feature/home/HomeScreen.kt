@@ -17,19 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
@@ -50,11 +41,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.Velocity
 import com.henriquesebastiao.downtify.ui.navigation.LocalDrawerEdge
 import kotlinx.coroutines.launch
 import androidx.compose.ui.semantics.Role
@@ -91,19 +78,19 @@ import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
-import com.henriquesebastiao.downtify.core.designsystem.component.SectionHeader
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.Album
+import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import com.henriquesebastiao.downtify.core.network.ServerUrls
-import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.PlaylistArtwork
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.EmptyMediaCollection
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
@@ -126,6 +113,9 @@ fun HomeRoute(
     onOpenPodcasts: () -> Unit,
     onShow: (Long) -> Unit,
     onOpenSimilar: () -> Unit,
+    onFindSimilar: (Track) -> Unit,
+    onSearch: (String) -> Unit,
+    onArtist: (RemoteArtist) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -145,6 +135,10 @@ fun HomeRoute(
         onOpenSimilar,
         onOpenMenu = onOpenMenu,
         onShow = onShow,
+        onSearch = onSearch,
+        onArtist = onArtist,
+        onFindSimilar = onFindSimilar,
+        onWeekly = viewModel::playWeekly,
     )
 }
 
@@ -162,6 +156,10 @@ fun HomeScreen(
     onOpenSimilar: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
     onShow: (Long) -> Unit = {},
+    onSearch: (String) -> Unit = {},
+    onArtist: (RemoteArtist) -> Unit = {},
+    onFindSimilar: (Track) -> Unit = {},
+    onWeekly: (Track) -> Unit = {},
 ) {
     val pager = rememberPagerState { HomeFilter.entries.size }
     val covers = LocalCoverUrls.current
@@ -278,26 +276,8 @@ fun HomeScreen(
                         }
                     }
                     if (!state.loading && filter == HomeFilter.All) {
-                        if (state.showDiscover && !state.libraryEmpty) {
-                            item(key = "discover") {
-                                Shortcut(DowntifyIcons.Explore, stringResource(R.string.home_shortcut_discover),
-                                    stringResource(R.string.home_shortcut_discover_body), onOpenDiscover)
-                            }
-                        }
-                        if (state.showPodcasts) {
-                            item(key = "podcasts") {
-                                Shortcut(DowntifyIcons.Podcasts, stringResource(R.string.home_shows),
-                                    stringResource(R.string.home_shortcut_podcasts_body), onOpenPodcasts)
-                            }
-                        }
-                        item(key = "shortcuts") {
-                            Shortcut(
-                                icon = DowntifyIcons.Graphic,
-                                title = stringResource(R.string.home_shortcut_similar),
-                                body = stringResource(R.string.home_shortcut_similar_body),
-                                onClick = onOpenSimilar,
-                            )
-                        }
+                        homeShelves(state, onOpenDiscover, onOpenSimilar, onOpenPodcasts, onFindSimilar,
+                            onSearch, onArtist, onWeekly, onShow)
                     }
                 }
             }
@@ -392,30 +372,11 @@ private fun HomePill(title: String, active: Boolean, modifier: Modifier, onClick
 }
 
 @Composable
-private fun Shortcut(icon: Int, title: String, body: String, onClick: () -> Unit) {
-    SectionCard(
-        icon = icon,
-        title = title,
-        onClick = onClick,
-        trailing = {
-            Icon(
-                painterResource(DowntifyIcons.ChevronRight),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
-    ) {
-        Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
 private fun HomeAccess(state: HomeUiState, onOpen: (RecentContext) -> Unit) {
     val favorites = state.favoritePlaylists.map { playlist ->
         RecentContext(PlaybackContextType.Playlist, playlist.name, playlist.title, playlist.trackIds.firstOrNull(), 0)
     }
-    val playlists = state.favoritePlaylists.associateBy { it.name }
+    val playlists = (state.favoritePlaylists + state.recentPlaylists).associateBy { it.name }
     BoxWithConstraints {
         val columns = 2
         val recentTitle = stringResource(R.string.home_jump_back_in)
@@ -518,12 +479,11 @@ private fun QuickAccessTile(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Artwork(
-                url = if (playlist != null) {
-                    covers.playlist(playlist, playlist.trackIds.firstOrNull())
-                } else {
-                    covers.track(entry.coverTrackId, ServerUrls.COVER_SMALL)
-                },
+            if (playlist != null) {
+                PlaylistArtwork(playlist.trackIds.take(4), covers.playlist(playlist, null),
+                    DowntifyShape.ArtworkThumb, Modifier.size(40.dp), ServerUrls.COVER_SMALL)
+            } else Artwork(
+                url = covers.track(entry.coverTrackId, ServerUrls.COVER_SMALL),
                 contentDescription = null,
                 shape = if (entry.type == PlaybackContextType.Artist) CircleShape else DowntifyShape.ArtworkThumb,
                 placeholderIcon = when (entry.type) {
@@ -546,72 +506,10 @@ private fun QuickAccessTile(
     }
 }
 
-// Keep excess drag and fling distance at the ends of the album row out of the pager.
-private object AlbumRowScroll : NestedScrollConnection {
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
-        Offset(available.x, 0f)
-
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity) =
-        Velocity(available.x, 0f)
-}
-
-@Composable
-private fun RecentlyAdded(albums: List<Album>, onOpenAlbum: (String) -> Unit, onSeeAll: () -> Unit) {
-    val covers = LocalCoverUrls.current
-    Column(Modifier.padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        SectionHeader(
-            stringResource(R.string.home_recently_added),
-            actionLabel = stringResource(R.string.home_see_all),
-            onAction = onSeeAll,
-        )
-        val scroll = rememberLazyListState()
-        val background = MaterialTheme.colorScheme.background
-        LazyRow(
-            state = scroll,
-            // Keep the gutters inside the scroll target so an edge drag cannot open the drawer.
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            modifier = Modifier.fillMaxWidth().nestedScroll(AlbumRowScroll).graphicsLayer {
-                compositingStrategy = CompositingStrategy.Offscreen
-            }.drawWithCache {
-                val inset = Spacing.screen.toPx()
-                val width = inset + minOf(Spacing.xxl.toPx(), size.width / 4)
-                val edge = Size(width, size.height)
-                val clear = background.copy(alpha = 0f)
-                val left = Brush.horizontalGradient(listOf(background, clear), startX = inset, endX = width)
-                val right = Brush.horizontalGradient(listOf(clear, background), startX = size.width - width, endX = size.width - inset)
-                val rtl = layoutDirection == LayoutDirection.Rtl
-                onDrawWithContent {
-                    drawContent()
-                    val fadeLeft = if (rtl) scroll.canScrollForward else scroll.canScrollBackward
-                    val fadeRight = if (rtl) scroll.canScrollBackward else scroll.canScrollForward
-                    if (fadeLeft) {
-                        drawRect(left, size = edge, blendMode = BlendMode.DstOut)
-                    }
-                    if (fadeRight) {
-                        drawRect(right, topLeft = Offset(size.width - width, 0f), size = edge, blendMode = BlendMode.DstOut)
-                    }
-                }
-            },
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            items(albums, key = { it.id }) { album ->
-                CoverCard(
-                    title = album.title,
-                    subtitle = albumSubtitle(album),
-                    coverUrl = covers.track(album.coverTrackId),
-                    onClick = { onOpenAlbum(album.id) },
-                    shape = DowntifyShape.Artwork,
-                    modifier = Modifier.width(132.dp),
-                )
-            }
-        }
-    }
-}
-
 private val previewState = HomeUiState(
     loading = false,
     serverName = "nas.local",
-    jumpBackIn = topPicks(PreviewData.albums, emptyMap()),
+    jumpBackIn = recentPicks(PreviewData.albums, PreviewData.tracks, emptyList(), emptyList()),
     recentlyAdded = PreviewData.albums,
     showDiscover = true,
     showPodcasts = true,
