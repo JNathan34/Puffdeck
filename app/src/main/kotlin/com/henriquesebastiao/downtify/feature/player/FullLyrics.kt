@@ -40,6 +40,7 @@ internal fun FullLyrics(
     state: PlayerState,
     controls: NowPlayingActions,
     modifier: Modifier,
+    canControl: Boolean,
     onExit: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -117,7 +118,7 @@ internal fun FullLyrics(
                     }
                     if (wide) Spacer(Modifier.weight(1f))
                     else Box(Modifier.weight(1f).fillMaxWidth().edgeFade()) { content() }
-                    LyricsTransport(state, controls, compact = compact || wide)
+                    if (canControl) LyricsTransport(state, controls, compact = compact || wide)
                 }
                 if (wide) {
                     Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.6f).fillMaxHeight().edgeFade()) {

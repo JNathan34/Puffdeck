@@ -40,6 +40,10 @@ class RemotePlayback @Inject constructor(
      */
     suspend fun play(songs: List<RemoteSong>, startIndex: Int, from: PlaybackContext): Boolean {
         val song = songs.getOrNull(startIndex) ?: return false
+        if (player.inRoom) {
+            player.playCatalogInRoom(song, from)
+            return true
+        }
         if (song.durationSeconds > MAX_STREAM_SECONDS) return false
         mutableResolving.value = song.id
         val videoId = catalog.streamVideoId(song)

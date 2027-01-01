@@ -74,7 +74,6 @@ internal fun Album.isAudiobook() = tracks.any { track ->
 }
 
 internal fun recentPicks(
-    albums: List<Album>,
     songs: List<Track>,
     playlists: List<Playlist>,
     contexts: List<RecentContext>,
@@ -88,13 +87,7 @@ internal fun recentPicks(
             if (list.trackIds.isEmpty()) return@mapNotNull null
             recent.copy(title = list.title, coverTrackId = list.trackIds.first())
         }.take(2).toMutableList()
-    if (picks.size < 2) {
-        val byAlbum = albums.associateBy { it.id }
-        songs.asSequence().mapNotNull { byAlbum[it.albumId] }.distinctBy { it.id }.take(2 - picks.size).forEach {
-            picks.add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0))
-        }
-    }
-    songs.distinctBy { it.id }.take(6 - picks.size).forEach {
+    songs.distinctBy { it.id }.take(4).forEach {
         picks.add(RecentContext(PlaybackContextType.Songs, it.id, it.displayTitle, it.id, 0))
     }
     return picks
@@ -167,7 +160,7 @@ class HomeViewModel @Inject constructor(
             it.albumId in bookIds || it.file.endsWith(".m4b", ignoreCase = true)
         }
         val latest = personal.songs.mapNotNull(::musicTrack)
-        val picks = recentPicks(music, latest, playlists, personal.contexts)
+        val picks = recentPicks(latest, playlists, personal.contexts)
         val listIds = picks.filter { it.type == PlaybackContextType.Playlist }.map { it.refId }.toSet()
         val extras = remote.takeIf { it.owner == owner && owner != null }
         HomeUiState(

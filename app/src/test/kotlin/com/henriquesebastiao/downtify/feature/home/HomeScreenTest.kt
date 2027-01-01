@@ -77,7 +77,7 @@ class HomeScreenTest {
         fun played(name: String, time: Long) = RecentContext(PlaybackContextType.Playlist, name, "Old title", null, time)
         val history = listOf(played("Third", 1), played(lists[0].name, 5), played(lists[1].name, 9),
             played(lists[1].name, 8), played("Deleted", 20))
-        val picks = recentPicks(PreviewData.albums, tracks, lists, history)
+        val picks = recentPicks(tracks, lists, history)
         assertEquals(listOf(lists[1].name, lists[0].name), picks.take(2).map { it.refId })
         assertEquals(lists[1].title, picks.first().title)
         assertEquals(tracks.take(4).map { it.id }, picks.drop(2).map { it.refId })
@@ -93,13 +93,14 @@ class HomeScreenTest {
         val albums = PreviewData.albums
         val song = albums.first().tracks.first()
         val lists = PreviewData.playlists
-        assertTrue(recentPicks(albums, emptyList(), lists, emptyList()).isEmpty())
+        assertTrue(recentPicks(emptyList(), lists, emptyList()).isEmpty())
         val entry = RecentContext(PlaybackContextType.Playlist, lists.first().name, "", null, 25)
-        assertEquals(listOf(entry.refId), recentPicks(albums, emptyList(), lists, listOf(entry)).map { it.refId })
-        assertEquals(listOf(entry.refId, song.albumId, song.id),
-            recentPicks(albums, listOf(song, song), lists, listOf(entry)).map { it.refId })
-        assertEquals(listOf(song.albumId, song.id),
-            recentPicks(albums, listOf(song), emptyList(), listOf(entry)).map { it.refId })
+        assertEquals(listOf(entry.refId), recentPicks(emptyList(), lists, listOf(entry)).map { it.refId })
+        assertEquals(listOf(entry.refId, song.id),
+            recentPicks(listOf(song, song), lists, listOf(entry)).map { it.refId })
+        assertEquals(4, recentPicks(PreviewData.tracks, emptyList(), emptyList()).size)
+        assertEquals(listOf(song.id),
+            recentPicks(listOf(song), emptyList(), listOf(entry)).map { it.refId })
     }
 
     @Test
@@ -263,7 +264,7 @@ class HomeScreenTest {
 
     @Test
     fun newListenerWithAFullLibraryHasNoJumpBackSection() {
-        show(state.copy(jumpBackIn = recentPicks(PreviewData.albums, emptyList(), PreviewData.playlists, emptyList())))
+        show(state.copy(jumpBackIn = recentPicks(emptyList(), PreviewData.playlists, emptyList())))
         compose.onNodeWithText("Jump back in").assertDoesNotExist()
         compose.onNodeWithText("Recently added").assertIsDisplayed()
     }

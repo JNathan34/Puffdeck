@@ -101,6 +101,7 @@ enum class PlaybackError {
 
 /** One-off things the UI tells the user about (a snackbar). */
 sealed interface PlayerEvent {
+    data class RoomNotice(val message: String) : PlayerEvent
     data class AddedToQueue(val additionId: String) : PlayerEvent
 }
 

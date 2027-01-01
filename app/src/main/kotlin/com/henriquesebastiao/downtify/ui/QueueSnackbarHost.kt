@@ -31,6 +31,10 @@ internal fun QueueSnackbarHost(
     LaunchedEffect(events, host, message, undo) {
         // A second swipe replaces the prompt immediately instead of queuing stale Undo actions.
         events.collectLatest { event ->
+            if (event is PlayerEvent.RoomNotice) {
+                host.currentSnackbarData?.dismiss()
+                host.showSnackbar(event.message, duration = SnackbarDuration.Short)
+            }
             if (event is PlayerEvent.AddedToQueue) {
                 host.currentSnackbarData?.dismiss()
                 val result = host.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)

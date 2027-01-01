@@ -137,9 +137,23 @@ class PlayerController @Inject constructor(
     }
 
     private var releasePending = false
+    // Guests send selections to the host. Mutating their follower queue locally
+    // would cause followRoom to interpret a tap as leaving the room.
+    private var guestRequest: ((track: Track, playNow: Boolean) -> Unit)? = null
+
+    fun enterRoom(request: ((Track, Boolean) -> Unit)?) {
+        guestRequest = request
+        inRoom = true
+    }
+
+    fun roomNotice(message: String) {
+        mutableEvents.tryEmit(PlayerEvent.RoomNotice(message))
+    }
+
     var inRoom = false
         set(value) {
             field = value
+            if (!value) guestRequest = null
             if (!value && releasePending) release()
         }
 
@@ -240,6 +254,14 @@ class PlayerController @Inject constructor(
     fun play(tracks: List<Track>, startIndex: Int?, from: PlaybackContext) {
         if (tracks.isEmpty()) return
         val session = sessions.current ?: return
+        if (inRoom) {
+            val selected = tracks[startIndex?.coerceIn(tracks.indices) ?: 0]
+            guestRequest?.let { it(selected, true); return }
+            main.launch {
+                if (playFromRoom(selected)) recents.record(session, from, selected.id.takeIf { selected.hasCover })
+            }
+            return
+        }
         main.launch {
             val player = connect()
             if (sessions.current?.token != session.token) return@launch
@@ -264,6 +286,10 @@ class PlayerController @Inject constructor(
      */
     fun playStreams(entries: List<StreamEntry>, startIndex: Int, from: PlaybackContext) {
         if (entries.isEmpty()) return
+        if (inRoom) {
+            playCatalogInRoom(entries[startIndex.coerceIn(entries.indices)].song, from)
+            return
+        }
         main.launch {
             val player = connect()
             val start = startIndex.coerceIn(entries.indices)
@@ -281,7 +307,7 @@ class PlayerController @Inject constructor(
      * resolve in the background while the tapped song already plays.
      */
     fun appendStreams(entries: List<StreamEntry>) {
-        if (entries.isEmpty()) return
+        if (entries.isEmpty() || inRoom) return
         main.launch {
             val player = connect()
             val baseUrl = sessions.current?.baseUrl ?: return@launch
@@ -349,9 +375,50 @@ class PlayerController @Inject constructor(
         return connect().sendCustomCommand(command, args).await()
     }
 
-    suspend fun enqueueFromRoom(track: Track): Boolean = enqueue(track).resultCode == SessionResult.RESULT_SUCCESS
+    internal fun playCatalogInRoom(song: RemoteSong, from: PlaybackContext) {
+        val saved = library.library.value?.findSong(song)
+        if (saved != null) play(listOf(saved), 0, from)
+        else roomNotice("Add this song to the server library to play it in the room.")
+    }
+
+    /** Keep the previous song in history and the shared queue intact. */
+    suspend fun playFromRoom(track: Track): Boolean {
+        val session = sessions.current ?: return false
+        val player = connect()
+        if (!inRoom || guestRequest != null || sessions.current?.token != session.token) return false
+        val item = MediaItems.from(track, session.baseUrl)
+        if (player.mediaItemCount == 0 || state.value.track == null) {
+            player.setMediaItem(item)
+        } else if (player.currentMediaItem?.mediaId == track.id) {
+            player.seekTo(0)
+        } else {
+            val index = player.currentMediaItemIndex + 1
+            val existing = state.value.upNext.firstOrNull { it.trackId == track.id }?.index
+            if (existing != null && existing >= index && existing < player.mediaItemCount &&
+                player.getMediaItemAt(existing).mediaId == track.id) {
+                if (existing != index) player.moveMediaItem(existing, index)
+            } else {
+                player.addMediaItem(index, item)
+            }
+            player.seekToDefaultPosition(index)
+        }
+        player.setPlaybackSpeed(1f)
+        player.prepare()
+        player.play()
+        refresh(queueChanged = true)
+        mutableState.update { it.copy(error = null) }
+        return true
+    }
+
+    suspend fun enqueueFromRoom(track: Track): Boolean =
+        if (state.value.track == null) playFromRoom(track) else enqueue(track).resultCode == SessionResult.RESULT_SUCCESS
 
     fun addToQueue(track: Track) {
+        guestRequest?.let { it(track, false); return }
+        if (inRoom && state.value.track == null) {
+            main.launch { playFromRoom(track) }
+            return
+        }
         main.launch {
             val result = enqueue(track)
             if (result.resultCode != SessionResult.RESULT_SUCCESS) return@launch

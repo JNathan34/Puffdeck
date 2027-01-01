@@ -53,6 +53,7 @@ data class SocialCommand(
     val foreground: Boolean = false,
     val manualRead: Boolean = false,
     val receipts: List<Long> = emptyList(),
+    val supportsPlayNow: Boolean = false,
 )
 
 /** Source pixel coordinates, only present while submitting a newly cropped GIF. */
@@ -119,7 +120,7 @@ data class ChatMessage(
 )
 
 @Serializable
-data class SharedSong(val track: String, val name: String = "", val id: Int = 0)
+data class SharedSong(val track: String, val name: String = "", val id: Int = 0, val playNow: Boolean = false)
 
 @Serializable
 data class RoomInvitation(val roomId: String, val sender: Person, val eventId: String = "")

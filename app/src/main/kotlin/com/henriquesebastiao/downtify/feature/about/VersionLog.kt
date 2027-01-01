@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.25", "Listen together",
+        improved = "Scroll down in a room for lyrics, the shared queue and artist details. Tap a library song to play it for everyone or use Add to queue from its menu. Jump back in now shows up to two recent playlists and four songs.",
+    ),
+    VersionEntry(
         "0.11.24", "Smoother lyrics",
         improved = "Follow each word with a soft white glow. The preview scrolls smoothly as lines wrap. Seek, skip tracks or pause beneath the lyrics, even in full screen.",
     ),

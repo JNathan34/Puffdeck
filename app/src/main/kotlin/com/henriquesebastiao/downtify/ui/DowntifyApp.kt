@@ -308,7 +308,10 @@ private fun MainShell(main: MainViewModel) {
                             MiniPlayerHost(
                                 player = player,
                                 expansion = expansion,
-                                onOpen = { scope.launch { expansion.expand() } },
+                                onOpen = {
+                                    if (inRoom) navController.navigate(RoomsRoute) { launchSingleTop = true }
+                                    else scope.launch { expansion.expand() }
+                                },
                             )
                         }
                     }
@@ -428,7 +431,15 @@ private fun AppNavHost(
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
         composable<RoomsRoute> {
-            RoomsScreen(social, player, navController::popBackStack, onOpenPlayer)
+            RoomsScreen(social, player, navController::popBackStack, onOpenPlayer,
+                artist = { credit ->
+                    navController.navigate(CatalogArtistRoute(
+                        id = credit.catalogId, name = credit.name, libraryId = credit.libraryId,
+                        songTitle = credit.songTitle,
+                    ))
+                },
+                similar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
+            )
         }
         composable<DjRoute> {
             currentDj.value?.let { DjScreen(it, navController::popBackStack, toPlaylist, social) }

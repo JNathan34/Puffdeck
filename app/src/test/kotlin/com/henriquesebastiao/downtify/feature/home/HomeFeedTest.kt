@@ -50,7 +50,7 @@ class HomeFeedTest {
             0, "https://www.deezer.com/track/1", CatalogSource.Other, "", "", "")
         val state = HomeUiState(
             loading = false, recentlyAdded = PreviewData.albums,
-            recentPlaylists = lists, jumpBackIn = recentPicks(PreviewData.albums, tracks, lists, entries),
+            recentPlaylists = lists, jumpBackIn = recentPicks(tracks, lists, entries),
             weekly = tracks.takeLast(4), seeds = tracks.take(3), showDiscover = true, showPodcasts = true,
             chart = Chart(listOf(chartSong, chartSong.copy(id = "2", title = "A second song", coverUrl = "")),
                 listOf(RemoteArtist("42", "Featured artist", ""))),

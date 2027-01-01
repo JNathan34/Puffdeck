@@ -71,11 +71,18 @@ internal fun PlayerDetailsRoute(
     controls: NowPlayingActions,
     open: Boolean,
 ) {
+    if (state.track != null || downloaded != null) LyricsPreview(lyrics, offsetMs, state, controls.onOpenLyrics)
+    PlayerArtistRoute(player, state, downloaded, controls, open)
+}
+
+@Composable
+internal fun PlayerArtistRoute(
+    player: PlayerViewModel, state: PlayerState, downloaded: Track?, controls: NowPlayingActions, open: Boolean,
+) {
     val library by player.snapshot.collectAsStateWithLifecycle()
     val credit = remember(state.track, state.stream, downloaded) {
         artistCredits(state.track, state.stream, downloaded).firstOrNull()
     }
-    if (state.track != null || downloaded != null) LyricsPreview(lyrics, offsetMs, state, controls.onOpenLyrics)
     if (credit == null) return
     key(credit) {
         var artist by remember { mutableStateOf<PlayerArtist?>(null) }
@@ -120,7 +127,7 @@ internal fun LyricsPreview(lyrics: LyricsState, offsetMs: Long, state: PlayerSta
                     val style = MaterialTheme.typography.titleLarge
                     val height = with(LocalDensity.current) { style.lineHeight.toDp() } * 5 + 32.dp
                     Box(Modifier.fillMaxWidth().height(height).edgeFade()) {
-                        SyncedLyrics(lines, state, onSeek = null)
+                        SyncedLyrics(lines, state, onSeek = null, mini = true)
                     }
                 }
                 else -> Text(

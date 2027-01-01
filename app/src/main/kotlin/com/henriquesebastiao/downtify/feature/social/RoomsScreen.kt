@@ -1,6 +1,9 @@
 package com.henriquesebastiao.downtify.feature.social
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,36 +47,57 @@ internal data class RoomActions(
     val decline: (String) -> Unit,
     val invite: (Int, Boolean) -> Unit,
     val refresh: suspend () -> Unit,
-    val add: (Track) -> Unit,
+    val play: (Track) -> Unit,
     val leave: () -> Unit,
     val clear: () -> Unit,
 )
 
 @Composable
-internal fun RoomsScreen(model: SocialViewModel, player: PlayerViewModel, back: () -> Unit, open: () -> Unit) {
+internal fun RoomsScreen(
+    model: SocialViewModel, player: PlayerViewModel, back: () -> Unit, open: () -> Unit,
+    artist: (ArtistCredit) -> Unit, similar: (String, String) -> Unit,
+) {
     val library by model.library.collectAsStateWithLifecycle()
     val state by model.playback.collectAsStateWithLifecycle()
     val liked by player.isLiked.collectAsStateWithLifecycle()
+    val room = model.room
+    val lyrics by player.lyrics.collectAsStateWithLifecycle()
+    val offset by player.lyricsOffset.collectAsStateWithLifecycle()
+    val current = (lyrics as? LyricsState.Loaded)?.takeIf { it.trackId == state.track?.id } ?: LyricsState.Loading
+    var reading by rememberSaveable(room?.roomId) { mutableStateOf(false) }
+    LaunchedEffect(room?.roomId, state.track?.id) {
+        if (room != null) player.loadLyrics()
+    }
     DisposableEffect(model) { onDispose { model.clearRoomMessage() } }
-    val actions = remember(model, player, back, open) {
+    val actions = remember(model, player, back, open, artist, similar, room?.roomId) {
         RoomActions(back, open, NowPlayingActions(
             onPrevious = player::previousTrack, onTogglePlay = player::togglePlayPause,
             onNext = player::next, onSeek = player::seekTo, onCycleMode = player::cycleMode,
-            onToggleLike = player::toggleLike,
+            onToggleLike = player::toggleLike, onOpenLyrics = { reading = true },
+            onGoToArtist = artist, onSimilar = similar,
+            onShiftLyrics = player::shiftLyrics, onResetLyrics = player::resetLyricsOffset,
         ), model::startRoom, model::decline, model::inviteFriend, model::refreshThreads,
-            model::add, model::leave, model::clearRoomMessage)
+            model::play, model::leave, model::clearRoomMessage)
     }
     RoomContent(model.room, state, library ?: LibrarySnapshot.Empty, actions, model.busy,
-        model.roomNotice, model.roomMessage, liked, model.friends?.people, model.invitations)
+        model.roomNotice, model.roomMessage, liked, model.friends?.people, model.invitations, current, offset) {
+        PlayerArtistRoute(player, state, null, actions.playback, open = true)
+    }
+    if (reading && room != null) {
+        BackHandler { reading = false }
+        LyricsScreen(current, state, actions.playback, { reading = false }, offsetMs = offset, canControl = room.host)
+    }
 }
 
-internal enum class RoomPanel { Add, Queue, Listeners, Invite, Exit }
+internal enum class RoomPanel { Listeners, Invite, Exit }
 
 @Composable
 internal fun RoomContent(
     room: SocialState?, player: PlayerState, library: LibrarySnapshot, actions: RoomActions,
     busy: Boolean = false, notice: String = "", message: String = "", liked: Boolean = false,
     friends: List<Person>? = null, invitations: List<RoomInvitation> = emptyList(),
+    lyrics: LyricsState = LyricsState.Loading, offset: Long = 0,
+    artist: @Composable () -> Unit = {},
 ) {
     var panel by rememberSaveable(room?.roomId) { mutableStateOf<RoomPanel?>(null) }
     val snackbar = remember { SnackbarHostState() }
@@ -96,19 +120,24 @@ internal fun RoomContent(
             val bottom = if (room == null) LocalBottomBarsInset.current else 0.dp
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.union(WindowInsets(bottom = bottom)))) {
                 if (room == null) RoomLobby(cover, invitations, busy, actions)
-                else ActiveRoom(room, track, cover, player, actions, notice, busy, liked) { panel = it }
+                else ActiveRoom(room, track, cover, player, actions, notice, busy, liked, { panel = it }) {
+                    val ready = track != null && track.id == player.track?.id
+                    if (ready) LyricsPreview(lyrics, offset, player, actions.playback.onOpenLyrics)
+                    RoomQueue(room, player, library, actions)
+                    if (ready) artist()
+                }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
-    if (room != null) RoomPanels(panel, room, library, busy, actions, friends, message) { panel = it }
+    if (room != null) RoomPanels(panel, room, busy, actions, friends, message) { panel = it }
 }
 
 @Composable
 private fun ActiveRoom(
     room: SocialState, track: Track?, cover: String?, player: PlayerState, actions: RoomActions,
-    notice: String, busy: Boolean, liked: Boolean, show: (RoomPanel) -> Unit,
+    notice: String, busy: Boolean, liked: Boolean, show: (RoomPanel) -> Unit, details: @Composable () -> Unit,
 ) {
     val playing = if (room.host) player.isPlaying else room.playing
     val local = track != null && track.id == player.track?.id
@@ -136,7 +165,7 @@ private fun ActiveRoom(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(gap)) {
                 if (track == null) {
-                    Text(if (room.host) "Pick the first song" else "Waiting for the host",
+                    Text("Play a song from your library",
                         style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,31 +183,15 @@ private fun ActiveRoom(
                 if (notice.isNotBlank() && (room.host || room.track.isNotBlank() || notice == "Reconnecting…")) {
                     Text(notice, style = MaterialTheme.typography.bodyMedium)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button({ show(RoomPanel.Queue) }, Modifier.weight(1f).heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = playerTint(), contentColor = playerContent()),
-                        contentPadding = PaddingValues(8.dp)) {
-                        Icon(painterResource(DowntifyIcons.Queue), null, Modifier.size(22.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Queue")
-                    }
-                    Button({ show(RoomPanel.Add) }, Modifier.weight(1.2f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(8.dp)) {
-                        Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(22.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add a song")
-                    }
-                }
             }
         }
         // Reserve space for the cover, allowing vertical scroll on very short screens or with large text.
         val minimumHeight = if (wide) maxHeight else maxOf(maxHeight, 480.dp * LocalDensity.current.fontScale)
         Column(Modifier.widthIn(max = if (wide) 980.dp else 480.dp).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).heightIn(min = minimumHeight).padding(horizontal = side)
-            .padding(top = 6.dp, bottom = if (compact) 10.dp else 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
+            .padding(horizontal = side).padding(top = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleButton(DowntifyIcons.Back, "Back", actions.back, containerColor = playerTint(), contentColor = playerContent())
+                CircleButton(DowntifyIcons.Collapse, "Collapse room", actions.back, containerColor = playerTint(), contentColor = playerContent())
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(if (room.host) "Your room" else host?.name?.plus("’s room") ?: "Room",
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
@@ -191,20 +204,64 @@ private fun ActiveRoom(
                     Text(if (room.host) "End room" else "Leave room", color = playerContent())
                 }
             }
-            if (!inline) RoomPeople(room, show)
-            if (wide) {
-                Spacer(Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(30.dp)) {
-                    art(wideSize)
-                    controls()
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = (minimumHeight - 76.dp).coerceAtLeast(280.dp)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    if (!inline) RoomPeople(room, show)
+                    if (wide) {
+                        Spacer(Modifier.weight(1f))
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                            art(wideSize)
+                            controls()
+                        }
+                        Spacer(Modifier.weight(1f))
+                    } else {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            art(minOf(maxWidth, maxHeight, 420.dp))
+                        }
+                        controls()
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-            } else {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    art(minOf(maxWidth, maxHeight, 420.dp))
+                details()
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomQueue(room: SocialState, player: PlayerState, library: LibrarySnapshot, actions: RoomActions) {
+    val queue = if (room.host) remember(player.upNext) { player.upNext.map { it.trackId } } else room.queue
+    val upcoming = remember(queue, room.pending, room.host) {
+        if (room.host) queue else queue + room.pending.filterNot { it.playNow }.map { it.track }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Up next", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (upcoming.isEmpty()) {
+            Text("Choose Add to queue from a song’s menu.", style = MaterialTheme.typography.bodyMedium,
+                color = playerContent().copy(alpha = 0.76f))
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                itemsIndexed(upcoming) { index, id ->
+                    val track = library.byId[id]
+                    Column(Modifier.width(112.dp)
+                        .clickable(enabled = track != null) { if (track != null) actions.play(track) }) {
+                        Artwork(LocalCoverUrls.current.track(track?.takeIf { it.hasCover }?.id), null,
+                            Modifier.size(112.dp), shape = DowntifyShape.ArtworkThumb)
+                        Text(track?.displayTitle ?: "Unavailable", Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (index >= queue.size) "Requested" else track?.displayArtist.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall, color = playerContent().copy(alpha = .74f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                controls()
             }
         }
     }

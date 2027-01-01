@@ -422,7 +422,9 @@ private fun QuickAccessSection(
             )
             if (entries.size > 6) TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.home_see_all)) }
         }
-        entries.take(6).chunked(columns).forEach { row ->
+        // Keep a short playlist row separate from the recent songs.
+        val groups = entries.take(6).groupBy { it.type == PlaybackContextType.Playlist }.values
+        groups.flatMap { it.chunked(columns) }.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 row.forEach { entry -> QuickAccessTile(entry, playlists, onOpen, Modifier.weight(1f)) }
                 repeat(columns - row.size) { Box(Modifier.weight(1f)) }
@@ -509,7 +511,7 @@ private fun QuickAccessTile(
 private val previewState = HomeUiState(
     loading = false,
     serverName = "nas.local",
-    jumpBackIn = recentPicks(PreviewData.albums, PreviewData.tracks, emptyList(), emptyList()),
+    jumpBackIn = recentPicks(PreviewData.tracks, emptyList(), emptyList()),
     recentlyAdded = PreviewData.albums,
     showDiscover = true,
     showPodcasts = true,

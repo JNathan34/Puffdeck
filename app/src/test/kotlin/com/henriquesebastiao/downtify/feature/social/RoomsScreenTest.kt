@@ -1,6 +1,10 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asAndroidBitmap
+import com.henriquesebastiao.downtify.core.model.Lyrics
+import com.henriquesebastiao.downtify.core.model.LyricLine
+import com.henriquesebastiao.downtify.feature.player.LyricsState
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w360dp-h760dp-mdpi", sdk = [34])
 @RunWith(AndroidJUnit4::class)
 class RoomsScreenTest {
@@ -40,7 +45,7 @@ class RoomsScreenTest {
     private var event = ""
     private val actions = RoomActions(
         { event = "back" }, { event = "open" }, NowPlayingActions(
-            onPrevious = { event = "previous" }, onTogglePlay = { event = "toggle" }, onNext = { event = "next" },
+            onOpenLyrics = { event = "lyrics" }, onPrevious = { event = "previous" }, onTogglePlay = { event = "toggle" }, onNext = { event = "next" },
         ), { event = it.ifEmpty { "host" } }, { event = "declined $it" },
         { id, cancel -> event = "$id $cancel" }, {}, { event = it.id }, { event = "leave" }, {},
     )
@@ -50,6 +55,12 @@ class RoomsScreenTest {
             DowntifyTheme(groove = true, darkTheme = true) {
                 RoomContent(room.value, player, library, actions,
                     friends = listOf(Person(2, "Sam", "friend"), Person(3, "Jo", "friend"), Person(4, "Pete", "incoming")),
+                    lyrics = LyricsState.Loaded("t1", Lyrics(listOf(
+                        LyricLine(54_000, "The little boats drift"),
+                        LyricLine(58_000, "Down to the harbour"),
+                        LyricLine(62_000, "Out of the rain"),
+                        LyricLine(66_000, "Under the bridge"),
+                    ), "")),
                     invitations = listOf(RoomInvitation("session", Person(1, "Alex", "friend"))))
             }
         }
@@ -58,7 +69,9 @@ class RoomsScreenTest {
     @Test fun hostCanControlPlaybackAndInspectQueueOnDemand() {
         render()
         compose.onNodeWithText("Low Tide").assertIsDisplayed()
-        compose.onNodeWithText("Undertow").assertDoesNotExist()
+        screenshot("room-player")
+        compose.onNodeWithContentDescription("Collapse room").performClick()
+        assertEquals("back", event)
         compose.onNodeWithText("Song or artist").assertDoesNotExist()
         compose.onNodeWithContentDescription("Play").performClick()
         assertEquals("toggle", event)
@@ -67,16 +80,25 @@ class RoomsScreenTest {
         compose.onNodeWithContentDescription("Previous").performClick()
         assertEquals("previous", event)
         compose.onNodeWithContentDescription("Copy code").assertDoesNotExist()
-        compose.onNodeWithText("Queue").assertIsDisplayed().performClick()
-        compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithText("Undertow").assertIsDisplayed()
-        compose.onNodeWithText("Salt & Glass").assertIsDisplayed()
-        compose.onNodeWithText("Requested").assertIsDisplayed()
-        compose.onAllNodesWithText("Add a song").onLast().performClick()
-        compose.onNodeWithText("Song or artist").performTextInput("Rivera")
-        compose.onNodeWithText("Afterglow").performClick()
-        assertEquals("t6", event)
-        compose.onNodeWithText("Song or artist").assertDoesNotExist()
+        compose.onNodeWithText("Queue").assertDoesNotExist()
+        compose.onNodeWithText("Add a song").assertDoesNotExist()
+        compose.onNodeWithText("Lyrics").performScrollTo().performClick()
+        assertEquals("lyrics", event)
+        compose.onNodeWithText("Up next").performScrollTo()
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        screenshot("room-details")
+        compose.onNodeWithText("Undertow").assertIsDisplayed().performClick()
+        assertEquals("t2", event)
+        compose.onNodeWithContentDescription("Collapse room").assertIsDisplayed()
+    }
+
+    private fun screenshot(name: String) {
+        val dir = System.getenv("SOUND_PREVIEWS") ?: return
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(dir, "$name.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
     }
 
     @Test fun guestsSeeListenersAndCanLeaveWithoutHostControls() {
@@ -85,7 +107,12 @@ class RoomsScreenTest {
         compose.onNodeWithContentDescription("Play").assertDoesNotExist()
         compose.onNodeWithText("End room").assertDoesNotExist()
         compose.onNodeWithText("Invite friends").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Listeners").performClick()
+        compose.onRoot().performTouchInput { swipeUp() }
+        compose.onNodeWithText("Requested").assertIsDisplayed()
+        compose.onNodeWithText("Salt & Glass").performClick()
+        assertEquals("t3", event)
+        event = ""
+        compose.onNodeWithContentDescription("Listeners").performScrollTo().performClick()
         compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText("Sam").assertIsDisplayed()
         compose.onNodeWithText("Host").assertIsDisplayed()
@@ -108,8 +135,8 @@ class RoomsScreenTest {
         assertEquals(art.width, art.height)
         compose.onNode(hasText("3") or hasText("3 listening")).assertIsDisplayed()
         compose.onNodeWithText("Invite friends").assertIsDisplayed()
-        compose.onNodeWithText("Queue").assertIsDisplayed()
-        compose.onNodeWithText("Add a song").assertIsDisplayed()
+        compose.onNodeWithText("Queue").assertDoesNotExist()
+        compose.onNodeWithText("Add a song").assertDoesNotExist()
     }
 
     @Test fun lobbyOnlyJoinsByInvitation() {

@@ -125,6 +125,7 @@ fun LyricsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     offsetMs: Long = 0L,
+    canControl: Boolean = true,
 ) {
     var static by rememberSaveable { mutableStateOf(false) }
     var adjusting by rememberSaveable { mutableStateOf(false) }
@@ -133,7 +134,7 @@ fun LyricsScreen(
         val loaded = (lyrics as? LyricsState.Loaded)?.lyrics
         val synced = loaded?.isSynced == true && !static
         if (immersive) {
-            FullLyrics(state, controls, modifier, onExit = { immersive = false }) {
+            FullLyrics(state, controls, modifier, canControl, onExit = { immersive = false }) {
                 when {
                     loaded == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LoadingIndicator(color = Color.White)
@@ -141,7 +142,7 @@ fun LyricsScreen(
                     loaded.isEmpty -> Text(stringResource(R.string.player_lyrics_none), Modifier.padding(28.dp))
                     synced -> {
                         val lines = remember(loaded.synced, offsetMs) { LyricsTiming.shift(loaded.synced, offsetMs) }
-                        SyncedLyrics(lines, state, controls.onSeek, immersive = true)
+                        SyncedLyrics(lines, state, controls.onSeek.takeIf { canControl }, immersive = true)
                     }
                     else -> StaticLyrics(loaded.text, 0.dp, immersive = true)
                 }
@@ -196,13 +197,13 @@ fun LyricsScreen(
                                 val lines = remember(loaded.synced, offsetMs) {
                                     LyricsTiming.shift(loaded.synced, offsetMs)
                                 }
-                                SyncedLyrics(lines, state, controls.onSeek)
+                                SyncedLyrics(lines, state, controls.onSeek.takeIf { canControl })
                             }
 
                             else -> StaticLyrics(loaded.text, 0.dp)
                         }
                     }
-                    LyricsTransport(state, controls, compact = compact)
+                    if (canControl) LyricsTransport(state, controls, compact = compact)
                 }
             }
         }
@@ -398,8 +399,8 @@ internal fun SyncedLyrics(
     state: PlayerState,
     onSeek: ((Long) -> Unit)?,
     immersive: Boolean = false,
+    mini: Boolean = false,
 ) {
-    val mini = onSeek == null
     val clock = rememberLyricsPosition(state)
     val active by remember(lines, clock) { derivedStateOf { LrcParser.activeIndex(lines, clock.longValue) } }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = active.coerceAtLeast(0))

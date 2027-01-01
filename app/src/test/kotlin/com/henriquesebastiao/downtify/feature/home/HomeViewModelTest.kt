@@ -72,6 +72,8 @@ class HomeViewModelTest {
             assertEquals(list.name, home.jumpBackIn.first().refId)
             assertEquals(songs[1].id, home.jumpBackIn.first { it.type == PlaybackContextType.Songs }.refId)
             assertEquals(songs.take(2), home.weekly)
+            model.playPick(songs[1].id)
+            verify { player.play(listOf(songs[1], songs[0]), 0, any()) }
             model.playWeekly(songs[1])
             verify { player.play(home.weekly, 1, any()) }
             sessions.value = next

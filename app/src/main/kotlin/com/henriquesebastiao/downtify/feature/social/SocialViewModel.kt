@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import retrofit2.HttpException
 
 @HiltViewModel
@@ -315,6 +317,7 @@ class SocialViewModel @Inject constructor(
         return SocialCommand(
             action, roomId, track = state.track?.id.orEmpty(), position = state.positionMs.coerceIn(0L, 604800000L),
             playing = state.isPlaying, queue = state.upNext.take(12).map { it.trackId }, ack = ack,
+            supportsPlayNow = true,
         )
     }
 
@@ -347,7 +350,7 @@ class SocialViewModel @Inject constructor(
         inviteRevision++
         invitations = invitations.filterNot { it.roomId == roomId }
         room = joined
-        player.inRoom = true
+        player.enterRoom(if (host) null else { track, playNow -> requestSong(joined.roomId, track, playNow) })
         roomNotice = ""
         joinedFromChat()
         loop = viewModelScope.launch {
@@ -376,11 +379,18 @@ class SocialViewModel @Inject constructor(
                         for (entry in current.pending) {
                             if (entry.id <= ack) continue
                             val song = library.value?.byId?.get(entry.track)
-                            if (song == null || !player.enqueueFromRoom(song)) {
+                            val accepted = when {
+                                song == null -> false
+                                entry.playNow -> player.playFromRoom(song)
+                                else -> player.enqueueFromRoom(song)
+                            }
+                            if (!accepted) {
                                 roomNotice = "A requested song is unavailable in your library."
                             }
                             ack = entry.id
                         }
+                        // Publish the new playback and acknowledge requests straight away.
+                        if (ack > command.ack) continue
                     } else {
                         val song = library.value?.byId?.get(current.track)
                         if (song == null) {
@@ -417,14 +427,23 @@ class SocialViewModel @Inject constructor(
         }
     }
 
-    fun add(track: Track) = submit("Could not add this track. Check the room connection.", forRoom = true) {
-        val current = room ?: return@submit
-        if (current.host && playback.value.track == null) {
-            play(track)
-            return@submit
+    // Taps and queue additions must retain their order even during an invite or profile refresh.
+    private val songRequests = Mutex()
+    private fun requestSong(id: String, track: Track, playNow: Boolean) {
+        viewModelScope.launch {
+            songRequests.withLock {
+                if (room?.roomId != id) return@withLock
+                val feedback = try {
+                    api.command(SocialCommand(if (playNow) "play_now" else "add", id, track = track.id))
+                    if (playNow) "Requested in room · ${track.displayTitle}" else "Added to room queue · ${track.displayTitle}"
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    "Couldn’t send this song. Check the room connection and host version."
+                }
+                if (room?.roomId == id) player.roomNotice(feedback)
+            }
         }
-        api.command(SocialCommand("add", current.roomId, track = track.id))
-        roomMessage = "Requested " + track.displayTitle
     }
 
     fun leave() {
