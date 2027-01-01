@@ -6,7 +6,7 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 <p align="center">
   <img src="docs/images/home-groove.png" width="23%" alt="Home with All, Music, Podcasts and Audiobooks">
-  <img src="docs/images/library.png" width="23%" alt="Library filters with the Liked songs heart">
+  <img src="docs/images/library.png" width="23%" alt="Library with a Liked songs tab">
   <img src="docs/images/player.png" width="23%" alt="Compact Now Playing controls">
   <img src="docs/images/options.png" width="23%" alt="Now Playing menu with Start a Jam and sleep timer">
 </p>
@@ -30,7 +30,8 @@ Enter your server address on first launch or scan a pairing QR code. The app rem
 
 - **Home** opens on All. Jump back in ranks two albums and four songs by counted plays on this pairing, filling any gaps with recent additions. Choose Music for albums, Podcasts for shows on supported servers, or Audiobooks for books. Discover stays in the All feed.
 - **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
-- **Liked songs** opens from the round heart at the end of the Library filters on every tab.
+- **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. The Library keeps your saved layout and sort order.
+- **Side menu** opens from your profile picture or with a swipe in from the left edge. On phones with gesture navigation, start just inside the Back gesture area. Recently Added and other horizontal controls keep their own swipes.
 - **[App name and icon](docs/images/launcher.png)** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The app, pairing and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
 - **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the device icon to choose an output, or tap the title to open Now Playing. After a restart the player restores the saved queue paused. If the queue is missing, it looks for the last counted song in this pairing’s local library.
@@ -63,7 +64,7 @@ Simply Sound checks this repository’s stable releases roughly every 12 hours o
 
 ### Publishing an update
 
-Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.0 uses `v0.10.0` and `Simply-Sound-19.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Simply-Sound-<versionCode>.apk` asset. For example, version 0.10.1 uses `v0.10.1` and `Simply-Sound-20.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
 
 ## Build
 

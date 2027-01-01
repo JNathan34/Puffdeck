@@ -215,6 +215,7 @@ private fun MainShell() {
     val session by player.session.collectAsStateWithLifecycle()
     val listeners: SocialViewModel = hiltViewModel()
     AppDrawer(
+        edgeSwipeEnabled = !expansion.showing,
         synced = listeners.mine,
         onProfile = {
             scope.launch { drawerState.close() }
@@ -376,7 +377,6 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
                     onAlbum = toAlbum,
                     onArtist = toArtist,
                     onPlaylist = toPlaylist,
-                    onLiked = { navController.navigate(LikedRoute) },
                     onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
                 ),
             )

@@ -1,13 +1,19 @@
 package com.henriquesebastiao.downtify.feature.library
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -25,64 +32,47 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.sp
-import com.henriquesebastiao.downtify.ui.common.PuffSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.settings.LibraryLayout
-import com.henriquesebastiao.downtify.core.data.settings.LibrarySort
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
-import com.henriquesebastiao.downtify.core.designsystem.component.IconAvatar
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.ScrollbarTouchWidth
 import com.henriquesebastiao.downtify.core.designsystem.component.VerticalScrollbar
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
@@ -108,7 +98,6 @@ data class LibraryNavigation(
     val onAlbum: (String) -> Unit = {},
     val onArtist: (String) -> Unit = {},
     val onPlaylist: (String) -> Unit = {},
-    val onLiked: () -> Unit = {},
     val onSimilar: (artist: String, title: String) -> Unit = { _, _ -> },
 )
 
@@ -123,10 +112,6 @@ fun LibraryRoute(
         state = state,
         navigation = navigation,
         onSelectTab = viewModel::selectTab,
-        onSort = viewModel::setSort,
-        onSortDescending = viewModel::setSortDescending,
-        onToggleLayout = viewModel::toggleLayout,
-        onShuffle = viewModel::shuffle,
         onRefresh = viewModel::refresh,
         onPlaySong = viewModel::playSong,
         trackActions = TrackActions(
@@ -141,99 +126,113 @@ fun LibraryRoute(
     )
 }
 
-/**
- * The library, after PixelPlayer's: the title on one row with its button, the pill tabs, and the
- * content on its own panel with a scrollbar down its end.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
     navigation: LibraryNavigation,
     onSelectTab: (LibraryTab) -> Unit,
-    onSort: (LibrarySort) -> Unit,
-    onToggleLayout: () -> Unit,
     onRefresh: () -> Unit,
-    onPlaySong: (Int) -> Unit,
-    onShuffle: () -> Unit = {},
-    onSortDescending: (Boolean) -> Unit = {},
+    onPlaySong: (LibraryTab, Int) -> Unit,
     modifier: Modifier = Modifier,
     trackActions: TrackActions = TrackActions(),
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val scrollStates = rememberSaveableStateHolder()
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
                 Header(onSearch = navigation.onSearch)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    LazyRow(
-                        Modifier.weight(1f, fill = false).selectableGroup(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
-                        items(LibraryTab.entries.size) { index ->
-                            val tab = LibraryTab.entries[index]
-                            val active = tab == state.tab
-                            Surface(
-                                shape = CircleShape,
-                                color = if (active) scheme.primary else scheme.surfaceContainerHigh,
-                                contentColor = if (active) scheme.onPrimary else scheme.onSurface,
-                            ) {
-                                Box(
-                                    Modifier.selectable(selected = active, role = Role.Tab) { onSelectTab(tab) }
-                                        .heightIn(min = 40.dp).padding(horizontal = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
-                                }
-                            }
-                        }
-                    }
-                    Surface(
-                        onClick = navigation.onLiked,
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                        color = scheme.primaryContainer,
-                        contentColor = scheme.onPrimaryContainer,
-                    ) {
-                        Icon(painterResource(DowntifyIcons.FavoriteFilled), stringResource(R.string.liked_songs),
-                            Modifier.padding(10.dp))
-                    }
-                }
+                LibraryTabs(state.tab, onSelectTab)
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Surface(
-                color = scheme.surface,
-                modifier = Modifier.fillMaxSize().padding(top = Spacing.xs),
-            ) {
-                Column {
-                    Toolbar(state, onSort, onSortDescending, onToggleLayout, onShuffle)
-                    PullToRefreshBox(
-                        isRefreshing = state.refreshing,
-                        onRefresh = onRefresh,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        when {
-                            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                LoadingIndicator()
-                            }
-
-                            else -> when (state.tab) {
-                                LibraryTab.Albums -> Albums(state, navigation)
-                                LibraryTab.Artists -> Artists(state, navigation)
-                                LibraryTab.Playlists -> Playlists(state, navigation)
-                                LibraryTab.Songs -> Songs(state, onPlaySong, trackActions)
-                            }
+        PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding).padding(top = Spacing.xs),
+        ) {
+            if (state.loading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+            } else {
+                val travel = with(LocalDensity.current) { 16.dp.roundToPx() }
+                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                AnimatedContent(
+                    targetState = state.tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        val distance = if ((targetState > initialState) != rtl) travel else -travel
+                        (fadeIn(tween(170, delayMillis = 40)) + slideInHorizontally(tween(210)) { distance })
+                            .togetherWith(fadeOut(tween(100)) + slideOutHorizontally(tween(140)) { -distance })
+                    },
+                    label = "Library section",
+                ) { tab ->
+                    scrollStates.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            LibraryTab.Albums -> Albums(state, navigation)
+                            LibraryTab.Artists -> Artists(state, navigation)
+                            LibraryTab.Playlists -> Playlists(state, navigation)
+                            LibraryTab.Songs, LibraryTab.Liked ->
+                                Songs(state, tab, { onPlaySong(tab, it) }, trackActions)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Keep the heart visible when a translation or a large font makes the labels scroll.
+        LazyRow(
+            Modifier.weight(1f, fill = false),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            items(LibraryTab.entries.filterNot { it == LibraryTab.Liked }) { tab ->
+                LibraryPill(tab, selected == tab, onSelect)
+            }
+        }
+        LibraryPill(LibraryTab.Liked, selected == LibraryTab.Liked, onSelect)
+    }
+}
+
+@Composable
+private fun LibraryPill(tab: LibraryTab, selected: Boolean, onSelect: (LibraryTab) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val heart = tab == LibraryTab.Liked
+    val background by animateColorAsState(
+        if (selected) scheme.primary else scheme.surfaceContainerHigh, tween(150), label = "Tab background",
+    )
+    val foreground by animateColorAsState(
+        when {
+            selected -> scheme.onPrimary
+            heart -> scheme.onSurfaceVariant
+            else -> scheme.onSurface
+        },
+        tween(150), label = "Tab content",
+    )
+    Surface(shape = CircleShape, color = background, contentColor = foreground) {
+        Box(
+            Modifier.selectable(selected = selected, role = Role.Tab) { onSelect(tab) }
+                .then(if (heart) Modifier.size(40.dp) else Modifier.heightIn(min = 40.dp).padding(horizontal = 10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (heart) {
+                Icon(
+                    painterResource(DowntifyIcons.FavoriteFilled),
+                    stringResource(tab.label),
+                    // The heart path spans y=106..813 in its 960-unit viewport.
+                    Modifier.size(20.dp).graphicsLayer { translationY = size.height * 20.5f / 960f },
+                )
+            } else {
+                Text(stringResource(tab.label), style = MaterialTheme.typography.labelMedium, letterSpacing = 0.sp)
             }
         }
     }
@@ -260,182 +259,6 @@ private fun Header(onSearch: () -> Unit) {
             DowntifyIcons.Search, stringResource(R.string.library_search), onSearch,
             containerColor = scheme.surfaceContainerHigh, contentColor = scheme.onSurface,
         )
-    }
-}
-
-/**
- * Shuffle at the start, on every tab (see [shufflePick]); at the end, as icons, list or grid
- * (covers) and the sort, which opens [SortSheet]. Side by side they're one connected button group.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun Toolbar(
-    state: LibraryUiState,
-    onSort: (LibrarySort) -> Unit,
-    onSortDescending: (Boolean) -> Unit,
-    onToggleLayout: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    var sorting by rememberSaveable { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.xs, bottom = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val height = 40.dp
-        Button(
-            onClick = onShuffle,
-            enabled = state.canShuffle,
-            shapes = ButtonDefaults.shapesFor(height),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = scheme.primaryContainer,
-                contentColor = scheme.onPrimaryContainer,
-            ),
-            modifier = Modifier.heightIn(min = height),
-        ) {
-            Icon(painterResource(DowntifyIcons.Shuffle), contentDescription = null)
-            Spacer(Modifier.size(Spacing.sm))
-            Text(stringResource(R.string.collection_shuffle), style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            val sortLabel = stringResource(R.string.library_sort, stringResource(state.sort.label))
-            if (state.tab == LibraryTab.Songs) {
-                // Songs are always a list: the sort stands alone.
-                ToolbarButton(DowntifyIcons.Sort, sortLabel, IconButtonDefaults.shapes()) { sorting = true }
-            } else {
-                val grid = state.layout == LibraryLayout.Grid
-                ToolbarButton(
-                    icon = if (grid) DowntifyIcons.ListView else DowntifyIcons.GridView,
-                    label = stringResource(if (grid) R.string.library_show_list else R.string.library_show_grid),
-                    shapes = IconButtonShapes(
-                        ButtonGroupDefaults.connectedLeadingButtonShape,
-                        ButtonGroupDefaults.connectedLeadingButtonPressShape,
-                    ),
-                    onClick = onToggleLayout,
-                )
-                ToolbarButton(
-                    icon = DowntifyIcons.Sort,
-                    label = sortLabel,
-                    shapes = IconButtonShapes(
-                        ButtonGroupDefaults.connectedTrailingButtonShape,
-                        ButtonGroupDefaults.connectedTrailingButtonPressShape,
-                    ),
-                ) { sorting = true }
-            }
-        }
-    }
-    if (sorting) {
-        SortSheet(
-            sort = state.sort,
-            descending = state.sortDescending,
-            onSort = onSort,
-            onDescending = onSortDescending,
-            onDismiss = { sorting = false },
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ToolbarButton(icon: Int, label: String, shapes: IconButtonShapes, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, shapes = shapes, modifier = Modifier.size(TOOLBAR_BUTTON)) {
-        Icon(painterResource(icon), contentDescription = label)
-    }
-}
-
-/**
- * How the library is sorted, after PixelPlayer's sheet: the order (ascending or descending) as one
- * card that flips it, then the sorts as a segmented list of radio rows. It stays open, so both can
- * change; the lists behind it follow at once.
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SortSheet(
-    sort: LibrarySort,
-    descending: Boolean,
-    onSort: (LibrarySort) -> Unit,
-    onDescending: (Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    PuffSheet(onDismiss) {
-        Column(
-            Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md),
-        ) {
-            Text(
-                stringResource(R.string.library_sort_by),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(start = Spacing.sm, bottom = Spacing.xs).semantics { heading() },
-            )
-            OrderCard(descending, onToggle = { onDescending(!descending) })
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListStyle.Segmented.gap)) {
-                LibrarySort.entries.forEachIndexed { index, option ->
-                    val selected = option == sort
-                    val shape = ListStyle.Segmented.shapeOf(index, LibrarySort.entries.size)
-                    SegmentedListItem(
-                        selected = selected,
-                        onClick = { onSort(option) },
-                        shapes = ListItemShapes(shape, shape, shape, shape, shape, shape),
-                        colors = ListItemDefaults.segmentedColors(
-                            containerColor = scheme.surfaceContainerLow,
-                            selectedContainerColor = scheme.secondaryContainer,
-                        ),
-                        trailingContent = { RadioButton(selected = selected, onClick = null) },
-                    ) {
-                        Text(stringResource(option.label), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** "Order · Ascending" in primaryContainer: a tap flips it, and the arrow turns half a circle. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun OrderCard(descending: Boolean, onToggle: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val turn by animateFloatAsState(
-        if (descending) HALF_TURN else 0f,
-        MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "sortOrderArrow",
-    )
-    Surface(
-        onClick = onToggle,
-        shape = DowntifyShape.Section,
-        color = scheme.primaryContainer,
-        contentColor = scheme.onPrimaryContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(Spacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-        ) {
-            IconAvatar(
-                DowntifyIcons.ArrowUpward,
-                modifier = Modifier.rotate(turn),
-                container = scheme.onPrimaryContainer.copy(alpha = ORDER_ICON_ALPHA),
-                content = scheme.onPrimaryContainer,
-                size = 48.dp,
-            )
-            Column {
-                Text(
-                    stringResource(R.string.library_sort_order),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.onPrimaryContainer.copy(alpha = ORDER_LABEL_ALPHA),
-                )
-                Text(
-                    stringResource(
-                        if (descending) R.string.library_sort_descending else R.string.library_sort_ascending,
-                    ),
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                )
-            }
-        }
     }
 }
 
@@ -471,11 +294,6 @@ private val listGap = Arrangement.spacedBy(ListStyle.Separated.gap)
 
 /** Songs are a long list: closer together, as PixelPlayer's. */
 private val songsGap = Arrangement.spacedBy(Spacing.xs)
-private val TOOLBAR_BUTTON = 48.dp
-private const val HALF_TURN = 180f
-private const val ORDER_ICON_ALPHA = 0.12f
-private const val ORDER_LABEL_ALPHA = 0.8f
-
 /** The scrollbar along the panel's end, from the first row to just above the mini player and the bar. */
 @Composable
 private fun BoxScope.Scrollbar(state: LazyListState) {
@@ -575,16 +393,7 @@ private fun Artists(state: LibraryUiState, navigation: LibraryNavigation) {
 @Composable
 private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
     val covers = LocalCoverUrls.current
-    val liked = stringResource(R.string.liked_songs)
-    fun open(item: PlaylistItem) = item.playlist?.let { navigation.onPlaylist(it.name) } ?: navigation.onLiked()
-
-    @Composable
-    fun cover(item: PlaylistItem, size: Int) =
-        item.playlist?.let { covers.playlist(it, item.coverTrackId, size) } ?: covers.track(item.coverTrackId, size)
-
-    fun placeholder(item: PlaylistItem) =
-        if (item.playlist == null) DowntifyIcons.FavoriteFilled else DowntifyIcons.Playlist
-
+    if (state.playlists.isEmpty()) return Empty(R.string.library_empty_playlists)
     Box(Modifier.fillMaxSize()) {
         if (state.layout == LibraryLayout.Grid) {
             val grid = rememberLazyGridState()
@@ -596,13 +405,13 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                items(state.playlists, key = { it.playlist?.name ?: "" }) { item ->
+                items(state.playlists, key = { it.playlist.name }) { item ->
                     CoverCard(
-                        title = item.playlist?.title ?: liked,
-                        subtitle = songsCount(item.count),
-                        coverUrl = cover(item, 300),
-                        onClick = { open(item) },
-                        placeholderIcon = placeholder(item),
+                        title = item.playlist.title,
+                        subtitle = songsCount(item.playlist.trackIds.size),
+                        coverUrl = covers.playlist(item.playlist, item.coverTrackId, 300),
+                        onClick = { navigation.onPlaylist(item.playlist.name) },
+                        placeholderIcon = DowntifyIcons.Playlist,
                     )
                 }
             }
@@ -610,13 +419,13 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
         } else {
             val list = rememberLazyListState()
             LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = listGap) {
-                items(state.playlists, key = { it.playlist?.name ?: "" }) { item ->
+                items(state.playlists, key = { it.playlist.name }) { item ->
                     CoverItem(
-                        title = item.playlist?.title ?: liked,
-                        subtitle = songsCount(item.count),
-                        coverUrl = cover(item, 150),
-                        onClick = { open(item) },
-                        placeholderIcon = placeholder(item),
+                        title = item.playlist.title,
+                        subtitle = songsCount(item.playlist.trackIds.size),
+                        coverUrl = covers.playlist(item.playlist, item.coverTrackId, 150),
+                        onClick = { navigation.onPlaylist(item.playlist.name) },
+                        placeholderIcon = DowntifyIcons.Playlist,
                     )
                 }
             }
@@ -626,15 +435,21 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
 }
 
 @Composable
-private fun Songs(state: LibraryUiState, onPlay: (Int) -> Unit, actions: TrackActions) {
+private fun Songs(state: LibraryUiState, tab: LibraryTab, onPlay: (Int) -> Unit, actions: TrackActions) {
     val covers = LocalCoverUrls.current
     Box(Modifier.fillMaxSize()) {
         val list = rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = songsGap) {
-            if (state.songs.isEmpty()) item {
-                EmptyState(DowntifyIcons.Song, stringResource(R.string.library_empty_songs), body = stringResource(R.string.library_empty_body))
+            val liked = tab == LibraryTab.Liked
+            val tracks = if (liked) state.likedSongs else state.songs
+            if (tracks.isEmpty()) item {
+                EmptyState(
+                    if (liked) DowntifyIcons.Favorite else DowntifyIcons.Song,
+                    stringResource(if (liked) R.string.library_empty_liked else R.string.library_empty_songs),
+                    body = stringResource(if (liked) R.string.library_empty_liked_body else R.string.library_empty_body),
+                )
             }
-            itemsIndexed(state.songs, key = { _, track: Track -> track.id }) { index, track ->
+            itemsIndexed(tracks, key = { _, track: Track -> track.id }) { index, track ->
                 TrackItem(
                     track = track,
                     onClick = { onPlay(index) },
@@ -672,13 +487,7 @@ private val LibraryTab.label: Int
         LibraryTab.Artists -> R.string.library_artists
         LibraryTab.Playlists -> R.string.library_playlists
         LibraryTab.Songs -> R.string.library_songs
-    }
-
-private val LibrarySort.label: Int
-    get() = when (this) {
-        LibrarySort.RecentlyAdded -> R.string.library_sort_recent
-        LibrarySort.Alphabetical -> R.string.library_sort_alpha
-        LibrarySort.Artist -> R.string.library_sort_artist
+        LibraryTab.Liked -> R.string.liked_songs
     }
 
 @PhonePreviews
@@ -686,13 +495,11 @@ private val LibrarySort.label: Int
 private fun LibraryAlbumsPreview() {
     DowntifyTheme {
         LibraryScreen(
-            state = LibraryUiState(loading = false, albums = PreviewData.albums),
+            state = LibraryUiState(loading = false, tab = LibraryTab.Albums, albums = PreviewData.albums),
             navigation = LibraryNavigation(),
             onSelectTab = {},
-            onSort = {},
-            onToggleLayout = {},
             onRefresh = {},
-            onPlaySong = {},
+            onPlaySong = { _, _ -> },
         )
     }
 }
@@ -710,21 +517,9 @@ private fun LibrarySongsPreview() {
             ),
             navigation = LibraryNavigation(),
             onSelectTab = {},
-            onSort = {},
-            onToggleLayout = {},
             onRefresh = {},
-            onPlaySong = {},
+            onPlaySong = { _, _ -> },
             trackActions = TrackActions(onAddToQueue = {}),
         )
-    }
-}
-
-@PhonePreviews
-@Composable
-private fun OrderCardPreview() {
-    DowntifyTheme {
-        Surface {
-            OrderCard(descending = false, onToggle = {})
-        }
     }
 }

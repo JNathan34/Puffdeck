@@ -1,9 +1,18 @@
 package com.henriquesebastiao.downtify.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsDisplayed
+import com.henriquesebastiao.downtify.feature.home.HomeScreen
+import com.henriquesebastiao.downtify.feature.home.HomeUiState
+import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.SwipeToQueue
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -56,6 +65,60 @@ class AppDrawerTest {
         assertEquals(DrawerDestination.Settings, tapped)
         compose.onNodeWithText("Downloads").assertIsDisplayed().performClick()
         assertEquals(DrawerDestination.Downloads, tapped)
+    }
+
+    @Test
+    fun onlyAnInwardEdgeSwipeOpensTheDrawer() {
+        show(DrawerValue.Closed)
+        val downloads = compose.onNodeWithText("Downloads")
+        compose.onRoot().performTouchInput {
+            swipe(center, Offset(right - 5f, centerY))
+            swipe(Offset(5f, centerY), Offset(10f, centerY - 250f))
+            swipe(Offset(5f, centerY), Offset(18f, centerY))
+        }
+        downloads.assertIsNotDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(5f, centerY), center) }
+        downloads.assertIsDisplayed()
+    }
+
+    @Test
+    fun recentlyAddedKeepsBothSwipeDirectionsEvenAtTheStart() {
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(rememberDrawerState(DrawerValue.Closed), null, {}) {
+                    HomeScreen(
+                        HomeUiState(loading = false, recentlyAdded = PreviewData.albums),
+                        onOpenRecent = {}, onOpenAlbum = {}, onSeeAll = {}, onRefresh = {},
+                    )
+                }
+            }
+        }
+        val title = compose.onNodeWithText(PreviewData.albums.first().title)
+        val y = title.fetchSemanticsNode().boundsInRoot.center.y
+        val downloads = compose.onNodeWithText("Downloads")
+        compose.onRoot().performTouchInput { swipe(Offset(5f, y), Offset(centerX, y)) }
+        downloads.assertIsNotDisplayed()
+        compose.onRoot().performTouchInput { swipe(Offset(right - 10f, y), Offset(5f, y)) }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { swipe(Offset(5f, y), Offset(centerX, y)) }
+        downloads.assertIsNotDisplayed()
+    }
+
+    @Test
+    fun queueGestureGetsPriorityAtTheEdge() {
+        var added = 0
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(rememberDrawerState(DrawerValue.Closed), null, {}) {
+                    SwipeToQueue(onAddToQueue = { added++ }) {
+                        Text("Track", androidx.compose.ui.Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+        compose.onRoot().performTouchInput { swipe(Offset(5f, centerY), Offset(right - 5f, centerY)) }
+        compose.onNodeWithText("Downloads").assertIsNotDisplayed()
+        compose.runOnIdle { assertEquals(1, added) }
     }
 
     @Test

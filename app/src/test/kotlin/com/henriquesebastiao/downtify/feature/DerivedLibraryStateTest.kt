@@ -23,6 +23,12 @@ import com.henriquesebastiao.downtify.core.player.RemotePlayback
 import com.henriquesebastiao.downtify.feature.library.LibraryViewModel
 import com.henriquesebastiao.downtify.feature.search.SearchViewModel
 import io.mockk.every
+import io.mockk.just
+import io.mockk.Runs
+import io.mockk.verify
+import com.henriquesebastiao.downtify.feature.library.LibraryTab
+import com.henriquesebastiao.downtify.core.model.PlaybackContext
+import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,7 +95,8 @@ class DerivedLibraryStateTest {
             assertSame(original.songs, liked.songs)
             assertSame(original.albums, liked.albums)
             assertSame(original.artists, liked.artists)
-            assertEquals(1, liked.playlists.first().count)
+            assertEquals(listOf("b"), liked.likedSongs.map { it.id })
+            assertEquals(0, liked.playlists.size)
             preferences.value = preferences.value.copy(libraryLayout = LibraryLayout.List, amoled = true)
             val layout = matching { it.layout == LibraryLayout.List }
             assertSame(original.songs, layout.songs)
@@ -101,6 +108,27 @@ class DerivedLibraryStateTest {
             val sorted = matching { it.sort == LibrarySort.RecentlyAdded }
             assertEquals(listOf("b", "a"), sorted.songs.map { it.id })
             assertNotSame(original.songs, sorted.songs)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun likedTabKeepsLikeOrderAndPlaysOnlyAvailableLikes() = runTest(dispatcher) {
+        val saved = SavedStateHandle()
+        val model = LibraryViewModel(repository, settings, mockk<SyncCoordinator>(), player, saved)
+        viewModels.put("subject", model)
+        likes.value = listOf("b", "missing", "a")
+        playlists.value = listOf(Playlist("Likes", true, "", likes.value), Playlist("Mix", false, "", listOf("a")))
+        every { player.play(any(), any(), any(), any()) } just Runs
+        model.selectTab(LibraryTab.Liked)
+        model.uiState.test {
+            val state = matching { !it.loading && it.tab == LibraryTab.Liked }
+            assertEquals(listOf("b", "a"), state.likedSongs.map { it.id })
+            assertEquals(listOf("Mix"), state.playlists.map { it.playlist.name })
+            model.playSong(LibraryTab.Liked, 1)
+            verify { player.play(state.likedSongs, 1, PlaybackContext(PlaybackContextType.Liked, "", ""), false) }
+            likes.value = emptyList()
+            matching { it.likedSongs.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }

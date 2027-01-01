@@ -4,8 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -13,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.henriquesebastiao.downtify.core.data.settings.LibrarySort
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.formatDuration
 import com.henriquesebastiao.downtify.ui.common.PreviewData
@@ -38,70 +40,79 @@ class LibraryScreenTest {
     )
 
     @Test
-    fun songsTabOffersShuffle() {
-        var liked = false
-        var shuffled = false
+    fun heartIsASelectableTabWithItsOwnTracks() {
+        var state by mutableStateOf(songsState().copy(likedSongs = listOf(PreviewData.tracks[1])))
+        var played: Pair<LibraryTab, Int>? = null
         compose.setContent {
             DowntifyTheme {
-                LibraryScreen(
-                    state = songsState(),
-                    navigation = LibraryNavigation(onLiked = { liked = true }),
-                    onSelectTab = {},
-                    onSort = {},
-                    onToggleLayout = {},
-                    onRefresh = {},
-                    onPlaySong = {},
-                    onShuffle = { shuffled = true },
-                )
+                LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {},
+                    { tab, index -> played = tab to index })
             }
         }
-        compose.onNodeWithContentDescription("Liked songs").performClick()
-        assertEquals(true, liked)
-        compose.onNodeWithText("Songs").assertIsSelected()
-        compose.onNodeWithText("Shuffle").assertIsEnabled().performClick()
-        assertEquals(true, shuffled)
+        val heart = compose.onNodeWithContentDescription("Liked songs")
+        heart.assertIsNotSelected().performClick()
+        heart.assertIsSelected()
+        compose.onNodeWithText("Songs").assertIsNotSelected()
+        compose.onNodeWithText("Low Tide").assertDoesNotExist()
+        compose.onNodeWithText("Undertow").performClick()
+        assertEquals(LibraryTab.Liked to 0, played)
+        compose.onNodeWithText("Songs").performClick()
+        heart.assertIsNotSelected()
+        compose.onNodeWithText("Low Tide").assertExists()
     }
 
     @Test
-    fun likedShortcutStaysInFilterRowOnEveryTab() {
+    fun allSectionsUseOneTabRowWithoutToolbars() {
         var state by mutableStateOf(songsState())
         compose.setContent {
-            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), {}, {}, {}, {}, {}) }
+            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {}, { _, _ -> }) }
         }
         for (tab in LibraryTab.entries) {
-            compose.runOnIdle { state = state.copy(tab = tab) }
-            val heart = compose.onNodeWithContentDescription("Liked songs").getBoundsInRoot()
+            val heart = compose.onNodeWithContentDescription("Liked songs")
+            val target = if (tab == LibraryTab.Liked) heart else compose.onNodeWithText(tab.name)
+            target.performClick().assertIsSelected()
+            val bounds = heart.getBoundsInRoot()
             val songs = compose.onNodeWithText("Songs").getBoundsInRoot()
-            assertEquals((songs.top.value + songs.bottom.value) / 2, (heart.top.value + heart.bottom.value) / 2, 1f)
-            compose.onNodeWithText("Liked songs").assertDoesNotExist()
+            assertEquals((songs.top.value + songs.bottom.value) / 2, (bounds.top.value + bounds.bottom.value) / 2, 1f)
+            assertEquals(bounds.right.value - bounds.left.value, bounds.bottom.value - bounds.top.value, 1f)
+            compose.onNodeWithText("Shuffle").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Show as list").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Show as grid").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Sort by: Recently added").assertDoesNotExist()
         }
+        compose.onNodeWithText("No liked songs yet").assertExists()
     }
 
     @Test
-    fun everyTabOffersShuffle() {
-        var shuffled = 0
-        var state by mutableStateOf(
-            LibraryUiState(loading = false, tab = LibraryTab.Albums, albums = PreviewData.albums),
-        )
+    fun songsKeepTheirScrollPositionAfterVisitingLiked() {
+        val tracks = List(40) { PreviewData.tracks.first().copy(id = "id$it", title = "Song $it") }
+        var state by mutableStateOf(songsState().copy(songs = tracks, likedSongs = tracks.take(1)))
         compose.setContent {
-            DowntifyTheme {
-                LibraryScreen(
-                    state = state,
-                    navigation = LibraryNavigation(),
-                    onSelectTab = {},
-                    onSort = {},
-                    onToggleLayout = {},
-                    onRefresh = {},
-                    onPlaySong = {},
-                    onShuffle = { shuffled++ },
-                )
-            }
+            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {}, { _, _ -> }) }
         }
-        compose.onNodeWithText("Shuffle").assertIsEnabled().performClick()
-        assertEquals(1, shuffled)
-        // Nothing to pick from: no shuffle.
-        state = LibraryUiState(loading = false, tab = LibraryTab.Artists)
-        compose.onNodeWithText("Shuffle").assertIsNotEnabled()
+        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Song 0"))).performScrollToIndex(20)
+        val position = compose.onNodeWithText("Song 20").assertIsDisplayed().getBoundsInRoot().top
+        compose.onNodeWithContentDescription("Liked songs").performClick()
+        compose.onNodeWithText("Song 0").assertIsDisplayed()
+        compose.onNodeWithText("Songs").performClick()
+        assertEquals(position, compose.onNodeWithText("Song 20").assertIsDisplayed().getBoundsInRoot().top)
+    }
+
+    @Test
+    fun rapidTabChangesSettleOnFinalSelection() {
+        var state by mutableStateOf(songsState().copy(albums = PreviewData.albums))
+        compose.setContent {
+            DowntifyTheme { LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {}, { _, _ -> }) }
+        }
+        compose.mainClock.autoAdvance = false
+        for (tab in listOf("Albums", "Artists", "Albums", "Playlists", "Songs")) {
+            compose.onNodeWithText(tab).performClick()
+            compose.mainClock.advanceTimeBy(50)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Songs").assertIsSelected()
+        compose.onNodeWithText("Low Tide").assertExists()
+        compose.onNodeWithText("No playlists yet").assertDoesNotExist()
     }
 
     @Test
@@ -113,10 +124,8 @@ class LibraryScreenTest {
                     state = songsState(),
                     navigation = LibraryNavigation(),
                     onSelectTab = { picked = it },
-                    onSort = {},
-                    onToggleLayout = {},
                     onRefresh = {},
-                    onPlaySong = {},
+                    onPlaySong = { _, _ -> },
                 )
             }
         }
@@ -132,65 +141,14 @@ class LibraryScreenTest {
                     state = songsState(),
                     navigation = LibraryNavigation(),
                     onSelectTab = {},
-                    onSort = {},
-                    onToggleLayout = {},
                     onRefresh = {},
-                    onPlaySong = {},
+                    onPlaySong = { _, _ -> },
                 )
             }
         }
         val track = PreviewData.tracks.first()
         compose.onNodeWithText(track.displayTitle).assertExists()
         compose.onNodeWithText(formatDuration(track.duration), useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun theSortSheetPicksASortAndFlipsTheOrder() {
-        var sort: LibrarySort? = null
-        var descending: Boolean? = null
-        compose.setContent {
-            DowntifyTheme {
-                LibraryScreen(
-                    state = songsState(),
-                    navigation = LibraryNavigation(),
-                    onSelectTab = {},
-                    onSort = { sort = it },
-                    onSortDescending = { descending = it },
-                    onToggleLayout = {},
-                    onRefresh = {},
-                    onPlaySong = {},
-                )
-            }
-        }
-        compose.onNodeWithContentDescription("Sort by: Recently added").performClick()
-        compose.onNodeWithText("Sort by").assertExists()
-        // Recently added starts newest first: the card says so, and a tap flips it.
-        compose.onNodeWithText("Descending").performClick()
-        assertEquals(false, descending)
-        compose.onNodeWithText("Artist").performClick()
-        assertEquals(LibrarySort.Artist, sort)
-    }
-
-    @Test
-    fun coversSwitchBetweenGridAndListFromAnIcon() {
-        var toggled = false
-        compose.setContent {
-            DowntifyTheme {
-                LibraryScreen(
-                    state = LibraryUiState(loading = false, tab = LibraryTab.Albums, albums = PreviewData.albums),
-                    navigation = LibraryNavigation(),
-                    onSelectTab = {},
-                    onSort = {},
-                    onToggleLayout = { toggled = true },
-                    onRefresh = {},
-                    onPlaySong = {},
-                )
-            }
-        }
-        compose.onNodeWithContentDescription("Show as list").performClick()
-        assertEquals(true, toggled)
-        // Icons only: the sort's name is the button's description, not a label.
-        compose.onNodeWithText("Recently added").assertDoesNotExist()
     }
 
     @Test
@@ -202,10 +160,8 @@ class LibraryScreenTest {
                     state = songsState(),
                     navigation = LibraryNavigation(),
                     onSelectTab = {},
-                    onSort = {},
-                    onToggleLayout = {},
                     onRefresh = {},
-                    onPlaySong = {},
+                    onPlaySong = { _, _ -> },
                     trackActions = TrackActions(
                         onFindSimilar = { artist, title -> similar = artist to title },
                     ),
