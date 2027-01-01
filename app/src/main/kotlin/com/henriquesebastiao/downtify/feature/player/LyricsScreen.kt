@@ -517,8 +517,8 @@ private fun StaticLyrics(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LyricsSheet(lyrics: LyricsState, onDismiss: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     PuffSheet(onDismiss) {
+        val scheme = MaterialTheme.colorScheme
         Text(
             stringResource(R.string.player_lyrics),
             style = MaterialTheme.typography.titleLarge,

@@ -76,7 +76,7 @@ Open [**Settings → Appearance → Theme studio**](docs/images/theme-studio.png
 
 - **Colours** adjusts the accent, detail, canvas and cards. Use the picker or six-digit hex colours. Tones adapt to keep text readable. A custom canvas sets light or dark mode. Choose Auto on the canvas to return to the normal light and dark controls.
 - **Background** (Scene on smaller screens) offers solid colour, a gradient, aurora, waves and stars. Tap **Import** for a photo, GIF or animated WebP (Android 9 or later for WebP). Animated images can be up to 16 MB and 6 megapixels. Use **Play animation** to pause imported animations. Battery saver and disabled system animations suspend motion.
-- **Style** adjusts text size and corner rounding. Turn off Album colours to carry the theme into Now Playing.
+- **Style** adjusts text size and corner rounding. Turn off Album colours to carry the theme into Now Playing. Menus such as Audio output and the sleep timer always use your app colours.
 - **Share look** opens the same menu as a song. Send a code to a friend or another app, or choose **Copy code**. Tap a look in chat to copy it, then paste it into **Import code** to preview it. Personal images stay on the device and become a solid background when shared.
 
 ## Notification controls

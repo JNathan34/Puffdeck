@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.18", "Menus match your theme",
+        fixed = "Audio output, the sleep timer and other player menus keep your app colours, even when the album art changes.",
+    ),
+    VersionEntry(
         "0.11.17", "Simpler sign-up",
         added = "Choose an email and username, then enter your password twice before we send your verification code.",
         improved = "Username fields stay clear of the @ symbol. You can still paste a full handle, and profiles keep the @.",

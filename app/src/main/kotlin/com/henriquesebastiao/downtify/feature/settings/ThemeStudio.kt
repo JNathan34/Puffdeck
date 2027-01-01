@@ -188,7 +188,7 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).padding(end = 14.dp)) {
                                         Heading("Album colours")
-                                        Note("Match the player and album pages to the cover art. Turn off to use your theme in the player.")
+                                        Note("Match the player and album pages to the cover art. Menus always use your theme.")
                                     }
                                     Switch(checked = look.coverColors, onCheckedChange = { update(look.copy(coverColors = it)) },
                                         modifier = Modifier.semantics { contentDescription = "Album colours" })

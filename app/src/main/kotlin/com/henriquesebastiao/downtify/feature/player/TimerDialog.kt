@@ -38,8 +38,8 @@ internal fun TimerDialog(remaining: Int, onDismiss: () -> Unit, onSelect: (Int) 
     val duration = hours.centerIndex() % 25 * 3600 +
         minutes.centerIndex() % 60 * 60 + seconds.centerIndex() % 60
     val moving = hours.isScrollInProgress || minutes.isScrollInProgress || seconds.isScrollInProgress
-    val colors = MaterialTheme.colorScheme
     PuffSheet(onDismiss) {
+        val colors = MaterialTheme.colorScheme
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
