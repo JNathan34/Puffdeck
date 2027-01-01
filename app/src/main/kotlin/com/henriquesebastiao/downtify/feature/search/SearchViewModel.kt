@@ -11,6 +11,7 @@ import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.CatalogLinks
+import com.henriquesebastiao.downtify.core.model.LinkKind
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
@@ -263,7 +264,7 @@ class SearchViewModel @Inject constructor(
 
     /** Everything a pasted link points at; a playlist stays a playlist on the server. */
     fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
-        catalog.download(link.tracks, playlistUrl = link.url.takeIf(CatalogLinks::isPlaylist))
+        catalog.download(link.tracks, playlistUrl = link.url.takeIf { link.kind == LinkKind.Playlist })
     }
 
     fun toggleLike(track: Track) {

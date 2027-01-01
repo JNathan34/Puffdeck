@@ -17,6 +17,8 @@ class CatalogTest {
             "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
             "https://music.youtube.com/playlist?list=OLAK5uy_abc",
             "https://music.youtube.com/browse/MPREb_abc",
+            "https://www.deezer.com/en/album/123",
+            "https://deezer.com/playlist/123",
             "https://music.youtube.com/channel/UCabc",
             "https://www.youtube.com/@someone",
             "https://youtu.be/dQw4w9WgXcQ",

@@ -50,9 +50,11 @@ Discovery uses the server's existing Finder endpoints and depends on catalogue a
 
 ## Playlists
 
+Paste a Spotify, YouTube Music or direct Deezer album or playlist link into Search to preview its artwork. Simply Sound Server 38bbb885 or newer includes original Spotify and YouTube Music playlist artwork in link previews. Keep playlist cover saving enabled on your server to retain those pictures after import.
+
 <img src="docs/images/playlist.png" width="240" alt="Playlist detail with sample cover art and compact controls">
 
-Open a playlist and tap **⋮ → Edit playlist** to change the title, choose a photo or restore the collage. The automatic cover uses up to four different albums. **Start a Jam** opens a listening room with the playlist. Tap **Share** to send a text track list or give selected listeners on the same server access to the playlist.
+Open a playlist and tap **⋮ → Edit playlist** to change the title, choose a photo or restore the automatic artwork. Imported playlists use their original cover when available. The fallback collage uses up to four different albums. **Start a Jam** opens a listening room with the playlist. Tap **Share** to send a text track list or give selected listeners on the same server access to the playlist.
 
 Title, photo and access changes require a recent [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server) and owner or administrator permissions. A display title leaves the original playlist file and offline references in place.
 

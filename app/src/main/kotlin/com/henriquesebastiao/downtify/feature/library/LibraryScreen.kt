@@ -419,7 +419,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                         title = item.playlist.title,
                         tiles = item.tiles,
                         subtitle = songsCount(item.playlist.trackIds.size),
-                        coverUrl = covers.playlist(item.playlist, item.coverTrackId, 300),
+                        coverUrl = covers.playlist(item.playlist, null, 300),
                         onClick = { navigation.onPlaylist(item.playlist.name) },
                         placeholderIcon = DowntifyIcons.Playlist,
                     )
@@ -434,7 +434,7 @@ private fun Playlists(state: LibraryUiState, navigation: LibraryNavigation) {
                         title = item.playlist.title,
                         tiles = item.tiles,
                         subtitle = songsCount(item.playlist.trackIds.size),
-                        coverUrl = covers.playlist(item.playlist, item.coverTrackId, 150),
+                        coverUrl = covers.playlist(item.playlist, null, 150),
                         containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         compact = true,
                         onClick = { navigation.onPlaylist(item.playlist.name) },

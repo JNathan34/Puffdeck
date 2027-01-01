@@ -156,7 +156,7 @@ fun CollectionScreen(
     val covers = LocalCoverUrls.current
     val coverUrl = state.playlist?.let { covers.playlist(it, state.coverTrackId, ServerUrls.COVER_LARGE) }
         ?: covers.track(state.coverTrackId, ServerUrls.COVER_LARGE)
-    val seedUrl = if (state.playlist?.cover?.startsWith("photo:") == true) coverUrl
+    val seedUrl = if (!state.playlist?.cover.isNullOrBlank()) coverUrl
         else covers.track(state.coverTrackId, ServerUrls.COVER_SMALL)
     val title = if (state.kind == CollectionKind.Liked) stringResource(R.string.liked_songs) else state.title
     // Captured outside the cover's theme: the header fades into the app's surface, not the cover's.
@@ -265,8 +265,8 @@ internal fun PlaylistHero(state: CollectionUiState, modifier: Modifier, reset: B
     val original = state.playlist ?: return
     val list = if (reset) original.copy(cover = "") else original
     val ids = remember(list, state.tracks) { mosaicIds(list, state.tracks.asSequence()) }
-    val fallback = LocalCoverUrls.current.playlist(list, state.coverTrackId, ServerUrls.COVER_LARGE)
-    PlaylistArtwork(ids, fallback, RoundedCornerShape(22.dp), modifier, 600)
+    val cover = LocalCoverUrls.current.playlist(list, null, ServerUrls.COVER_LARGE)
+    PlaylistArtwork(ids, cover, RoundedCornerShape(22.dp), modifier, 600)
 }
 
 @Composable

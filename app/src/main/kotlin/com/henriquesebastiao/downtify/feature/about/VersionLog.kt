@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.23", "Original cover art",
+        improved = "Album and playlist links show the original artwork when available. Missing covers use a collage of up to four track covers.",
+    ),
+    VersionEntry(
         "0.10.22", "Artists in Now Playing",
         added = "Tap the artist below a song title to open their profile. On collaborations, choose which artist to explore.",
     ),

@@ -81,9 +81,10 @@ data class ResolvedLink(
     val albums: List<RemoteAlbum>,
 )
 
-/** Links the server can resolve: Spotify and YouTube (Music) tracks, albums, playlists and artists. */
+/** Links the server can resolve: Spotify, Deezer and YouTube (Music) tracks, albums, playlists and artists. */
 object CatalogLinks {
     private val SPOTIFY_HOSTS = setOf("open.spotify.com", "play.spotify.com")
+    private val DEEZER_HOSTS = setOf("deezer.com", "www.deezer.com")
     private val YOUTUBE_HOSTS =
         setOf("music.youtube.com", "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
 
@@ -93,7 +94,7 @@ object CatalogLinks {
         val host = uri.host?.lowercase() ?: return false
         val path = uri.path.orEmpty()
         return when (host) {
-            in SPOTIFY_HOSTS -> SPOTIFY_KINDS.any { path.contains("/$it/") }
+            in SPOTIFY_HOSTS, in DEEZER_HOSTS -> SPOTIFY_KINDS.any { path.contains("/$it/") }
             in YOUTUBE_HOSTS -> host == "youtu.be" || YOUTUBE_PATHS.any { path.startsWith(it) }
             else -> false
         }

@@ -347,7 +347,12 @@ private fun Results(
                         stringResource(R.string.search_kind_playlist),
                         songsCount(playlist.trackIds.size),
                     ),
-                    coverUrl = covers.playlist(playlist, playlist.trackIds.firstOrNull(), ServerUrls.COVER_SMALL),
+                    coverUrl = covers.playlist(playlist, null, ServerUrls.COVER_SMALL),
+                    tiles = remember(playlist, state.library) {
+                        com.henriquesebastiao.downtify.ui.common.mosaicIds(
+                            playlist, playlist.trackIds.asSequence().mapNotNull { state.library?.byId?.get(it) },
+                        )
+                    },
                     onClick = { navigation.onPlaylist(playlist.name) },
                     placeholderIcon = DowntifyIcons.Playlist,
                 )

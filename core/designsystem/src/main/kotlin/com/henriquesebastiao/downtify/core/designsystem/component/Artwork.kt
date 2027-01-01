@@ -60,6 +60,7 @@ fun Artwork(
     tone: ArtworkTone = ArtworkTone.Neutral,
     onReady: ((Boolean) -> Unit)? = null,
     crossfade: Boolean = true,
+    onError: (() -> Unit)? = null,
 ) {
     val (container, content) = tone.colors()
     val context = LocalPlatformContext.current
@@ -78,6 +79,7 @@ fun Artwork(
                 contentScale = ContentScale.Crop,
                 onState = {
                     loaded = it is AsyncImagePainter.State.Success
+                    if (it is AsyncImagePainter.State.Error) onError?.invoke()
                     onReady?.invoke(loaded || it is AsyncImagePainter.State.Error)
                 },
                 modifier = Modifier.fillMaxSize(),

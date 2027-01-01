@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.ui.common.CollectionArtwork
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
@@ -356,11 +357,15 @@ internal fun LinkHeader(
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.lg), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(
-                url = link.coverUrl.ifBlank { null },
-                contentDescription = null,
+            CollectionArtwork(
+                cover = link.coverUrl,
+                tiles = remember(link) {
+                    if (link.kind == LinkKind.Playlist || link.kind == LinkKind.Album) {
+                        link.tracks.asSequence().map { it.coverUrl }.filter { it.isNotBlank() }.distinct().take(4).toList()
+                    } else emptyList()
+                },
                 shape = if (link.kind == LinkKind.Artist) CircleShape else DowntifyShape.ArtworkThumb,
-                placeholderIcon = when (link.kind) {
+                placeholder = when (link.kind) {
                     LinkKind.Artist -> DowntifyIcons.Artist
                     LinkKind.Playlist -> DowntifyIcons.Playlist
                     else -> DowntifyIcons.Album
