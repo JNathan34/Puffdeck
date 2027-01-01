@@ -44,10 +44,11 @@ fun SocialScreen(
     model: SocialViewModel,
     back: () -> Unit,
     openProfile: (Int) -> Unit = {},
+    openRoom: () -> Unit = {},
     onRecent: (RecentContext) -> Unit = {},
 ) {
     if (page == DrawerDestination.Friends) {
-        FriendsScreen(model, back, openProfile)
+        FriendsScreen(model, back, openProfile, openRoom)
         return
     }
     val recent by model.recents.collectAsStateWithLifecycle()

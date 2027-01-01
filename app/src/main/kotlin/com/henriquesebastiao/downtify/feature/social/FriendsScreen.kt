@@ -19,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.henriquesebastiao.downtify.R
@@ -37,7 +38,7 @@ import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int) -> Unit) {
+internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int) -> Unit, openRoom: () -> Unit) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var peer by rememberSaveable { mutableIntStateOf(0) }
     var inbox by rememberSaveable { mutableStateOf(false) }
@@ -45,6 +46,13 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
     val state = model.friends
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val person = state?.people?.find { it.id == peer && it.state == "friend" }
+    LaunchedEffect(model.requestedChat) {
+        if (model.requestedChat > 0) {
+            adding = false
+            peer = model.requestedChat
+            model.requestedChat = 0
+        }
+    }
     fun close() {
         model.clearMessage()
         if (peer != 0) peer = 0 else if (adding) adding = false else back()
@@ -70,7 +78,17 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
     if (person != null) {
         key(person.id) {
             val api = remember { model.friendApi() }
-            Conversation(person, api, library?.tracks.orEmpty(), model::play, { open(peer) }, ::close)
+            LifecycleResumeEffect(person.id) {
+                model.reading(person.id)
+                onPauseOrDispose { model.reading(0) }
+            }
+            val invitation = model.invitations.firstOrNull { it.sender.id == person.id }
+            var attempted by remember { mutableStateOf(false) }
+            Conversation(person, api, library?.tracks.orEmpty(), model::play, { open(peer) }, ::close,
+                invitation = invitation, inviteBusy = model.busy, inRoom = model.room != null,
+                inviteError = if (attempted && model.room == null) model.roomMessage else "",
+                join = { attempted = true; model.joinFromChat(it, person.id, openRoom) },
+                decline = { attempted = true; model.decline(it) })
         }
         return
     }
@@ -91,7 +109,8 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
             }
             item { FriendsHeader(model.mine, open) }
             if (state != null) {
-                friendList(state.people, model.busy, open, { peer = it }, { action, id -> model.social(action, peer = id) })
+                friendList(state.people, model.busy, open, { peer = it }, { action, id -> model.social(action, peer = id) },
+                    model.invitations.map { it.sender.id }.toSet())
                 if (state.inbox.isNotEmpty()) item {
                     TextButton(onClick = { inbox = !inbox }) {
                         Text(if (inbox) "Hide shared songs" else "Shared songs (" + state.inbox.size + ")")

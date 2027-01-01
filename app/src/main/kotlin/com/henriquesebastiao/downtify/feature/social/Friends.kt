@@ -34,8 +34,9 @@ internal fun FriendsHeader(me: SocialProfile?, open: (Int) -> Unit) {
 internal fun LazyListScope.friendList(
     people: List<Person>, busy: Boolean,
     open: (Int) -> Unit, send: (Int) -> Unit, respond: (String, Int) -> Unit,
+    inviting: Set<Int> = emptySet(),
 ) {
-    val friends = people.filter { it.state == "friend" }
+    val friends = people.filter { it.state == "friend" }.sortedByDescending { it.id in inviting }
     val invites = people.filter { it.state != "friend" }
     if (invites.isNotEmpty()) item { ListLabel("Requests", invites.size) }
     items(invites, key = { it.id }) { person ->
@@ -58,11 +59,13 @@ internal fun LazyListScope.friendList(
         return
     }
     items(friends, key = { it.id }) { person ->
-        Surface(onClick = { open(person.id) }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        val invited = person.id in inviting
+        Surface(onClick = { if (invited) send(person.id) else open(person.id) }, shape = MaterialTheme.shapes.large,
+            color = if (invited) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 46.dp)
-                Identity(person.name, person.preview.ifBlank { person.handle.asHandle() })
+                Identity(person.name, if (invited) "Invited you to a room" else person.preview.ifBlank { person.handle.asHandle() })
                 if (person.unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) {
                     Text(if (person.unread > 99) "99+" else person.unread.toString())
                 }

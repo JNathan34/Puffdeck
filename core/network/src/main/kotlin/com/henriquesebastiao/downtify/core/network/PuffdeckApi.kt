@@ -116,7 +116,7 @@ data class ChatMessage(
 data class SharedSong(val track: String, val name: String = "", val id: Int = 0)
 
 @Serializable
-data class RoomInvitation(val roomId: String, val sender: Person)
+data class RoomInvitation(val roomId: String, val sender: Person, val eventId: String = "")
 
 @Serializable
 data class SocialState(

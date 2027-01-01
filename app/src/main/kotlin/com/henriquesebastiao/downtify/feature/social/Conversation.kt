@@ -49,6 +49,8 @@ import retrofit2.HttpException
 internal fun Conversation(
     person: Person, api: PuffdeckApi, tracks: List<Track>,
     play: (Track) -> Unit, profile: () -> Unit, back: () -> Unit,
+    invitation: RoomInvitation? = null, inviteBusy: Boolean = false, inviteError: String = "", inRoom: Boolean = false,
+    join: (String) -> Unit = {}, decline: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -56,6 +58,9 @@ internal fun Conversation(
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val list = rememberLazyListState()
+    LaunchedEffect(invitation?.roomId) {
+        if (invitation != null && list.firstVisibleItemIndex <= 1) list.requestScrollToItem(0)
+    }
     val mutex = remember { Mutex() }
     val byId = remember(tracks) { tracks.associateBy { it.id } }
     var history by remember { mutableStateOf<List<ChatMessage>?>(null) }
@@ -143,7 +148,7 @@ internal fun Conversation(
         ).padding(horizontal = 12.dp)) {
             if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
             if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (history?.isEmpty() == true && error.isEmpty()) {
+            if (history?.isEmpty() == true && error.isEmpty() && invitation == null) {
                 Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
                     Avatar(person.name, person.avatar, 76.dp)
@@ -152,6 +157,9 @@ internal fun Conversation(
                 }
             } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
                 contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                if (invitation != null) item(key = "room-" + invitation.roomId) {
+                    InviteCard(invitation, inviteBusy, join, decline, inRoom = inRoom)
+                }
                 items(history.orEmpty(), key = { it.id }) { entry ->
                     Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry })
                 }
@@ -162,6 +170,7 @@ internal fun Conversation(
                     }, enabled = !paging, modifier = Modifier.fillMaxWidth()) { Text("Earlier messages") }
                 }
             }
+            if (inviteError.isNotBlank()) Text(inviteError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,

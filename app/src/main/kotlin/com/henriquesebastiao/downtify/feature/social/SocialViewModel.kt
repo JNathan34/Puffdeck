@@ -43,6 +43,7 @@ import retrofit2.HttpException
 class SocialViewModel @Inject constructor(
     private val server: ServerRepository,
     private val factory: ApiFactory,
+    private val alerts: SocialAlerts,
     private val history: ListeningHistory,
     private val accounts: AccountSync,
     repository: LibraryRepository,
@@ -65,6 +66,14 @@ class SocialViewModel @Inject constructor(
     var invitations by mutableStateOf<List<RoomInvitation>>(emptyList())
         private set
     private var inviteRevision = 0
+    internal var requestedChat by mutableStateOf(0)
+    internal var visibleChat by mutableStateOf(0)
+        private set
+
+    internal fun reading(peer: Int) {
+        visibleChat = peer
+        alerts.reading(peer)
+    }
     var room by mutableStateOf<SocialState?>(null)
         private set
     var message by mutableStateOf("")
@@ -85,6 +94,8 @@ class SocialViewModel @Inject constructor(
             server.session.collectLatest {
                 if (owner != it?.token) {
                     owner = it?.token
+                    requestedChat = 0
+                    reading(0)
                     request?.cancel()
                     stopRoom()
                     invitations = emptyList()
@@ -241,11 +252,13 @@ class SocialViewModel @Inject constructor(
     }
 
     internal suspend fun refreshInvitations() {
-        if (room != null || busy) return
+        if (busy) return
         val owner = server.session.value ?: return
         val revision = inviteRevision
         val inbox = api.command(SocialCommand("room_inbox"))
-        if (room == null && server.session.value == owner && inviteRevision == revision) invitations = inbox.invitations
+        if (server.session.value != owner || inviteRevision != revision) return
+        invitations = inbox.invitations
+        alerts.update(owner, inbox)
     }
 
     fun decline(roomId: String) = submit("Couldn’t decline this invitation.", forRoom = true) {
@@ -256,6 +269,7 @@ class SocialViewModel @Inject constructor(
         }
         inviteRevision++
         invitations = invitations.filterNot { it.roomId == roomId }
+        alerts.resolved(roomId)
     }
 
     fun inviteFriend(peer: Int, cancel: Boolean) = submit("Couldn’t update this invitation. Check your friendship and try again.", forRoom = true) {
@@ -273,7 +287,13 @@ class SocialViewModel @Inject constructor(
         )
     }
 
-    fun startRoom(roomId: String = "") = submit(
+    fun startRoom(roomId: String = "") = enterRoom(roomId) {}
+
+    internal fun joinFromChat(roomId: String, peer: Int, open: () -> Unit) = enterRoom(roomId) {
+        if (visibleChat == peer) open()
+    }
+
+    private fun enterRoom(roomId: String, joinedFromChat: () -> Unit) = submit(
         if (roomId.isBlank()) "Couldn’t start a room. Update Simply Sound Server and try again."
         else "This invitation is no longer available. Ask your friend to invite you again.",
         forRoom = true,
@@ -285,17 +305,20 @@ class SocialViewModel @Inject constructor(
             api.command(first)
         } catch (error: HttpException) {
             if (!host && error.code() in setOf(403, 404)) {
+                alerts.resolved(roomId)
                 inviteRevision++
                 invitations = invitations.filterNot { it.roomId == roomId }
             }
             throw error
         }
         check(joined.roomId.isNotBlank() && joined.host == host)
+        if (!host) alerts.resolved(roomId)
         inviteRevision++
-        invitations = emptyList()
+        invitations = invitations.filterNot { it.roomId == roomId }
         room = joined
         player.inRoom = true
         roomNotice = ""
+        joinedFromChat()
         loop = viewModelScope.launch {
             var ack = 0
             var lastTrack = ""

@@ -1,5 +1,9 @@
 package com.henriquesebastiao.downtify
 
+import com.henriquesebastiao.downtify.feature.social.ChatTarget
+import com.henriquesebastiao.downtify.feature.social.EXTRA_CHAT
+import com.henriquesebastiao.downtify.feature.social.EXTRA_OWNER
+
 import android.app.SearchManager
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
@@ -116,6 +120,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        val peer = intent?.getIntExtra(EXTRA_CHAT, 0) ?: 0
+        if (peer > 0 && intent != null) {
+            viewModel.chatTarget.value = ChatTarget(peer, intent.getStringExtra(EXTRA_OWNER).orEmpty())
+            intent.removeExtra(EXTRA_CHAT)
+            intent.removeExtra(EXTRA_OWNER)
+            return
+        }
         if (intent?.action == Intent.ACTION_VIEW) {
             val request = browserScanId(intent.dataString) ?: return
             intent.data = null

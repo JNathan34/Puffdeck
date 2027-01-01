@@ -26,6 +26,7 @@ sealed interface AppState {
 class MainViewModel @Inject constructor(private val server: ServerRepository, settings: SettingsRepository) :
     ViewModel() {
     val openPlayer = MutableStateFlow(false)
+    internal val chatTarget = MutableStateFlow<com.henriquesebastiao.downtify.feature.social.ChatTarget?>(null)
     internal val browserScan = MutableStateFlow<String?>(null)
     internal val signedInSession = server.session
 

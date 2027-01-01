@@ -344,11 +344,24 @@ class SocialProfileTest {
             override suspend fun upload(peer: Int, data: okhttp3.RequestBody): SocialState = error("No upload expected")
             override suspend fun media(id: Long): okhttp3.ResponseBody = error("No media expected")
         }
+        var invite by mutableStateOf<RoomInvitation?>(RoomInvitation("abc", person))
+        var decision = ""
         compose.setContent {
             DowntifyTheme(groove = true) {
-                Conversation(person, api, tracks, {}, {}, {})
+                Conversation(person, api, tracks, {}, {}, {}, invitation = invite,
+                    join = { decision = "join $it"; invite = null },
+                    decline = { decision = "decline $it"; invite = null })
             }
         }
+        compose.onNodeWithText("Join").assertIsDisplayed()
+        screenshot("chat-invite")
+        compose.onNodeWithText("Decline").performClick()
+        assertEquals("decline abc", decision)
+        compose.onNodeWithText("Join").assertDoesNotExist()
+        compose.runOnIdle { invite = RoomInvitation("second", person) }
+        compose.onNodeWithText("Join").performClick()
+        assertEquals("join second", decision)
+        compose.onNodeWithText("Decline").assertDoesNotExist()
         compose.onNodeWithText("Message").performTextInput("On repeat 🔥")
         compose.onNodeWithContentDescription("Send").performClick()
         compose.onNodeWithText("On repeat 🔥").assertIsDisplayed()

@@ -53,6 +53,12 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.0", "Friends and room invites",
+        added = "Tap a message or room notification to open the chat. Join or decline an invitation right there.",
+        improved = "Friends with an active room invitation move to the top of your list.",
+        fixed = "Signing in with a pending account now shows its approval status.",
+    ),
+    VersionEntry(
         "0.10.48", "Easier account details",
         improved = "Type your date of birth as eight digits and the slashes appear automatically. Usernames now show an @ for you.",
     ),

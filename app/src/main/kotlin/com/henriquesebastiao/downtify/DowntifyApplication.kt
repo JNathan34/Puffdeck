@@ -31,6 +31,7 @@ class DowntifyApplication :
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     @Inject lateinit var syncCoordinator: SyncCoordinator
+    @Inject lateinit var socialAlerts: com.henriquesebastiao.downtify.feature.social.SocialAlerts
 
     @Inject lateinit var offline: OfflineRepository
 
@@ -44,6 +45,7 @@ class DowntifyApplication :
     override fun onCreate() {
         super.onCreate()
         syncCoordinator.start()
+        socialAlerts.start()
         offline.start()
         PlaybackWidgets.retireUnusedProvider(this)
         if (PlaybackWidgets.installed(this)) widgets.get().start()

@@ -124,6 +124,7 @@ import com.henriquesebastiao.downtify.ui.navigation.SimilarRoute
 import com.henriquesebastiao.downtify.feature.social.ListeningStatsRoute
 import com.henriquesebastiao.downtify.feature.social.RoomsScreen
 import com.henriquesebastiao.downtify.feature.social.RoomInviteHost
+import com.henriquesebastiao.downtify.feature.social.alertOwner
 import com.henriquesebastiao.downtify.feature.social.SocialScreen
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
 import com.henriquesebastiao.downtify.ui.navigation.FriendsRoute
@@ -206,6 +207,18 @@ private fun MainShell(main: MainViewModel) {
     // Warm the cheap account check once per pairing. Keep the same composer across destinations.
     val dj = session?.let { hiltViewModel<DjViewModel>(key = "dj/${it.serverId}/${it.deviceId}/${it.accountId}") }
     val listeners: SocialViewModel = hiltViewModel()
+    val chatTarget by main.chatTarget.collectAsStateWithLifecycle()
+    LaunchedEffect(chatTarget, session) {
+        val target = chatTarget ?: return@LaunchedEffect
+        val owner = session ?: return@LaunchedEffect
+        if (target.owner == owner.alertOwner()) {
+            if (expansion.showing) expansion.collapse()
+            if (drawerState.isOpen) drawerState.close()
+            listeners.requestedChat = target.peer
+            navController.navigate(FriendsRoute) { launchSingleTop = true }
+        }
+        main.chatTarget.compareAndSet(target, null)
+    }
     val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
     val noBar = onSettings || (destination?.hasRoute<RoomsRoute>() == true && inRoom)
     val miniPlayer = hasMedia && !noBar
@@ -395,7 +408,8 @@ private fun AppNavHost(
                 if (item.playlist) toPlaylist(item.id) else toAlbum(item.id)
             }) {
                 SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
-                    openProfile = { navController.navigate(ProfileRoute(it)) })
+                    openProfile = { navController.navigate(ProfileRoute(it)) },
+                    openRoom = { navController.navigate(RoomsRoute) { launchSingleTop = true } })
             }
         }
         composable<ProfileRoute> {

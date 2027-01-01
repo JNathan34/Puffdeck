@@ -39,7 +39,6 @@ internal fun RoomAvatar(person: Person, size: Dp) {
 
 @Composable
 internal fun RoomInviteHost(model: SocialViewModel, inRooms: Boolean, open: () -> Unit) {
-    if (model.room != null) return
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle, inRooms) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -52,13 +51,14 @@ internal fun RoomInviteHost(model: SocialViewModel, inRooms: Boolean, open: () -
                     // Offline or older servers must not interrupt solo playback.
                     delay(22_000)
                 }
-                delay(if (inRooms) 4_000 else 8_000)
+                delay(if (inRooms) 4_000 else 5_000)
             }
         }
     }
-    val invite = model.invitations.firstOrNull() ?: return
-    var hidden by rememberSaveable(invite.roomId) { mutableStateOf(false) }
-    LaunchedEffect(inRooms, invite.roomId) {
+    if (model.room != null) return
+    val invite = model.invitations.firstOrNull { it.sender.id != model.visibleChat } ?: return
+    var hidden by rememberSaveable(invite.roomId, invite.eventId) { mutableStateOf(false) }
+    LaunchedEffect(inRooms, invite.roomId, invite.eventId) {
         if (!inRooms) delay(15_000)
         hidden = true
     }
@@ -73,6 +73,7 @@ internal fun RoomInviteHost(model: SocialViewModel, inRooms: Boolean, open: () -
 internal fun InviteCard(
     invite: RoomInvitation, busy: Boolean, join: (String) -> Unit, decline: (String) -> Unit,
     dismiss: (() -> Unit)? = null,
+    inRoom: Boolean = false,
 ) {
     Surface(Modifier.widthIn(max = 440.dp).fillMaxWidth(), shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
@@ -82,13 +83,14 @@ internal fun InviteCard(
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(invite.sender.name, style = MaterialTheme.typography.titleMedium,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Invited you to listen together", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (inRoom) "Leave your current room to join" else "Invited you to listen together",
+                        style = MaterialTheme.typography.bodyMedium)
                 }
                 if (dismiss != null) IconButton(dismiss) { Icon(painterResource(DowntifyIcons.Close), "Dismiss") }
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilledTonalButton({ decline(invite.roomId) }, Modifier.weight(1f), enabled = !busy) { Text("Decline") }
-                Button({ join(invite.roomId) }, Modifier.weight(1f), enabled = !busy) { Text("Join") }
+                Button({ join(invite.roomId) }, Modifier.weight(1f), enabled = !busy && !inRoom) { Text("Join") }
             }
         }
     }
