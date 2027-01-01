@@ -23,9 +23,19 @@ A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/
 
 Exchange friend codes to share songs. To listen together, play a song and open Profile → Rooms → Start a room. Guests enter the code to follow playback and request songs. The host controls the queue. Each guest needs access to the same music on that server. Sync is approximate and can drift on slow connections.
 
+## Install and update
+
+[Get the latest signed Puffdeck APK](https://github.com/JNathan34/Puffdeck/releases/latest). Install the release once and pair it with your server. This edition has its own package, `uk.plexpoint.puffdeck`, so the previous prototype and Downtify can remain installed separately.
+
+Puffdeck checks this repository’s stable releases roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically when no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Puffdeck** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
+
+### Publishing an update
+
+Increase both `versionCode` and `versionName`, build a signed release with the same private key, and publish a stable GitHub release tagged `v<versionName>` with one `Puffdeck-<versionCode>.apk` asset. For example, version 0.5.0 uses `v0.5.0` and `Puffdeck-9.apk`. The updater follows GitHub’s latest release and ignores prereleases and older version codes. The optional release workflow needs the four signing secrets documented in [release.yml](.github/workflows/release.yml).
+
 ## Build
 
-Use JDK 17 and Android SDK platform 37. Run `./gradlew :app:assembleDebug` or `gradlew.bat :app:assembleDebug` on Windows. The APK lands in `app/build/outputs/apk/debug/`. This build uses the upstream debug application ID and can update a matching debug installation signed with the same key.
+Use JDK 17 and Android SDK platform 37. Run `./gradlew :app:assembleDebug` or `gradlew.bat :app:assembleDebug` on Windows. The APK lands in `app/build/outputs/apk/debug/`. Debug builds use a separate application ID and skip the release updater.
 
 Open the app, select your server and sign in or pair with a code. See the [original project notes](docs/UPSTREAM.md) for server compatibility and Android Auto.
 

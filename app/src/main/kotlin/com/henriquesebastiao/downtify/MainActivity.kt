@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 floatingNavBar = !groove && settings?.floatingNavBar == true,
             ) {
                 DowntifyApp(viewModel = viewModel)
+                if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdatePrompt()
             }
         }
     }

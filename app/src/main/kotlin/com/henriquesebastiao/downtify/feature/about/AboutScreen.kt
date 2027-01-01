@@ -111,6 +111,7 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                 .verticalScroll(rememberScrollState()),
         ) {
             AboutHeader(versionLabel)
+            if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateSettings()
 
             GroupedList(
                 listOf(

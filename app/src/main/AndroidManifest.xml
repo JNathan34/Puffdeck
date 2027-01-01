@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Android 17+: reaching the server on the home network (runtime permission). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
@@ -48,6 +50,15 @@
                     android:scheme="downtify" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".updates.InstallResult" android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
 
         <!-- WorkManager is initialised by the Application (Hilt workers). -->
         <provider

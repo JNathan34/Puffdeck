@@ -31,6 +31,8 @@ concurrency:
 
 jobs:
   apk:
+    # A locally signed APK can already be attached to the draft at publication.
+    if: github.event_name == 'workflow_dispatch' || !contains(join(github.event.release.assets.*.name, ','), '.apk')
     name: Build and attach the APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -102,7 +104,8 @@ jobs:
       - name: Name the assets
         id: assets
         run: |
-          name="downtify-$TAG.apk"
+          code=$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          name="Puffdeck-$code.apk"
           cp app/build/outputs/apk/release/app-release.apk "$name"
           sha256sum "$name" > "$name.sha256"
           echo "apk=$name" >> "$GITHUB_OUTPUT"

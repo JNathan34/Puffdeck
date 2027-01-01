@@ -9,9 +9,9 @@ android {
     namespace = "com.henriquesebastiao.downtify"
 
     defaultConfig {
-        applicationId = "com.henriquesebastiao.downtify"
-        versionCode = 8
-        versionName = "0.4.0"
+        applicationId = "uk.plexpoint.puffdeck"
+        versionCode = 9
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

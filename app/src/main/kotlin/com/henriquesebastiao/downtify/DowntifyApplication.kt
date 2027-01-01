@@ -42,6 +42,7 @@ class DowntifyApplication :
         super.onCreate()
         syncCoordinator.start()
         offline.start()
+        if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateWorker.schedule(this)
     }
 
     /** Covers load through the app's OkHttp client, so they carry the device token. */
