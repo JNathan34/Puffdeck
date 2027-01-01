@@ -9,7 +9,21 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Streaming
 
+@Serializable
+data class AccountDetails(
+    val username: String,
+    val name: String,
+    val email: String,
+    val birthday: String,
+)
+
 interface PuffdeckApi {
+    @GET("api/me/details")
+    suspend fun account(): AccountDetails
+
+    @POST("api/me/details")
+    suspend fun saveAccount(@Body fields: Map<String, String>): AccountDetails
+
     @POST("api/puffdeck")
     suspend fun command(@Body request: SocialCommand): SocialState
 

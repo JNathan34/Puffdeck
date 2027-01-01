@@ -95,6 +95,7 @@ fun ConnectRoute(
     ConnectScreen(
         state = state,
         onPage = viewModel::changePage,
+        onToggleLegacy = viewModel::toggleLegacyLogin,
         onRequest = viewModel::request,
         onReset = viewModel::resetPassword,
         onResetCode = viewModel::onResetCode,
@@ -136,6 +137,7 @@ fun ConnectScreen(
     onBackToAddress: () -> Unit,
     modifier: Modifier = Modifier,
     localNetworkDenied: Boolean = false,
+    onToggleLegacy: () -> Unit = {},
     onSelectClientCertificate: () -> Unit = {},
     onClearClientCertificate: () -> Unit = {},
     onPage: (AccountPage) -> Unit = {},
@@ -258,7 +260,10 @@ fun ConnectScreen(
                                     val submit = if (signup) onRequest else onSignIn
                                     // Keep password manager support without Compose's yellow fill.
                                     CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
-                                        Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
+                                        if (!signup && state.legacyLogin) {
+                                            Entry(state.email, onEmail, stringResource(R.string.sign_in_username),
+                                                KeyboardType.Text, !busy, autofill = ContentType.Username)
+                                        } else Entry(state.email, onEmail, stringResource(R.string.sign_in_email),
                                             KeyboardType.Email, !busy, autofill = ContentType.EmailAddress)
                                         if (signup) {
                                             Entry(state.username, onUsernameChange, stringResource(R.string.sign_in_username),
@@ -277,6 +282,9 @@ fun ConnectScreen(
                                     Feedback(state)
                                     MainAction(if (signup) "Request approval" else "Log in",
                                         valid, busy, submit, if (signup) "Request approval" else stringResource(R.string.sign_in_action))
+                                    if (!signup) TextButton(onToggleLegacy, enabled = !busy) {
+                                        Text(if (state.legacyLogin) "Log in with email" else "No email yet? Use username")
+                                    }
                                     if (!signup && capabilities.passwordReset && !state.cleartextWarning) {
                                         TextButton({ onPage(AccountPage.Forgot) }, enabled = !busy) { Text("Forgot password?") }
                                     }

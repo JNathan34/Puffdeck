@@ -51,6 +51,7 @@ enum class AccountPage { Login, Signup, Pending, Forgot, Verify, Changed }
 
 data class ConnectUiState(
     val page: AccountPage = AccountPage.Login,
+    val legacyLogin: Boolean = false,
     val resetCode: String = "",
     val confirmPassword: String = "",
     val resendSeconds: Int = 0,
@@ -74,9 +75,10 @@ data class ConnectUiState(
         resetCode.matches(Regex("[0-9]{6}")) && password.length in 8..256 && password == confirmPassword
     val canConnect: Boolean get() = address.isNotBlank() && !busy
     val validEmail: Boolean get() = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
-    val canSignIn: Boolean get() = validEmail && password.isNotEmpty() && !busy &&
+    val canSignIn: Boolean get() = (if (legacyLogin && page == AccountPage.Login)
+        email.trim().matches(Regex("[A-Za-z0-9._-]{3,32}")) else validEmail) && password.isNotEmpty() && !busy &&
         error !is ConnectError.TooManyAttempts
-    val canRequest: Boolean get() = canSignIn && !cleartextWarning &&
+    val canRequest: Boolean get() = validEmail && canSignIn && !cleartextWarning &&
         username.matches(Regex("[A-Za-z0-9._-]{3,32}")) && password.length in 8..256
 }
 
@@ -197,13 +199,20 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
         clearCredentialError()
     }
 
+    fun toggleLegacyLogin() {
+        if (form.value.busy || form.value.page != AccountPage.Login) return
+        email = ""
+        password = ""
+        form.update { it.copy(legacyLogin = !it.legacyLogin, error = null) }
+    }
+
     fun changePage(page: AccountPage) {
         if (form.value.busy) return
-        if (page == AccountPage.Signup || form.value.page == AccountPage.Signup) email = ""
+        if (form.value.legacyLogin || page == AccountPage.Signup || form.value.page == AccountPage.Signup) email = ""
         password = ""
         username = ""
         clearReset()
-        form.update { it.copy(page = page, error = null, message = null, resendSeconds = 0) }
+        form.update { it.copy(page = page, legacyLogin = false, error = null, message = null, resendSeconds = 0) }
     }
 
     private fun clearReset() {

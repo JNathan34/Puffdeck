@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.40", "Account details",
+        added = "Manage your name, username, email and date of birth in Settings. If you don’t have an email yet, you can add one when the app opens.",
+    ),
+    VersionEntry(
         "0.10.39", "Animated profile banners",
         added = "Choose a GIF with the banner pencil. Preview it while you crop, then see it loop on your profile and in the side menu.",
     ),

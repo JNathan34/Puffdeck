@@ -133,6 +133,10 @@ class ServerRepository @Inject constructor(
         connectionState.value = ConnectionState.Unknown
     }
 
+    suspend fun accountRenamed(owner: Session, username: String) = withContext(Dispatchers.IO) {
+        sessions.update { if (it.token == owner.token) it.copy(username = username) else it }
+    }
+
     /** The account this device belongs to can be renamed on the web: follow it (`GET /api/me`). */
     private suspend fun refreshUser(baseUrl: String) {
         val username = try {

@@ -1,30 +1,33 @@
-<img src="docs/images/simply-sound.png" width="96" alt="Simply Sound icon">
+<img src="docs/images/readme-banner.png" alt="Simply Sound for Android with Home, Now Playing and Library" width="100%">
 
-# Simply Sound
+# Simply Sound for Android
 
-A Spotify-inspired Android client for self-hosted [Downtify](https://github.com/henriquesebastiao/downtify) libraries. Built from [Henrique Sebastião’s Downtify Android](https://github.com/henriquesebastiao/downtify-android) with a compact home screen, rounded Material controls and shared listening.
+Stream music from your own server, download albums for offline listening and build playlists with friends. Simply Sound pairs a compact Android player with [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server).
+
+**[Download the latest APK](https://github.com/JNathan34/Simply-Sound/releases/latest)** · **[Connect your server](#connect-your-server)** · **[Build from source](#build)**
+
+## Inside the app
 
 <p align="center">
-  <img src="docs/images/home-groove.png" width="23%" alt="Home with All, Music, Podcasts and Audiobooks">
-  <img src="docs/images/library.png" width="23%" alt="Library with a Liked songs tab">
-  <img src="docs/images/player.png" width="23%" alt="Compact Now Playing controls">
-  <img src="docs/images/options.png" width="23%" alt="Now Playing menu with Start a Jam and sleep timer">
+  <a href="docs/images/home-groove.png"><img src="docs/images/home-groove.png" width="24%" alt="Home with recently added albums and listening shortcuts"></a>
+  <a href="docs/images/library.png"><img src="docs/images/library.png" width="24%" alt="Library with album artwork and the mini-player"></a>
+  <a href="docs/images/playlist.png"><img src="docs/images/playlist.png" width="24%" alt="Pop rewind playlist with a four-cover collage"></a>
+  <a href="docs/images/player.png"><img src="docs/images/player.png" width="24%" alt="Now Playing with colours from the album cover"></a>
 </p>
 
-*Android component previews with sample data.*
+*Android UI captures using artwork and track metadata from a self-hosted library. Playback and playlist examples are staged. Cover art belongs to the respective rights holders.*
 
 ## Connect your server
 
 Enter your server address on first launch. **Connect** opens the email and password form directly. The app remembers an HTTPS server after a successful connection. Choose **Use another server** to switch.
 
-**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password. Your username is your public profile name. Older accounts need an email address on file before signing out. The server must support email and password login.
+**[Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server)** adds account requests. Choose **Sign up** and enter an email address, username and password. The owner reviews requests in the web dashboard under **Settings → Users → Access requests**. After approval, choose **Log in** and use your email address and password.
 
-<p align="center">
-  <img src="docs/images/address.png" width="23%" alt="Server address">
-  <img src="docs/images/login.png" width="23%" alt="Email and password login">
-  <img src="docs/images/signup.png" width="23%" alt="Account request form">
-  <img src="docs/images/pending.png" width="23%" alt="Pending approval">
-</p>
+### Account details
+
+Open **Settings → Account** to edit your display name, username, email and optional date of birth. Only your display name and username appear on your social profile. Adding or changing an email requires your current password.
+
+Already have a username but no email? Select **No email yet? Use username** at login. Simply Sound prompts you to add an email for sign-in and password recovery. Tap **Later** to continue for this session. Account settings require Simply Sound Server 1bd8f6b6 or newer.
 
 ## On your phone
 
@@ -33,13 +36,13 @@ Enter your server address on first launch. **Connect** opens the email and passw
 - **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. Use + to create a playlist and choose songs, or open a song’s menu to add it to a playlist you can edit. Albums, artists and playlists use compact rows by default and keep your saved layout and sort order.
 - **Animated banners** are available under Edit profile. Tap the banner pencil, choose a GIF, drag or zoom and tap Use GIF, then Save. GIFs loop on your profile and in the drawer. The server accepts up to 8 MiB, 180 frames, 2,048 pixels per side, 2 megapixels per frame and 60 megapixels in total. Photos still work as before.
 - **Side menu** opens from your profile picture or with a swipe in from the left edge. On phones with gesture navigation, start just inside the Back gesture area. Recently Added and other horizontal controls keep their own swipes.
-- **[App name and icon](docs/images/launcher.png)** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, sign-in and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
+- **App name and icon** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, sign-in and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
 - **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the device icon to choose an output, or tap the title to open Now Playing. After a restart the player restores the saved queue paused. If the queue is missing, it looks for the last counted song in this pairing’s local library.
 - **AI DJ** in the profile drawer builds a draft of up to 100 songs using your own ChatGPT sign-in and Codex allowance. Choose Library only, Liked songs or Allow downloads. Review the mix, refine it in chat and confirm before saving. Enable device code login in ChatGPT security first. Only connect to a trusted [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server#personal-ai-dj) because it holds your login for this phone. Tap the waveform at the top to disconnect.
 - **Playback mode** follows you across playlists, albums, Liked Songs, artists, Now Playing, the widget and the notification Shuffle shortcut. Tap once to shuffle, again to loop the current song and once more to play in order. A filled circle and dot mark the active mode in the app. Switching keeps your position, even while paused.
 - **Now Playing** has a three-dot menu that includes a sleep timer, music sharing, lyrics, queue, audio output and Start a Jam for library songs. Scroll the hours, minutes and seconds wheels to choose when playback pauses.
-- **[Audio output](docs/images/output.png)** opens from either player. Choose a connected device or use Automatic to follow Android. The sheet shows where audio is playing when Android confirms a route. Icons use the device type and model name. If Android declines an app-only switch, Android 15+ can offer a second transfer for Bluetooth and phone audio. This changes system media output and only asks for Nearby devices when you choose that option. Android 14+ also provides a system picker fallback. Simply Sound does not discover separate Wi-Fi players or control Spotify Connect sessions.
+- **Audio output** opens from either player. Choose a connected device or use Automatic to follow Android. The sheet shows where audio is playing when Android confirms a route. Icons use the device type and model name. If Android declines an app-only switch, Android 15+ can offer a second transfer for Bluetooth and phone audio. This changes system media output and only asks for Nearby devices when you choose that option. Android 14+ also provides a system picker fallback. Simply Sound does not discover separate Wi-Fi players or control Spotify Connect sessions.
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
 - **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
 
@@ -54,8 +57,6 @@ Discovery uses the server's existing Finder endpoints and depends on catalogue a
 ## Playlists
 
 Paste a Spotify, YouTube Music or direct Deezer album or playlist link into Search to preview its artwork. Simply Sound Server 38bbb885 or newer includes original Spotify and YouTube Music playlist artwork in link previews. Keep playlist cover saving enabled on your server to retain those pictures after import.
-
-<img src="docs/images/playlist.png" width="240" alt="Playlist detail with sample cover art and compact controls">
 
 Open a playlist and tap **⋮ → Edit playlist** to change the title, choose a photo or restore the automatic artwork. Imported playlists use their original cover when available. The fallback collage uses up to four different albums. **Start a Jam** opens a listening room with the playlist. Tap **Share** to send a text track list or give selected listeners on the same server access to the playlist.
 
@@ -82,11 +83,11 @@ Long-press your home screen and select **Widgets → Simply Sound → Now playin
 
 | Single row | Expanded player |
 | --- | --- |
-| <img src="docs/images/widget-compact.png" width="332" alt="Glass Harbor in a single row with previous, pause and next controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Glass Harbor with five playable album covers"> |
+| <img src="docs/images/widget-compact.png" width="332" alt="Please Please Please in a single row with previous, pause and next controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Please Please Please with five playable album covers"> |
 
 The smallest size has a play or pause button. As you make more room, the player adds cover art, track details and skip controls. Wide layouts can also show playback mode and a heart for library songs. Tap the title or main artwork to open Now Playing.
 
-Large layouts show up to six other albums with artwork cached on this device. Recently played albums come first, followed by recent additions. Tap a cover to play that album from the first track, or in shuffled order when Shuffle is on. The colours follow the current cover. The examples above use sample artwork.
+Large layouts show up to six other albums with artwork cached on this device. Recently played albums come first, followed by recent additions. Tap a cover to play that album from the first track, or in shuffled order when Shuffle is on. The colours follow the current cover.
 
 ## Share music
 
@@ -95,19 +96,6 @@ Tap **Share** in Now Playing, the song menu or a collection. Search by name or u
 **Copy link** and external apps leave permissions unchanged. Library links require access to your Simply Sound server. Update the web player to version 3002459d or later to open individual song links. WhatsApp and Snapchat come first when installed. If Snapchat cannot accept text directly, Simply Sound copies the link and opens Snapchat.
 
 ## Listen together
-
-<p align="center">
-  <img src="docs/images/profile.png" width="28%" alt="Listener profile with three pinned songs and listening totals">
-  <img src="docs/images/editor.png" width="28%" alt="Profile and banner pencils, name, bio and pins">
-</p>
-
-<p align="center">
-  <img src="docs/images/friends.png" width="28%" alt="Friends and unread conversations">
-  <img src="docs/images/addfriend.png" width="28%" alt="Search by username and send a request">
-  <img src="docs/images/chat.png" width="31.5%" alt="A conversation with text, emoji and music">
-</p>
-
-*Android component previews with sample listeners.*
 
 **Profiles, Friends and Rooms** are built into [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server). Update the server as well as the app. Keep authentication on and route `/api/puffdeck` to the main server. No separate companion or admin role is needed. Solo playback still works on upstream servers.
 

@@ -180,6 +180,16 @@ class ConnectScreenTest {
     }
 
     @Test
+    fun olderAccountsCanExplicitlyChooseUsername() {
+        val state = ConnectUiState(page = AccountPage.Login, step = ConnectStep.SignIn(base, signInInfo),
+            email = "maria", password = "correct horse", legacyLogin = true)
+        show(state)
+        compose.onNodeWithContentDescription("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Log in with email").assertExists()
+        check(!state.copy(page = AccountPage.Signup).canRequest)
+    }
+
+    @Test
     fun disabledLoginOffersNoPairingFallback() {
         show(ConnectUiState(address = base, error = ConnectError.SignInOff))
         compose.onNodeWithText("Email and password login is unavailable", substring = true).assertExists()

@@ -222,6 +222,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 when (section) {
                     null -> {
                         val pages = listOf(
+                            R.string.settings_account to DowntifyIcons.Person,
                             R.string.settings_appearance to DowntifyIcons.Palette,
                             R.string.settings_playback to DowntifyIcons.Graphic,
                             R.string.settings_downloads to DowntifyIcons.Downloads,
@@ -244,6 +245,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                             action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
                         )))
                     }
+                    R.string.settings_account -> AccountSection()
                     R.string.settings_playback -> {
                         GroupedList(playbackRows(state, actions) { dialog = it })
                         GroupedList(bufferRows(state, actions) { dialog = it })

@@ -51,6 +51,10 @@ class SocialViewModel @Inject constructor(
     val playback = player.state
     var mine by mutableStateOf<SocialProfile?>(null)
         private set
+    internal fun accountChanged(name: String, username: String) {
+        mine = mine?.copy(name = name, handle = username)
+    }
+
     var visiting by mutableStateOf<Pair<Int, SocialProfile>?>(null)
         private set
     var friends by mutableStateOf<SocialState?>(null)

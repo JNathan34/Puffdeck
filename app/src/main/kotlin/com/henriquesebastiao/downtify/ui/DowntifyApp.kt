@@ -262,7 +262,9 @@ private fun MainShell(main: MainViewModel) {
                     CompositionLocalProvider(LocalBottomBarsInset provides covered) {
                         Box(Modifier.fillMaxSize().then(content)) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
-                                AppNavHost(navController, onOpenMenu = { scope.launch { drawerState.open() } })
+                                com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
+                                    AppNavHost(navController, onOpenMenu = { scope.launch { drawerState.open() } })
+                                }
                             }
                         }
                     }
