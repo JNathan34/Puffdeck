@@ -318,15 +318,11 @@
     <string name="launcher_hint">Elige cómo aparece Simply Sound en la pantalla de inicio y en el menú de aplicaciones. Ambos iconos abren Simply Sound.</string>
     <string name="launcher_failed">No se pudo cambiar el icono. Vuelve a intentarlo.</string>
     <string name="settings_appearance">Apariencia</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Texto compacto, fondos de color carbón, detalles en verde menta y barra de navegación fija</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistema</string>
     <string name="settings_theme_dark">Oscuro</string>
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_body">Sistema sigue el modo claro u oscuro del dispositivo.</string>
-    <string name="settings_dynamic_color">Usar los colores del fondo de pantalla</string>
-    <string name="settings_dynamic_color_body">Material You en lugar del verde de Simply Sound</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_app_version">Simply Sound para Android %1$s</string>
     <string name="settings_server_api">Versión %1$d de la API del servidor</string>

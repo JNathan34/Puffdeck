@@ -328,6 +328,10 @@ private fun Bubble(
     val mine = entry.mine
     val server = LocalShareServer.current
     val openCollection = LocalOpenCollection.current
+    val context = LocalContext.current
+    val look = remember(entry) {
+        if (entry.kind == "text") com.henriquesebastiao.downtify.core.data.settings.Look.parseCode(entry.body) else null
+    }
     val shared = remember(entry, server) {
         if (entry.kind == "text") sharedCollection(entry.body, server) else null
     }
@@ -353,7 +357,7 @@ private fun Bubble(
                     when (entry.kind) {
                         "video", "photo", "gif" -> view()
                         "song" -> track?.let(play)
-                        "text" -> if (shared != null) openCollection(shared) else if (web != null) {
+                        "text" -> if (look != null) copyLink(context, entry.body) else if (shared != null) openCollection(shared) else if (web != null) {
                             runCatching { links.openUri(web) }
                         }
                         else -> Unit
@@ -362,7 +366,14 @@ private fun Bubble(
             )) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when (entry.kind) {
-                    "text" -> if (shared != null) {
+                    "text" -> if (look != null) {
+                        Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            LookArtwork(look, Modifier.size(44.dp))
+                            Identity("Simply Sound look", "Copy code")
+                            Icon(painterResource(DowntifyIcons.Copy), null)
+                        }
+                    } else if (shared != null) {
                         Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(painterResource(if (shared.playlist) DowntifyIcons.Playlist else DowntifyIcons.Album), null)

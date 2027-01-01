@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonShapes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -386,15 +385,11 @@ fun PlayerToggles(toggles: List<PlayerToggle>, modifier: Modifier = Modifier) {
             .padding(Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        toggles.forEachIndexed { index, toggle ->
+        toggles.forEach { toggle ->
             ToggleButton(
                 checked = toggle.checked,
                 onCheckedChange = { toggle.onClick() },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    toggles.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = androidx.compose.material3.ToggleButtonShapes(CircleShape, CircleShape, CircleShape),
                 colors = colors,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.weight(1f).height(52.dp),

@@ -17,7 +17,7 @@ Shipped:
 - Keep albums, playlists and Liked songs offline: the "Download / On this phone" chip on Album, Playlist and Liked songs headers, and "Keep Liked songs offline" on Downloads. Downloaded tracks get a check in every track list.
 - One WorkManager job (`OfflineSyncWorker`) downloads the originals (`GET /api/v1/tracks/{id}/stream`) one by one into `files/offline/`, resuming an interrupted file with a **Range** request. Constraints: Wi-Fi only (default on, Settings › Downloads) and storage not low.
 - Kept collections follow the library: a song added to a kept album on the server downloads, a removed one is deleted; liking a song with Liked songs kept downloads it.
-- A storage limit (default 8 GB, Settings › Downloads). Collections fill it oldest first; what doesn't fit is shown as "doesn't fit the storage limit", and lowering the limit deletes the newest collections' songs first. Nothing is evicted silently.
+- A storage limit (default 10 GB, Settings › Downloads). Collections fill it oldest first; what doesn't fit is shown as "doesn't fit the storage limit", and lowering the limit deletes the newest collections' songs first. Nothing is evicted silently.
 - Playback reads the offline copy first ("Playing from this phone" in Now Playing); the library works fully offline.
 - Changing to another server deletes the previous server's offline copies.
 

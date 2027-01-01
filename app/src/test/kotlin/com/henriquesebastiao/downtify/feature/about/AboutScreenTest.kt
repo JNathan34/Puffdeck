@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.about
 
+import com.henriquesebastiao.downtify.feature.settings.*
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -36,11 +37,12 @@ class AboutScreenTest {
     }
 
     @Test
-    fun keepsVersionInHeaderAndReplacesCopyRowWithLog() {
+    fun keepsVersionInHeaderWithoutUpdateControls() {
         show()
         compose.onNodeWithText("1.4.0 (14)").assertExists()
         compose.onNodeWithText("Version").assertDoesNotExist()
-        compose.onNodeWithText("Version log").assertExists()
+        compose.onNodeWithText("Version log").assertDoesNotExist()
+        compose.onNodeWithText("Check for updates").assertDoesNotExist()
         compose.onNodeWithText("Based on Downtify", substring = true).assertDoesNotExist()
     }
 
@@ -63,8 +65,10 @@ class AboutScreenTest {
     }
 
     @Test
-    fun opensInstalledReleaseExpandsOlderFixesAndReturnsToAbout() {
-        show()
+    fun opensInstalledReleaseExpandsOlderFixesAndReturnsToUpdates() {
+        compose.setContent { DowntifyTheme { SettingsScreen(SettingsUiState(), SettingsActions()) } }
+        compose.onNodeWithText("Updates").performScrollTo().performClick()
+        compose.onNodeWithText("Check for updates").assertIsDisplayed()
         compose.onNodeWithText("Version log").performScrollTo().performClick()
         compose.onNodeWithText(BuildConfig.VERSION_NAME).assertIsDisplayed()
         compose.onNodeWithText("Installed").assertIsDisplayed()

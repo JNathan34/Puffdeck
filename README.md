@@ -37,7 +37,8 @@ Already have a username but no email? Select **No email yet? Use username** at l
 - **Animated banners** are available under Edit profile. Tap the banner pencil, choose a GIF, drag or zoom and tap Use GIF, then Save. GIFs loop on your profile and in the drawer. The server accepts up to 8 MiB, 180 frames, 2,048 pixels per side, 2 megapixels per frame and 60 megapixels in total. Photos still work as before.
 - **Side menu** opens from your profile picture or with a swipe in from the left edge. On phones with gesture navigation, start just inside the Back gesture area. Recently Added and other horizontal controls keep their own swipes.
 - **App name and icon** in Settings → Appearance selects the Simply Sound or Spotify launcher entry. Both open Simply Sound. The Spotify style uses a green disc on black. With Spotify installed, reopen this setting to pin an optional home screen shortcut. It checks the installed Spotify launcher icon locally when Simply Sound opens and periodically in the background. The app drawer uses the packaged artwork. Launchers can badge shortcuts or apply a theme. The app, sign-in and updates stay separate from Spotify. The optional mark comes from [Spotify’s brand assets](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/).
-- **Groove** brings charcoal surfaces, mint highlights and compact type. Turn it on under Settings → Appearance. The docked navigation and rounded mini-player also work in the standard theme.
+- **App scale** in Settings → Appearance resizes the interface from 75% to 125% without changing theme colours. New listeners start at 100%. A previous Groove selection starts at 75%.
+- **Downloads** default to 10 GB. New libraries use `Android/media/uk.plexpoint.puffdeck/Simply Sound`. Existing folders and explicitly selected limits are preserved. Choose a different parent folder under Settings → Downloads.
 - **Mini-player** lets you swipe left for the next track or right for the previous one. Tap the device icon to choose an output, or tap the title to open Now Playing. After a restart the player restores the saved queue paused. If the queue is missing, it looks for the last counted song in this pairing’s local library.
 - **AI DJ** in the profile drawer uses your ChatGPT sign-in and Codex allowance. Ask a music question, type a follow-up or tap a suggested reply. Use the music note to attach up to six library songs, or paste a link copied from the same Simply Sound server. Tap a library card to play it. [Preview a staged DJ chat](docs/images/dj-chat.png).
   - [Connect ChatGPT](docs/images/dj-connect.png) copies the one-time code and opens OpenAI. Enable device code login in ChatGPT security settings, then paste the code on OpenAI’s page. Use a trusted [Simply Sound Server](https://github.com/JNathan34/Simply-Sound-Server#personal-ai-dj) because it holds the login for this phone and stores your chats.
@@ -68,16 +69,16 @@ Title, photo and access changes require a recent [Simply Sound Server](https://g
 
 ## Theme studio
 
-Open **Settings > Appearance > Theme studio**. Pick a preset or start with your current look. The sample player previews your edits. **Save look** names a favourite and **Apply** syncs your personal settings with the server. **Reset** restores the base appearance without deleting named looks.
+Open [**Settings → Appearance → Theme studio**](docs/images/theme-studio.png). Pick a preset or start with your current look. The sample player previews your edits with the [Espresso single cover by Sabrina Carpenter](https://music.apple.com/us/album/espresso-single/1744253545). **Save look** names a favourite and **Apply** syncs your personal settings with the server. **Reset** restores the base appearance without deleting named looks.
 
 - **Colours** adjusts the accent, detail, canvas and cards. Use the picker or six-digit hex colours. Tones adapt to keep text readable. A custom canvas sets light or dark mode. Choose Auto on the canvas to return to the normal light and dark controls.
-- **Background** (Scene on smaller screens) offers solid colour, a gradient, aurora, waves, stars and a personal photo. Adjust the intensity or set motion to zero for a still background. Battery saver and disabled system animations suspend motion.
+- **Background** (Scene on smaller screens) offers solid colour, a gradient, aurora, waves and stars. Tap **Import** for a photo, GIF or animated WebP (Android 9 or later for WebP). Animated images can be up to 16 MB and 6 megapixels. Use **Play animation** to pause imported animations. Battery saver and disabled system animations suspend motion.
 - **Style** adjusts text size and corner rounding. Turn off Album colours to carry the theme into Now Playing.
-- **Share look** sends a portable colour and style code using the Android share menu. Paste it into **Import code** to preview it. Personal photos stay on the device and become a solid background when shared.
+- **Share look** opens the same menu as a song. Send a code to a friend or another app, or choose **Copy code**. Tap a look in chat to copy it, then paste it into **Import code** to preview it. Personal images stay on the device and become a solid background when shared.
 
 ## Notification controls
 
-Open **Settings > Playback > Notification controls**. Tap either end of the preview to choose Shuffle, Like song, Repeat song or None, then tap Save. The defaults are Shuffle on the left and Like song on the right. Android controls how many buttons appear and may reposition a single extra. Like is available for songs only.
+Open [**Settings → Playback → Notification controls**](docs/images/notification-controls.png). Tap either end of the preview to choose Shuffle, Like song, Repeat song or None, then tap Save. The defaults are Shuffle on the left and Like song on the right. Android controls how many buttons appear and may reposition a single extra. Like is available for songs only.
 
 Previous, Play/Pause and Next stay in the middle. Tapping Next on the last song starts the queue again. The queue still ends normally when repeat is off.
 
@@ -115,11 +116,11 @@ Tap **Share** in Now Playing, the song menu or a collection. Search by name or u
 
 [Get the latest signed Simply Sound APK](https://github.com/JNathan34/Simply-Sound/releases/latest). If you have Puffdeck, install this APK over it once. Keep the existing installation to retain your data. The original package ID and signing certificate are unchanged. New users can sign in to Simply Sound Server after installing.
 
-Open **Settings → About Simply Sound → Version log** for short release notes. Your installed version opens first. Tap any older version to see its changes and fixes. The log is available offline.
+Open [**Settings**](docs/images/settings.png) → **Updates → Version log** for short release notes. Your installed version opens first. Tap any older version to see its changes and fixes. The log is available offline.
 
-With automatic updates enabled, Simply Sound quietly checks GitHub for a new stable release each time you open or return to the app. The foreground check only requests release details. Choose **Download** to fetch the APK or **Later** to dismiss the offer for this visit. After an upgrade, a one-time [**What’s new** card](docs/images/whats-new.png) uses the notes bundled with the installed version, even offline. You can revisit the version log under About.
+With automatic updates enabled, Simply Sound quietly checks GitHub for a new stable release each time you open or return to the app. The foreground check only requests release details. Choose **Download** to fetch the APK or **Later** to dismiss the offer for this visit. After an upgrade, a one-time [**What’s new** card](docs/images/whats-new.png) uses the notes bundled with the installed version, even offline. You can revisit the version log under Updates.
 
-The background updater also checks roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically while the app is in the background and no music is playing. Android may require one-time permission or confirmation. Open **Settings → About Simply Sound** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
+The background updater also checks roughly every 12 hours on unmetered networks. It verifies the size, SHA-256 digest, app ID, version and signing certificate. Android 12 and newer can install eligible self-updates automatically while the app is in the background and no music is playing. Android may require one-time permission or confirmation. Open **Settings → Updates** to check immediately, install a pending update or turn off automatic updates. A manual check can use mobile data.
 
 ### Publishing an update
 

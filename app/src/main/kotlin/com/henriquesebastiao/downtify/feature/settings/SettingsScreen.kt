@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -27,12 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -43,6 +39,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,12 +67,10 @@ import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
 import com.henriquesebastiao.downtify.core.designsystem.component.Tag
 import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DmSans
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.GoogleSansFlex
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.designsystem.theme.withDataValues
@@ -122,10 +118,9 @@ fun SettingsRoute(
             onNormalizeVolume = viewModel::setNormalizeVolume,
             onNormalizationLevel = viewModel::setNormalizationLevel,
             onTheme = viewModel::setTheme,
-            onDynamicColor = viewModel::setDynamicColor,
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
-            onGroove = viewModel::setGroove,
+            onAppScale = viewModel::setAppScale,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
@@ -165,10 +160,9 @@ data class SettingsActions(
     val onNormalizeVolume: (Boolean) -> Unit = {},
     val onNormalizationLevel: (NormalizationLevel) -> Unit = {},
     val onTheme: (ThemeMode) -> Unit = {},
-    val onDynamicColor: (Boolean) -> Unit = {},
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
-    val onGroove: (Boolean) -> Unit = {},
+    val onAppScale: (Int) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
     val onDownloadWifiOnly: (Boolean) -> Unit = {},
@@ -186,6 +180,7 @@ data class SettingsActions(
 
 private enum class SettingsDialog {
     Studio,
+    VersionLog,
     NotificationControls,
     Launcher,
     WifiQuality,
@@ -220,7 +215,13 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                 onBack = back,
                 backLabel = stringResource(R.string.action_back),
                 scrollBehavior = scrollBehavior,
-            )
+            ) {
+                if (section == null || section == R.string.settings_account) {
+                    TextButton(onClick = { dialog = SettingsDialog.Unpair }) {
+                        Text(stringResource(R.string.settings_unpair), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
         },
     ) { padding ->
         androidx.compose.runtime.key(section) {
@@ -244,6 +245,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                                 title = stringResource(label),
                                 icon = icon,
                                 summary = when (label) {
+                                    R.string.settings_account -> state.username.takeIf { it.isNotBlank() }?.asHandle()
                                     R.string.settings_devices -> "Meta glasses, audio output and PC sign-in"
                                     R.string.settings_server -> state.serverName.ifBlank { state.address }.ifBlank { null }
                                     else -> null
@@ -251,13 +253,26 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                                 action = RowAction.Click({ section = label }, DowntifyIcons.ChevronRight),
                             )
                         })
-                        GroupTitle(stringResource(R.string.settings_about))
+                        GroupTitle(stringResource(R.string.settings_app))
                         GroupedList(listOf(GroupedRow(
+                            title = stringResource(R.string.settings_updates),
+                            icon = DowntifyIcons.Refresh,
+                            action = RowAction.Click({ section = R.string.settings_updates }, DowntifyIcons.ChevronRight),
+                        ), GroupedRow(
                             title = stringResource(R.string.settings_about_entry),
                             summary = stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
                             summaryValues = listOf(BuildConfig.VERSION_NAME),
                             icon = DowntifyIcons.Info,
                             action = RowAction.Click(actions.onOpenAbout, DowntifyIcons.ChevronRight),
+                        )))
+                    }
+                    R.string.settings_updates -> {
+                        com.henriquesebastiao.downtify.updates.UpdateSettings()
+                        GroupedList(listOf(GroupedRow(
+                            title = stringResource(R.string.about_version_log),
+                            summary = stringResource(R.string.about_version_log_summary),
+                            icon = DowntifyIcons.History,
+                            action = RowAction.Click({ dialog = SettingsDialog.VersionLog }, DowntifyIcons.ChevronRight),
                         )))
                     }
                     R.string.settings_account -> AccountSection()
@@ -269,7 +284,19 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                     R.string.settings_downloads -> GroupedList(downloadRows(state, actions) { dialog = it })
                     R.string.settings_appearance -> GroupedList(appearanceRows(state, actions, launcher) { dialog = it })
                     R.string.settings_server -> {
-                        ServerCard(state, onChangeServer = { dialog = SettingsDialog.Unpair }, onOpenWeb = actions.onOpenWeb)
+                        ServerCard(state)
+                        GroupedList(listOf(GroupedRow(
+                            title = stringResource(R.string.settings_open_web),
+                            icon = DowntifyIcons.OpenInNew,
+                            action = RowAction.Click(actions.onOpenWeb, DowntifyIcons.ChevronRight),
+                        ), GroupedRow(
+                            title = stringResource(R.string.settings_unpair),
+                            summary = stringResource(R.string.settings_unpair_body),
+                            icon = DowntifyIcons.Unpair,
+                            destructive = true,
+                            action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
+                        )))
+                        GroupTitle(stringResource(R.string.settings_advanced))
                         GroupedList(
                             listOf(
                                 GroupedRow(
@@ -285,13 +312,6 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                                         }
                                     }),
                                 ),
-                                GroupedRow(
-                                    title = stringResource(R.string.settings_unpair),
-                                    summary = stringResource(R.string.settings_unpair_body),
-                                    icon = DowntifyIcons.Unpair,
-                                    destructive = true,
-                                    action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
-                                ),
                             ),
                         )
                     }
@@ -303,6 +323,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
 
     when (dialog) {
         SettingsDialog.Studio -> Unit
+        SettingsDialog.VersionLog -> com.henriquesebastiao.downtify.feature.about.VersionLogSheet { dialog = null }
         SettingsDialog.NotificationControls -> NotificationControlsSheet(
             current = state.settings.notificationControls,
             onSave = actions.onNotificationControls,
@@ -409,73 +430,38 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     }
 }
 
-/**
- * The paired server, the screen's one hero card: its name, its address in the data style, and its
- * state as tags (color, icon and words) that wrap between each other, never inside one.
- */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ServerCard(state: SettingsUiState, onChangeServer: () -> Unit, onOpenWeb: () -> Unit) {
+private fun ServerCard(state: SettingsUiState) {
     val scheme = MaterialTheme.colorScheme
-    SectionCard(
-        hero = false,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+        shape = MaterialTheme.shapes.extraLarge, color = scheme.surfaceContainer,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(painterResource(DowntifyIcons.Server), null, tint = scheme.primary)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    state.serverName,
-                    style = MaterialTheme.typography.titleLargeEmphasized,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    state.address,
-                    style = DowntifyType.dataMedium,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                    color = scheme.primaryContainer) {
+                    Icon(painterResource(DowntifyIcons.Server), null, Modifier.padding(13.dp).size(26.dp),
+                        tint = scheme.onPrimaryContainer)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(state.serverName.ifBlank { "Simply Sound" }, style = MaterialTheme.typography.titleLarge)
+                    if (state.username.isNotBlank()) Note(stringResource(R.string.settings_signed_in_as, state.username.asHandle()))
+                }
             }
-        }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            ConnectionTag(state.connection)
-            if (state.version.isNotBlank()) {
-                Tag(stringResource(R.string.settings_server_version, state.version))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ConnectionTag(state.connection)
+                if (state.version.isNotBlank()) Tag(stringResource(R.string.settings_server_version, state.version))
             }
-        }
-        if (state.username.isNotBlank()) {
-            Text(
-                stringResource(R.string.settings_signed_in_as, state.username.asHandle()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
-        }
-        // Stacked: the labels are long in some languages and would wrap inside a half-width button.
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            OutlinedButton(
-                onClick = onChangeServer,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.settings_change_server))
-            }
-            OutlinedButton(
-                onClick = onOpenWeb,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Icon(
-                    painterResource(DowntifyIcons.OpenInNew),
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.settings_open_web))
+            if (state.address.isNotBlank()) {
+                androidx.compose.material3.HorizontalDivider(color = scheme.outlineVariant)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Server address", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(state.address, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
             }
         }
     }
@@ -671,6 +657,29 @@ private fun CacheLimitDialog(current: Int, onSelect: (Int) -> Unit, onDismiss: (
 }
 
 @Composable
+private fun ScaleControl(percent: Int, save: (Int) -> Unit) {
+    var draft by androidx.compose.runtime.remember(percent) { mutableStateOf(percent) }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("$draft%", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary)
+            TextButton(enabled = draft != 100, onClick = { draft = 100; save(100) }) { Text("Reset") }
+        }
+        Slider(
+            value = draft.toFloat(), valueRange = 75f..125f, steps = 9,
+            onValueChange = { draft = it.roundToInt() },
+            onValueChangeFinished = { if (draft != percent) save(draft) },
+            modifier = Modifier.semantics { contentDescription = "App scale" },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Note("75%")
+            Note("100%")
+            Note("125%")
+        }
+    }
+}
+
+@Composable
 private fun appearanceRows(
     state: SettingsUiState,
     actions: SettingsActions,
@@ -687,16 +696,13 @@ private fun appearanceRows(
             action = RowAction.Click({ open(SettingsDialog.Studio) }, DowntifyIcons.ChevronRight),
         ),
     )
-    if (!fixedCanvas) {
-        add(
-            GroupedRow(
-                title = stringResource(R.string.settings_groove),
-                summary = stringResource(R.string.settings_groove_body),
-                icon = DowntifyIcons.Song,
-                action = RowAction.Toggle(state.settings.groove, actions.onGroove),
-            ),
-        )
-    }
+    add(GroupedRow(
+        title = stringResource(R.string.settings_scale),
+        icon = DowntifyIcons.Font,
+        action = RowAction.Control {
+            ScaleControl(state.settings.appScale, actions.onAppScale)
+        },
+    ))
     add(
         GroupedRow(
             title = stringResource(R.string.launcher_title),
@@ -705,7 +711,7 @@ private fun appearanceRows(
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
         ),
     )
-    if (!fixedCanvas && !state.settings.groove) {
+    if (!fixedCanvas) {
         add(
             GroupedRow(
                 title = stringResource(R.string.settings_theme),
@@ -720,16 +726,6 @@ private fun appearanceRows(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 },
-            ),
-        )
-    }
-    if (!fixedCanvas && look.accent == null && !state.settings.groove && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        add(
-            GroupedRow(
-                title = stringResource(R.string.settings_dynamic_color),
-                summary = stringResource(R.string.settings_dynamic_color_body),
-                icon = DowntifyIcons.Palette,
-                action = RowAction.Toggle(state.settings.dynamicColor, actions.onDynamicColor),
             ),
         )
     }

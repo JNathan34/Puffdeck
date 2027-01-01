@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,8 +37,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 
 /**
- * One of a few options as a connected button group: the selected button filled, the group's ends
- * rounded, every button as wide as the others. A long label steps down rather than wrapping.
+ * Equal-width pills keep their shape when selection changes. A long label steps down rather than wrapping.
  * [role] is what the buttons are to accessibility: radio buttons for a setting, tabs for two views
  * of one screen. On a card, give the unselected buttons a [containerColor] a step above it.
  */
@@ -56,21 +55,17 @@ fun <T> ChoiceGroup(
     val colors = ToggleButtonDefaults.colors(containerColor = containerColor)
     Row(
         modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEachIndexed { index, option ->
+        options.forEach { option ->
             val checked = option == selected
             val text = label(option)
             ToggleButton(
                 checked = checked,
                 onCheckedChange = { onSelect(option) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = androidx.compose.material3.ToggleButtonShapes(CircleShape, CircleShape, CircleShape),
                 colors = colors,
-                contentPadding = PaddingValues(horizontal = Spacing.md),
+                contentPadding = PaddingValues(horizontal = 8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)

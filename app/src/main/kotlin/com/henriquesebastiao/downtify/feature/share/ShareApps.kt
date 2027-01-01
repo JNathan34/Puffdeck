@@ -50,7 +50,7 @@ internal suspend fun installedApps(context: Context): List<ShareApp> = withConte
 
 internal fun copyLink(context: Context, link: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Simply Sound", link))
-    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, if (link.startsWith("SS1:")) "Theme code copied" else "Link copied", Toast.LENGTH_SHORT).show()
 }
 
 internal fun shareExternally(context: Context, text: String, app: ShareApp?): Boolean {

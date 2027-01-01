@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.feature.share
 
 import android.content.Intent
+import com.henriquesebastiao.downtify.core.data.settings.Look
+import com.henriquesebastiao.downtify.core.data.settings.Backdrop
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -44,6 +46,22 @@ class ShareSheetTest {
         Person(8, "Charlotte", "friend", "charlotte"),
     )
 
+    @Test fun aLookOffersFriendsAndAPortableCodeWithoutTheImage() {
+        val look = Look(accent = 0xFFA487, secondary = 0xD3247D, backdrop = Backdrop.Photo,
+            photo = "4832d414-93fe-449d-ac71-13ad2f00d921.gif")
+        val theme = MusicShare.look(look, "Sunset")
+        assertEquals(look.copy(photo = null, backdrop = Backdrop.Solid), Look.parseCode(theme.link(base)))
+        assertEquals(theme.link(base), theme.text(base))
+        render(friends, theme)
+        compose.onNodeWithText("Copy link").assertDoesNotExist()
+        compose.onNodeWithText("Copy code").performClick()
+        assertTrue(copied)
+        preview("look")
+        compose.onNodeWithText("Amelia").performClick()
+        compose.onNodeWithText("Send to Amelia").performClick()
+        assertEquals(4, sent)
+    }
+
     @Test fun shareLinksRespectProxyPathsAndSpecialCharacters() {
         val link = item.link(base)
         assertEquals("/sound/library/playlist", Uri.parse(link).path)
@@ -81,6 +99,9 @@ class ShareSheetTest {
             item.id, mine = true, visibility = "shared", sharedWith = listOf("previous"),
         )
         coEvery { repo.sharePlaylist(any()) } answers { firstArg() }
+        val theme = MusicShare.look(Look(accent = 0xFA4100), "Sunset")
+        model.send(owner, theme, friends.first())
+        coVerify { api.command(SocialCommand("message", peer = 2, text = theme.id)) }
         model.send(owner, item, friends.first())
         coVerify { repo.sharePlaylist(PlaylistSharing(item.id, "shared", listOf("previous", "kai"))) }
         coVerify { api.command(SocialCommand("message", peer = 2, text = item.text(base))) }
@@ -95,7 +116,7 @@ class ShareSheetTest {
     private var sent = 0
     private var copied = false
     private var app = ""
-    private fun render(people: List<Person>) {
+    private fun render(people: List<Person>, item: MusicShare = this.item) {
         val apps = listOf("WhatsApp", "Snapchat", "Messages", "Telegram").mapIndexed { index, name ->
             val icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
             icon.eraseColor(listOf(0xff22ca64, 0xffffef00, 0xff2472fa, 0xff239ced)[index].toInt())

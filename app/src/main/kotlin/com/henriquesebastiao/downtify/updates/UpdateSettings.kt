@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
+import com.henriquesebastiao.downtify.BuildConfig
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -61,7 +63,24 @@ internal fun UpdateSettings() {
     val busy by Updates.busy.collectAsStateWithLifecycle()
     val message by Updates.status.collectAsStateWithLifecycle()
     val offer by Updates.offer.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Surface(Modifier.padding(horizontal = 16.dp), shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Text("Simply Sound " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.titleLarge)
+            Text("Installed version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (message.isNotEmpty()) Text(message, Modifier.padding(top = 8.dp))
+            Button(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), enabled = !busy, onClick = {
+                scope.launch { Updates.check(context.applicationContext, Check.Manual) }
+            }) { Text("Check for updates") }
+            offer?.let {
+                if (it.ready) InstallButton(it.release, Modifier.fillMaxWidth())
+                else TextButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                    scope.launch { Updates.download(context.applicationContext, it.release) }
+                }) { Text("Download " + it.release.version) }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Automatic updates", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Switch(checked = enabled, onCheckedChange = {
@@ -71,17 +90,7 @@ internal fun UpdateSettings() {
                 else Updates.dismissed.value = Updates.offer.value?.release?.code ?: 0
             })
         }
-        Text("Check when you open the app. On unmetered networks, also check every 12 hours and install when Android allows.",
-            style = MaterialTheme.typography.bodyMedium)
-        if (message.isNotEmpty()) Text(message, Modifier.padding(top = 8.dp))
-        TextButton(enabled = !busy, onClick = {
-            scope.launch { Updates.check(context.applicationContext, Check.Manual) }
-        }) { Text("Check for updates") }
-        offer?.let {
-            if (it.ready) InstallButton(it.release)
-            else TextButton(enabled = !busy, onClick = {
-                scope.launch { Updates.download(context.applicationContext, it.release) }
-            }) { Text("Download " + it.release.version) }
-        }
+        Text("Check when Simply Sound opens and every 12 hours on unmetered networks. Install automatically when Android allows.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -2,7 +2,11 @@ package com.henriquesebastiao.downtify.feature.settings
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
+import java.io.DataInputStream
 import android.os.PowerManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -35,19 +39,79 @@ import kotlinx.coroutines.withContext
 
 private fun Context.photoDirectory() = File(noBackupFilesDir, "wallpapers")
 
+internal val Look.animatedImage: Boolean
+    get() = backdrop == Backdrop.Photo && (photo?.endsWith(".gif") == true || photo?.endsWith(".webp") == true)
+
+private fun String.posterName() = substringBeforeLast('.') + ".jpg"
+
+// The picker can supply a generic MIME type. Preserve the original frames only for known formats.
+private fun animationFormat(header: ByteArray): String? {
+    val tag = header.toString(Charsets.ISO_8859_1)
+    return when {
+        tag.startsWith("GIF89a") || tag.startsWith("GIF87a") -> "gif"
+        tag.startsWith("RIFF") && tag.startsWith("WEBPVP8X", 8) && header[20].toInt() and 2 != 0 -> {
+            require(Build.VERSION.SDK_INT >= 28)
+            "webp"
+        }
+        else -> null
+    }
+}
+
 internal suspend fun saveWallpaper(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
-    val request = ImageRequest.Builder(context).data(uri).size(1600).allowHardware(false).build()
-    val image = (SingletonImageLoader.get(context).execute(request) as SuccessResult).image
     val dir = context.photoDirectory().apply { mkdirs() }
-    val file = File(dir, UUID.randomUUID().toString() + ".jpg")
-    file.outputStream().use { check(image.toBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)) }
-    file.name
+    val id = UUID.randomUUID().toString()
+    val poster = File(dir, "$id.jpg")
+    var original: File? = null
+    try {
+        DataInputStream(requireNotNull(context.contentResolver.openInputStream(uri)).buffered()).use { input ->
+            val header = ByteArray(21)
+            input.readFully(header)
+            val format = animationFormat(header) ?: return@use
+            val file = File(dir, "$id.$format")
+            original = file
+            file.outputStream().use { output ->
+                output.write(header)
+                var bytes = header.size
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    bytes += count
+                    require(bytes <= 16 * 1024 * 1024)
+                    output.write(buffer, 0, count)
+                }
+            }
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            require(options.outWidth > 0 && options.outHeight > 0 && options.outWidth.toLong() * options.outHeight <= 6_000_000)
+            options.inJustDecodeBounds = false
+            while (max(options.outWidth, options.outHeight) / options.inSampleSize.coerceAtLeast(1) > 1600) {
+                options.inSampleSize = options.inSampleSize.coerceAtLeast(1) * 2
+            }
+            val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path, options))
+            try {
+                poster.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+            } finally {
+                bitmap.recycle()
+            }
+            return@withContext file.name
+        }
+        val request = ImageRequest.Builder(context).data(uri).size(1600).allowHardware(false).build()
+        val image = (SingletonImageLoader.get(context).execute(request) as SuccessResult).image
+        poster.outputStream().use { check(image.toBitmap().compress(Bitmap.CompressFormat.JPEG, 90, it)) }
+        poster.name
+    } catch (error: Throwable) {
+        original?.delete()
+        poster.delete()
+        throw error
+    }
 }
 
 // Clean up abandoned drafts on a later visit, after the previous DataStore write has completed.
 internal suspend fun cleanWallpapers(context: Context, keep: Set<String>) = withContext(Dispatchers.IO) {
     val cutoff = System.currentTimeMillis() - 86_400_000L
-    context.photoDirectory().listFiles()?.filter { it.name !in keep && it.lastModified() < cutoff }?.forEach { it.delete() }
+    val protected = keep + keep.map { it.posterName() }
+    context.photoDirectory().listFiles()?.filter { it.name !in protected && it.lastModified() < cutoff }?.forEach { it.delete() }
 }
 
 @Composable
@@ -80,7 +144,7 @@ internal fun SoundBackdrop(look: Look, modifier: Modifier = Modifier) {
     val visible = LocalLifecycleOwner.current.lifecycle.currentStateAsState().value == Lifecycle.State.RESUMED
     val active = visible && look.speed > 0 && look.strength > 0 && ValueAnimator.areAnimatorsEnabled() &&
         !context.getSystemService(PowerManager::class.java).isPowerSaveMode
-    val moving = active && look.backdrop in listOf(Backdrop.Aurora, Backdrop.Waves, Backdrop.Stars, Backdrop.Photo)
+    val moving = active && !look.animatedImage && look.backdrop in listOf(Backdrop.Aurora, Backdrop.Waves, Backdrop.Stars, Backdrop.Photo)
     val phase = if (moving) rememberInfiniteTransition(label = "Wallpaper").animateFloat(
         initialValue = 0f, targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(64000 - 520 * look.speed, easing = LinearEasing)),
@@ -94,8 +158,8 @@ internal fun SoundBackdrop(look: Look, modifier: Modifier = Modifier) {
         if (look.backdrop == Backdrop.Photo) {
             look.photo?.let { name ->
                 AsyncImage(
-                    model = File(context.photoDirectory(), name), contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = layer.graphicsLayer {
+                    model = File(context.photoDirectory(), if (active) name else name.posterName()), contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = if (look.animatedImage) layer else layer.graphicsLayer {
                         val t = phase?.value ?: 0f
                         scaleX = 1.08f
                         scaleY = 1.08f

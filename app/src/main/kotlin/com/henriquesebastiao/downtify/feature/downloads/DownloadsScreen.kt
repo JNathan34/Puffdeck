@@ -558,14 +558,14 @@ private fun statusText(item: DownloadItem, state: DownloadsUiState): String {
 private val previewState = DownloadsUiState(
     loading = false,
     usedBytes = 2_400_000_000,
-    limitBytes = 8_000_000_000,
-    freeBytes = 5_600_000_000,
+    limitBytes = com.henriquesebastiao.downtify.core.data.settings.UserSettings.DEFAULT_OFFLINE_LIMIT,
+    freeBytes = 7_600_000_000,
     songCount = 212,
     keepLiked = true,
     activity = DownloadActivity.WaitingForNetwork,
     items = listOf(
         DownloadItem(PlaybackContextType.Liked, "", "", null, OfflineProgress(118, 118, 1_100_000_000, 0)),
-        DownloadItem(PlaybackContextType.Album, "a", "Glass Harbor", null, OfflineProgress(10, 10, 412_000_000, 0)),
+        DownloadItem(PlaybackContextType.Album, "a", "Espresso", null, OfflineProgress(10, 10, 412_000_000, 0)),
         DownloadItem(PlaybackContextType.Playlist, "Deep Focus", "Deep Focus", null, OfflineProgress(6, 4, 0, 0)),
     ),
 )
@@ -605,7 +605,7 @@ private fun DownloadsServerPreview() {
 private fun DownloadsEmptyPreview() {
     DowntifyTheme {
         DownloadsScreen(
-            state = DownloadsUiState(loading = false, limitBytes = 8_000_000_000, freeBytes = 50_000_000_000),
+            state = DownloadsUiState(loading = false, limitBytes = com.henriquesebastiao.downtify.core.data.settings.UserSettings.DEFAULT_OFFLINE_LIMIT, freeBytes = 50_000_000_000),
             onKeepLiked = {},
             onOpen = {},
             onRemove = {},

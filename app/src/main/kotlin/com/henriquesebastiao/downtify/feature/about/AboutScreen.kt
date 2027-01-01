@@ -79,7 +79,7 @@ data class AboutActions(
     val onOpenGithubSponsors: () -> Unit = {},
 )
 
-private enum class AboutSheet { VersionLog, Terms, Donate }
+private enum class AboutSheet { Terms, Donate }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,7 +104,6 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                 .verticalScroll(rememberScrollState()),
         ) {
             AboutHeader(versionLabel)
-            if (!BuildConfig.DEBUG) com.henriquesebastiao.downtify.updates.UpdateSettings()
 
             GroupedList(
                 listOf(
@@ -113,12 +112,6 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
                         summary = stringResource(R.string.about_report_bug_body),
                         icon = DowntifyIcons.BugReport,
                         action = RowAction.Click(actions.onReportBug, DowntifyIcons.OpenInNew),
-                    ),
-                    GroupedRow(
-                        title = stringResource(R.string.about_version_log),
-                        summary = stringResource(R.string.about_version_log_summary),
-                        icon = DowntifyIcons.History,
-                        action = RowAction.Click({ sheet = AboutSheet.VersionLog }, DowntifyIcons.ChevronRight),
                     ),
                     GroupedRow(
                         title = stringResource(R.string.about_source),
@@ -157,7 +150,6 @@ fun AboutScreen(versionLabel: String, actions: AboutActions, modifier: Modifier 
     }
 
     when (sheet) {
-        AboutSheet.VersionLog -> VersionLogSheet(onDismiss = { sheet = null })
         AboutSheet.Terms -> TermsSheet(onDismiss = { sheet = null })
 
         AboutSheet.Donate -> DonateSheet(

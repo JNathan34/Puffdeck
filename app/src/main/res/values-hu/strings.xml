@@ -309,15 +309,11 @@
     <string name="launcher_hint">Válaszd ki, hogyan jelenjen meg a Simply Sound a kezdőképernyőn és az alkalmazások listáján. Mindkét ikon a Simply Soundot nyitja meg.</string>
     <string name="launcher_failed">Nem sikerült módosítani az ikont. Próbáld újra.</string>
     <string name="settings_appearance">Megjelenés</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Kisebb betűk, szénszürke háttér, mentazöld kiemelések és rögzített navigációs sáv</string>
     <string name="settings_theme">Téma</string>
     <string name="settings_theme_system">Rendszer</string>
     <string name="settings_theme_dark">Sötét</string>
     <string name="settings_theme_light">Világos</string>
     <string name="settings_theme_body">A Rendszer az eszköz világos vagy sötét módját követi.</string>
-    <string name="settings_dynamic_color">Háttérkép színeinek használata</string>
-    <string name="settings_dynamic_color_body">Material You a Simply Sound-zöld helyett</string>
     <string name="settings_about">Névjegy</string>
     <string name="settings_app_version">Simply Sound Androidra %1$s</string>
     <string name="settings_server_api">Szerver API-verziója: %1$d</string>

@@ -37,12 +37,10 @@ enum class LibrarySort {
 
 data class UserSettings(
     val theme: ThemeMode = ThemeMode.System,
-    /** Material You wallpaper colors instead of Downtify green. Off by default. */
-    val dynamicColor: Boolean = false,
     /** True black instead of the dark gray in the dark theme, for OLED screens. Off by default. */
     val amoled: Boolean = false,
     val font: AppFont = AppFont.Default,
-    val groove: Boolean = false,
+    val appScale: Int = 100,
     val wifiQuality: StreamQuality = StreamQuality.Original,
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,
@@ -55,17 +53,17 @@ data class UserSettings(
     val downloadWifiOnly: Boolean = true,
     /** Most bytes offline copies may take; [OfflinePlanner.UNLIMITED] for no limit. */
     val offlineLimitBytes: Long = DEFAULT_OFFLINE_LIMIT,
-    /** Persisted SAF tree for offline media, or null for Android/media/<package>. */
+    /** Persisted SAF tree for offline media, or null for the default Simply Sound folder. */
     val offlineDirectoryUri: String? = null,
     val readAhead: ReadAheadPolicy = ReadAheadPolicy(),
     val looks: LookBook = LookBook(),
     val notificationControls: NotificationControls = NotificationControls(),
 ) {
     companion object {
-        const val DEFAULT_OFFLINE_LIMIT = 8_000_000_000L
+        const val DEFAULT_OFFLINE_LIMIT = 10_000_000_000L
 
         /** The choices Settings offers, in bytes (decimal GB, like the system's storage screen). */
-        val OFFLINE_LIMITS = listOf(1L, 2L, 4L, 8L, 16L, 32L, 64L).map { it * 1_000_000_000L } +
+        val OFFLINE_LIMITS = listOf(1L, 2L, 4L, 8L, 10L, 16L, 32L, 64L).map { it * 1_000_000_000L } +
             OfflinePlanner.UNLIMITED
     }
 }

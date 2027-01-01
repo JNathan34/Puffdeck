@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.feature.share
 
 import android.widget.Toast
+import com.henriquesebastiao.downtify.core.data.settings.Look
+import com.henriquesebastiao.downtify.feature.settings.opaque
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +68,7 @@ internal fun ShareHost(model: ShareViewModel = hiltViewModel(), content: @Compos
                 copy = { copyLink(context, item.link(session.baseUrl)); target = null },
                 external = { app ->
                     if (shareExternally(context, item.text(session.baseUrl), app)) target = null
-                    else error = "No sharing app available. Try Copy link."
+                    else error = "No sharing app available. Try copying instead."
                 },
                 send = { friend ->
                     if (!busy) {
@@ -112,7 +114,9 @@ internal fun ShareContent(
             val shape = RoundedCornerShape(14.dp)
             val covers = LocalCoverUrls.current
             val list = item.collection?.playlist
-            if (list != null) {
+            if (item.kind == ShareKind.Look) {
+                LookArtwork(remember(item.id) { Look.parseCode(item.id) } ?: Look(), Modifier.size(56.dp))
+            } else if (list != null) {
                 PlaylistArtwork(mosaicIds(list, item.collection.tracks.asSequence()), covers.playlist(list, null),
                     shape, Modifier.size(56.dp), 150)
             } else {
@@ -187,7 +191,7 @@ internal fun ShareContent(
         error?.let { Text(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = scheme.error) }
         ShareDivider()
         LazyRow(contentPadding = inset) {
-            item { ShareTile("Copy link", !busy, copy) { RoundIcon(com.henriquesebastiao.downtify.R.drawable.ic_share_link) } }
+            item { ShareTile(if (item.kind == ShareKind.Look) "Copy code" else "Copy link", !busy, copy) { RoundIcon(com.henriquesebastiao.downtify.R.drawable.ic_share_link) } }
             items(apps, key = { it.packageName }) { app ->
                 ShareTile(app.label, !busy, { external(app) }) {
                     Image(app.icon, null, Modifier.size(54.dp).clip(CircleShape))
@@ -220,5 +224,18 @@ private fun RoundIcon(icon: Int) {
     Box(Modifier.size(54.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
         contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), null, Modifier.size(25.dp))
+    }
+}
+
+@Composable
+internal fun LookArtwork(look: Look, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val gradient = androidx.compose.ui.graphics.Brush.linearGradient(listOf(
+        look.accent?.opaque() ?: colors.primary, look.secondary?.opaque() ?: colors.secondary,
+    ))
+    Box(modifier.clip(RoundedCornerShape(14.dp)).background(gradient), contentAlignment = Alignment.Center) {
+        Surface(shape = CircleShape, color = colors.surface) {
+            Icon(painterResource(DowntifyIcons.Palette), null, Modifier.padding(5.dp).size(20.dp))
+        }
     }
 }

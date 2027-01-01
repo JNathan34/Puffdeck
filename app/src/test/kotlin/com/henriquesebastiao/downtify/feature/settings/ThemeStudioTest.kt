@@ -37,6 +37,125 @@ class ThemeStudioTest {
 
     private fun tap(label: String) = compose.onNodeWithText(label).performClick()
 
+    private fun preview(name: String) {
+        val dir = System.getenv("SOUND_PREVIEWS") ?: return
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        java.io.File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun studioSharesTheSelectedLookThroughTheSongMenu() {
+        var sent: com.henriquesebastiao.downtify.feature.share.MusicShare? = null
+        val settings = UserSettings(theme = ThemeMode.Dark)
+        compose.setContent {
+            SoundTheme(settings) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.henriquesebastiao.downtify.feature.share.LocalShare provides { sent = it },
+                ) { ThemeStudio(settings, {}, {}) }
+            }
+        }
+        tap("Sunset")
+        compose.onNodeWithText("Espresso").assertIsDisplayed()
+        compose.onNodeWithText("Sabrina Carpenter").assertIsDisplayed()
+        compose.onNodeWithText("Share look").performScrollTo()
+        preview("studio")
+        tap("Share look")
+        assertEquals("Sunset", sent?.title)
+        assertEquals(Backdrop.Waves, Look.parseCode(checkNotNull(sent).text(""))?.backdrop)
+        tap("Background")
+        preview("background")
+    }
+
+    @Test
+    fun appScaleOnlyResizesOnceInNestedPreviews() {
+        val settings = UserSettings(theme = ThemeMode.Dark, appScale = 75)
+        compose.setContent {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            SoundTheme(settings) {
+                SoundTheme(settings) {
+                    val preview = androidx.compose.ui.platform.LocalDensity.current
+                    assertEquals(density.density * .75f, preview.density, .001f)
+                    assertEquals(density.fontScale, preview.fontScale, .001f)
+                }
+                SettingsScreen(SettingsUiState(settings = settings), SettingsActions())
+            }
+        }
+        tap("Appearance")
+        preview("appearance75")
+    }
+
+    @Test
+    fun largeSettingsKeepUpdateControlsReachable() {
+        val settings = UserSettings(theme = ThemeMode.Dark, appScale = 125)
+        compose.setContent {
+            SoundTheme(settings) { SettingsScreen(SettingsUiState(settings = settings), SettingsActions()) }
+        }
+        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        compose.onNodeWithText("Updates").performScrollTo().performClick()
+        compose.onNodeWithText("Check for updates").assertIsDisplayed()
+        preview("updates125")
+    }
+
+    @Test
+    fun notificationLayoutFitsSmallPhones() {
+        compose.setContent {
+            SoundTheme(UserSettings(theme = ThemeMode.Dark)) { NotificationControlsSheet(NotificationControls(), {}, {}) }
+        }
+        compose.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
+        val dir = System.getenv("SOUND_PREVIEWS") ?: return
+        fun capture(name: String) {
+            val bitmap = compose.runOnIdle {
+                val view = checkNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog().window).decorView
+                android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+                    .also { view.draw(android.graphics.Canvas(it)) }
+            }
+            java.io.File(dir, "$name.png").outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        capture("notification")
+        compose.onNodeWithText("3 buttons").performScrollTo().performClick()
+        capture("notification3")
+    }
+
+    @Test
+    fun settingsOnSmallPhone() {
+        val settings = UserSettings(theme = ThemeMode.Dark)
+        compose.setContent {
+            SoundTheme(settings) {
+                SettingsScreen(SettingsUiState(settings = settings, username = "nathan", serverName = "Home",
+                    address = "music.example.org", version = "3.16.1"), SettingsActions())
+            }
+        }
+        preview("settings")
+        tap("Server")
+        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        preview("server")
+    }
+
+    @Test
+    fun animatedWallpaperRetainsBothFramesAndAStillPoster() = kotlinx.coroutines.runBlocking {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val source = java.io.File.createTempFile("animated", ".bin", context.cacheDir)
+        // Two 8 by 8 frames, red and blue.
+        val bytes = java.util.Base64.getDecoder().decode(
+            "R0lGODlhCAAIAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAACAAIAAAIDwABCBxIsKDBgwgTKkwYEAAh+QQBCgABACwAAAAACAAIAIEAAP8AAAAAAAAAAAAIDwABCBxIsKDBgwgTKkwYEAA7"
+        )
+        source.writeBytes(bytes)
+        val name = saveWallpaper(context, android.net.Uri.fromFile(source))
+        source.delete()
+        val file = java.io.File(context.noBackupFilesDir, "wallpapers/$name")
+        val poster = java.io.File(file.parentFile, file.nameWithoutExtension + ".jpg")
+        val look = Look(backdrop = Backdrop.Photo, photo = name)
+        assertTrue(look.safe().animatedImage)
+        assertFalse(look.shareCode().contains(name))
+        assertArrayEquals(bytes, file.readBytes())
+        assertNotNull(android.graphics.BitmapFactory.decodeFile(poster.path))
+        listOf(file, poster).forEach { it.setLastModified(1000L) }
+        cleanWallpapers(context, setOf(name))
+        assertTrue(file.exists() && poster.exists())
+        cleanWallpapers(context, emptySet())
+        assertFalse(file.exists() || poster.exists())
+    }
+
     @Test
     fun previewAndSaveCustomLook() {
         open()

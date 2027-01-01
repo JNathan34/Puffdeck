@@ -22,7 +22,7 @@ internal fun Color.ink() = if (luminance() < 0.179f) Color.White else Color.Blac
 
 internal fun UserSettings.isDark(systemDark: Boolean) = looks.active.canvas?.opaque()?.let {
     it.ink() == Color.White
-} ?: (groove || theme == ThemeMode.Dark || (theme == ThemeMode.System && systemDark))
+} ?: (theme == ThemeMode.Dark || (theme == ThemeMode.System && systemDark))
 
 // Keep the chosen hue, bringing very bright dark-mode surfaces (and the reverse) into a
 // readable range. Body copy, secondary copy and actions must all work on the same surfaces.
@@ -70,10 +70,9 @@ internal fun SoundTheme(settings: UserSettings, dark: Boolean = settings.isDark(
     val look = settings.looks.active
     DowntifyTheme(
         darkTheme = dark,
-        dynamicColor = settings.dynamicColor,
+        dynamicColor = false,
         amoled = settings.amoled,
         font = settings.font,
-        groove = settings.groove && dark,
     ) {
         val base = MaterialTheme.colorScheme
         val colors = remember(base, look.accent, look.secondary, look.canvas, look.cards, dark) { studioColors(base, look, dark) }
@@ -85,7 +84,10 @@ internal fun SoundTheme(settings: UserSettings, dark: Boolean = settings.isDark(
             LocalLook provides look,
             LocalCoverColors provides look.coverColors,
             LocalCornerScale provides scale,
-            LocalDensity provides Density(density.density, density.fontScale * look.textSize / 100f),
+            LocalDensity provides Density(
+                density.density * settings.appScale.coerceIn(75, 125) / 100f,
+                density.fontScale * look.textSize / 100f,
+            ),
         ) {
             MaterialExpressiveTheme(
                 colorScheme = colors, motionScheme = MaterialTheme.motionScheme,

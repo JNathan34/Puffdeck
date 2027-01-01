@@ -30,7 +30,7 @@ class SettingsRepository @Inject constructor(
 ) {
     // Only hardware/storage settings belong to the installation. Never copy an unowned
     // phone theme or library preference into the first person who signs in after an update.
-    private val personal = listOf(LOOKS, NOTIFICATION_LEFT, NOTIFICATION_RIGHT, THEME, FONT,
+    private val personal = listOf(LOOKS, NOTIFICATION_LEFT, NOTIFICATION_RIGHT, THEME, FONT, APP_SCALE,
         WIFI_QUALITY, MOBILE_QUALITY, NORMALIZATION_LEVEL, LIBRARY_LAYOUT, LIBRARY_SORT)
     private val flags = listOf(NOTIFICATION_EXTRAS, DYNAMIC_COLOR, AMOLED, GROOVE, NORMALIZE_VOLUME,
         LIBRARY_SORT_DESCENDING)
@@ -75,10 +75,11 @@ class SettingsRepository @Inject constructor(
             looks = LookBook.read(prefs[LOOKS]),
             notificationControls = readNotificationControls(prefs),
             theme = enumOr(prefs[THEME], defaults.theme),
-            dynamicColor = prefs[DYNAMIC_COLOR] ?: defaults.dynamicColor,
             amoled = prefs[AMOLED] ?: defaults.amoled,
             font = AppFont.of(prefs[FONT]),
-            groove = prefs[GROOVE] ?: defaults.groove,
+            // Retain the compact preference from older clients without forcing their palette.
+            appScale = prefs[APP_SCALE]?.toIntOrNull()?.coerceIn(75, 125)
+                ?: if (prefs[GROOVE] == true) 75 else defaults.appScale,
             wifiQuality = StreamQuality.decode(prefs[WIFI_QUALITY]) ?: defaults.wifiQuality,
             mobileQuality = StreamQuality.decode(prefs[MOBILE_QUALITY]) ?: defaults.mobileQuality,
             normalizeVolume = prefs[NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
@@ -129,10 +130,6 @@ class SettingsRepository @Inject constructor(
         change { it[THEME] = value.name }
     }
 
-    suspend fun setDynamicColor(value: Boolean) {
-        change { it[DYNAMIC_COLOR] = value }
-    }
-
     suspend fun setAmoled(value: Boolean) {
         change { it[AMOLED] = value }
     }
@@ -141,8 +138,11 @@ class SettingsRepository @Inject constructor(
         change { it[FONT] = value.name }
     }
 
-    suspend fun setGroove(value: Boolean) {
-        change { it[GROOVE] = value }
+    suspend fun setAppScale(value: Int) {
+        change {
+            it[APP_SCALE] = value.coerceIn(75, 125).toString()
+            it.remove(GROOVE)
+        }
     }
 
     suspend fun setWifiQuality(value: StreamQuality) {
@@ -223,6 +223,7 @@ class SettingsRepository @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AMOLED = booleanPreferencesKey("amoled")
         val FONT = stringPreferencesKey("font")
+        val APP_SCALE = stringPreferencesKey("app_scale")
         val GROOVE = booleanPreferencesKey("groove")
         val WIFI_QUALITY = stringPreferencesKey("wifi_quality")
         val MOBILE_QUALITY = stringPreferencesKey("mobile_quality")

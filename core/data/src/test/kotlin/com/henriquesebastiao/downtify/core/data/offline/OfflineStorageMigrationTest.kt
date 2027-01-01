@@ -105,7 +105,7 @@ class OfflineStorageMigrationTest {
 
             storage.moveTo(null)
 
-            assertEquals("Android/media/com.henriquesebastiao.downtify", storage.locationLabel())
+            assertEquals("Android/media/com.henriquesebastiao.downtify/Simply Sound", storage.locationLabel())
         } finally {
             unmockkAll()
         }

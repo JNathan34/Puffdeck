@@ -71,37 +71,43 @@ internal fun NotificationControlsSheet(
                 containerColor = colors.surfaceContainerHigh,
             )
             Surface(shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh) {
-                Row(
-                    Modifier.fillMaxWidth().padding(12.dp).selectableGroup(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (showExtras) Arrangement.SpaceBetween
-                        else Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
-                ) {
-                    @Composable
-                    fun edge(isLeft: Boolean) {
-                        val action = if (isLeft) left else right
-                        val focused = isLeft == editingLeft
-                        Surface(
-                            modifier = Modifier.size(48.dp).clip(CircleShape)
-                                .selectable(focused, role = Role.Tab) { editingLeft = isLeft },
-                            shape = CircleShape,
-                            color = if (focused) colors.primaryContainer else colors.surfaceContainerLow,
-                            contentColor = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(painterResource(action.icon), stringResource(
-                                    if (isLeft) R.string.notification_left else R.string.notification_right,
-                                ))
+                Column {
+                    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ExampleSong(compact = true)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp).selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (showExtras) Arrangement.SpaceBetween
+                            else Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally),
+                    ) {
+                        @Composable
+                        fun edge(isLeft: Boolean) {
+                            val action = if (isLeft) left else right
+                            val focused = isLeft == editingLeft
+                            Surface(
+                                modifier = Modifier.size(48.dp).clip(CircleShape)
+                                    .selectable(focused, role = Role.Tab) { editingLeft = isLeft },
+                                shape = CircleShape,
+                                color = if (focused) colors.primaryContainer else colors.surfaceContainerLow,
+                                contentColor = if (focused) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(action.icon), stringResource(
+                                        if (isLeft) R.string.notification_left else R.string.notification_right,
+                                    ))
+                                }
                             }
                         }
+                        if (showExtras) edge(true)
+                        Icon(painterResource(DowntifyIcons.Previous), null)
+                        Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(48.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Icon(painterResource(DowntifyIcons.Pause), null) }
+                        }
+                        Icon(painterResource(DowntifyIcons.Next), null)
+                        if (showExtras) edge(false)
                     }
-                    if (showExtras) edge(true)
-                    Icon(painterResource(DowntifyIcons.Previous), null)
-                    Surface(shape = CircleShape, color = colors.primary, modifier = Modifier.size(48.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(painterResource(DowntifyIcons.Pause), null) }
-                    }
-                    Icon(painterResource(DowntifyIcons.Next), null)
-                    if (showExtras) edge(false)
                 }
             }
             Text(stringResource(if (showExtras) R.string.notification_hint else R.string.notification_trio_hint), color = colors.onSurfaceVariant,
@@ -135,11 +141,11 @@ internal fun NotificationControlsSheet(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(onClick = {
+                OutlinedButton(onClick = {
                     showExtras = true
                     left = NotificationControls().left
                     right = NotificationControls().right
-                }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.notification_reset)) }
+                }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.notification_reset)) }
                 Button(onClick = { onSave(controls); dismiss() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.notification_save))
                 }

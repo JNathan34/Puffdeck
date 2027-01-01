@@ -309,15 +309,11 @@
     <string name="launcher_hint">Simply Sound’un ana ekranda ve uygulama çekmecesinde nasıl görüneceğini seçin. Her iki simge de Simply Sound’u açar.</string>
     <string name="launcher_failed">Simge değiştirilemedi. Tekrar deneyin.</string>
     <string name="settings_appearance">Görünüm</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Küçük yazılar, antrasit arka plan, nane yeşili vurgular ve sabit gezinme çubuğu</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
     <string name="settings_theme_dark">Koyu</string>
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_body">Sistem, cihazının açık veya koyu modunu izler.</string>
-    <string name="settings_dynamic_color">Duvar kâğıdı renklerini kullan</string>
-    <string name="settings_dynamic_color_body">Simply Sound yeşili yerine Material You</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_app_version">Android için Simply Sound %1$s</string>
     <string name="settings_server_api">Sunucu API sürümü %1$d</string>

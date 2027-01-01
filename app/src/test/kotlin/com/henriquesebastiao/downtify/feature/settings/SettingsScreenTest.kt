@@ -4,7 +4,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
 import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -56,6 +57,11 @@ class SettingsScreenTest {
         compose.onNodeWithText("Playback").performScrollTo().performClick()
         compose.onNodeWithText("Notification controls").performScrollTo().performClick()
         compose.onNodeWithText("5 buttons").assertIsSelected()
+        compose.onNodeWithText("Espresso").assertExists()
+        val save = compose.onNodeWithText("Save").fetchSemanticsNode().size
+        val reset = compose.onNodeWithText("Reset").fetchSemanticsNode().size
+        assertEquals(save.height, reset.height)
+        assertEquals(save.width.toDouble(), reset.width.toDouble(), 1.0)
         compose.onNodeWithContentDescription("Right button").performClick()
         compose.onNodeWithText("Repeat song").performClick()
         compose.onNodeWithText("3 buttons").performClick()
@@ -73,7 +79,7 @@ class SettingsScreenTest {
     @Test
     fun groupsTheSettings() {
         show()
-        listOf("Playback", "Downloads", "Appearance", "About", "Server").forEach {
+        listOf("Playback", "Downloads", "Appearance", "App", "Updates", "About Simply Sound", "Server").forEach {
             compose.onNodeWithText(it).performScrollTo().assertExists()
         }
     }
@@ -115,12 +121,24 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun grooveCanBeEnabledFromAppearance() {
-        var selected = false
-        show(actions = SettingsActions(onGroove = { selected = it }))
+    fun appScaleReplacesGrooveAndWallpaperColours() {
+        var selected = 100
+        show(actions = SettingsActions(onAppScale = { selected = it }))
         compose.onNodeWithText("Appearance").performScrollTo().performClick()
-        compose.onNodeWithText("Groove").performScrollTo().assertIsOff().performClick()
-        assertEquals(true, selected)
+        compose.onNodeWithText("Groove").assertDoesNotExist()
+        compose.onNodeWithText("Use wallpaper colors").assertDoesNotExist()
+        compose.onNodeWithContentDescription("App scale").performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(75f) }
+        assertEquals(75, selected)
+        compose.onNodeWithText("Reset").performClick()
+        assertEquals(100, selected)
+    }
+
+    @Test
+    fun rootSignOutAlsoAsksFirst() {
+        show()
+        compose.onNodeWithText("Sign out").performClick()
+        compose.onNodeWithText("Sign out of this server?").assertExists()
     }
 
     @Test

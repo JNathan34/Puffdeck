@@ -32,12 +32,14 @@ class OfflineStorageTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test
-    fun `default directory is the app specific external media folder`() {
+    fun `new libraries use Simply Sound and existing libraries keep their paths`() {
         val media = File(temporary.root, "Android/media/com.henriquesebastiao.downtify")
         val context = mockk<Context> {
             every { getExternalMediaDirs() } returns arrayOf(media)
         }
 
+        assertEquals(File(media, "Simply Sound"), OfflineStorage.defaultDirectory(context))
+        File(media, "Music").mkdirs()
         assertEquals(media, OfflineStorage.defaultDirectory(context))
     }
 

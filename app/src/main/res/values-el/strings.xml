@@ -309,15 +309,11 @@
     <string name="launcher_hint">Επιλέξτε πώς εμφανίζεται το Simply Sound στην αρχική οθόνη και στη λίστα εφαρμογών. Και τα δύο εικονίδια ανοίγουν το Simply Sound.</string>
     <string name="launcher_failed">Δεν ήταν δυνατή η αλλαγή του εικονιδίου. Δοκιμάστε ξανά.</string>
     <string name="settings_appearance">Εμφάνιση</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Μικρότερα γράμματα, ανθρακί φόντο, λεπτομέρειες σε πράσινο της μέντας και σταθερή γραμμή πλοήγησης</string>
     <string name="settings_theme">Θέμα</string>
     <string name="settings_theme_system">Σύστημα</string>
     <string name="settings_theme_dark">Σκούρο</string>
     <string name="settings_theme_light">Φωτεινό</string>
     <string name="settings_theme_body">Το «Σύστημα» ακολουθεί τη φωτεινή ή σκοτεινή λειτουργία της συσκευής.</string>
-    <string name="settings_dynamic_color">Χρήση χρωμάτων ταπετσαρίας</string>
-    <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Simply Sound</string>
     <string name="settings_about">Σχετικά</string>
     <string name="settings_app_version">Simply Sound για Android %1$s</string>
     <string name="settings_server_api">Έκδοση API διακομιστή %1$d</string>

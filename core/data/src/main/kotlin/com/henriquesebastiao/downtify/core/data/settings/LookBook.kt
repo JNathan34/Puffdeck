@@ -25,7 +25,7 @@ data class Look(
         speed = speed.coerceIn(0, 100),
         rounding = rounding.coerceIn(0, 150),
         textSize = textSize.coerceIn(85, 120),
-        photo = photo?.takeIf { it.matches(Regex("[a-f0-9-]{36}\\.jpg")) },
+        photo = photo?.takeIf { it.matches(Regex("[a-f0-9-]{36}\\.(jpg|gif|webp)")) },
     )
 
     // Only portable style values leave the device. A photo is always private.

@@ -319,7 +319,7 @@
     <string name="settings_checking">Checking…</string>
     <string name="settings_different_server">Different server</string>
     <string name="settings_change_server">Change server</string>
-    <string name="settings_open_web">Server settings</string>
+    <string name="settings_open_web">Open server in browser</string>
     <string name="settings_playback">Playback</string>
     <string name="settings_normalize_volume">Normalize volume</string>
     <string name="settings_normalize_volume_hint">Plays songs at a similar loudness, using the server’s measurements, from the next song. Songs without a measurement keep their original volume.</string>
@@ -345,22 +345,22 @@
     <string name="settings_account">Account</string>
     <string name="settings_devices">Devices</string>
     <string name="settings_appearance">Appearance</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Compact type, charcoal surfaces, mint accents and a docked navigation bar</string>
+    <string name="settings_scale">App scale</string>
+    <string name="settings_app">App</string>
+    <string name="settings_updates">Updates</string>
+    <string name="settings_advanced">Advanced</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_body">System follows your device’s light or dark mode.</string>
-    <string name="settings_dynamic_color">Use wallpaper colors</string>
-    <string name="settings_dynamic_color_body">Material You instead of Simply Sound green</string>
     <string name="settings_about">About</string>
     <string name="settings_app_version">Simply Sound %1$s</string>
     <string name="settings_server_api">Server API version %1$d</string>
     <string name="settings_unpair">Sign out</string>
-    <string name="settings_unpair_body">Forget this server\'s key on the phone</string>
+    <string name="settings_unpair_body">Sign in with another account or change server</string>
     <string name="settings_unpair_title">Sign out of this server?</string>
-    <string name="settings_unpair_message">The phone forgets its key and goes back to the connect screen. To remove it from the server too, open Settings › Apps › Paired apps on the web page. Your synced library stays until you sign in to another server.</string>
+    <string name="settings_unpair_message">This signs you out on this device and takes you back to the login screen. Your account and library stay on the server.</string>
     <string name="settings_unpair_confirm">Sign out</string>
 
     <!-- Player -->

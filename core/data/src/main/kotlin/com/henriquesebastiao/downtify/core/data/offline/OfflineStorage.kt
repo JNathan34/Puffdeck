@@ -15,8 +15,9 @@ data class OfflinePlaylist(val title: String, val key: String, val tracks: List<
 
 @Singleton
 class OfflineStorage @Inject constructor(@ApplicationContext private val context: Context) {
+    private val defaultRoot = defaultDirectory(context)
     private var backend: OfflineBackend = FileOfflineBackend(
-        defaultDirectory(context),
+        defaultRoot,
         onChanged = { file ->
             MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null)
         },
@@ -119,7 +120,7 @@ class OfflineStorage @Inject constructor(@ApplicationContext private val context
         if (this.treeUri == treeUri) return
         val destination = if (treeUri == null) {
             FileOfflineBackend(
-                defaultDirectory(context),
+                defaultRoot,
                 onChanged = { file -> MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null) },
             )
         } else {
@@ -167,12 +168,20 @@ class OfflineStorage @Inject constructor(@ApplicationContext private val context
 
     @Synchronized
     fun locationLabel(): String = treeUri?.let { Uri.parse(it).lastPathSegment ?: it }
-        ?: "Android/media/${context.packageName}"
+        ?: if (defaultRoot.name == "offline-media") "Internal storage"
+        else if (defaultRoot.name == LIBRARY_FOLDER) "Android/media/${context.packageName}/$LIBRARY_FOLDER"
+        else "Android/media/${context.packageName}"
 
     companion object {
         private const val PREFIX_BYTES = 64
 
-        fun defaultDirectory(context: Context): File = context.getExternalMediaDirs().firstOrNull()
-            ?: File(context.filesDir, "offline-media")
+        internal const val LIBRARY_FOLDER = "Simply Sound"
+
+        fun defaultDirectory(context: Context): File {
+            val media = context.getExternalMediaDirs().firstOrNull() ?: return File(context.filesDir, "offline-media")
+            // Keep existing libraries and partial downloads at their original paths across upgrades.
+            val legacy = listOf(OfflinePaths.MUSIC, OfflinePaths.PLAYLISTS, OfflinePaths.PARTS)
+            return if (legacy.any { File(media, it).isDirectory }) media else File(media, LIBRARY_FOLDER)
+        }
     }
 }

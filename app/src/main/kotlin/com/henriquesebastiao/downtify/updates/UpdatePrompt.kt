@@ -149,7 +149,7 @@ internal fun UpdateAvailable(offer: UpdateOffer, download: () -> Unit, later: ()
         val detail = when {
             offer.failed -> "We couldn’t download and verify the update. Check your connection and try again."
             offer.ready -> "The update is verified. Installing it will restart Simply Sound. Android may ask for permission."
-            progress != null -> "You can hide this and keep listening. Finish installing from Settings → About Simply Sound."
+            progress != null -> "You can hide this and keep listening. Finish installing from Settings → Updates."
             else -> "Keep listening while the update downloads. You choose when to install it."
         }
         Text(detail, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,

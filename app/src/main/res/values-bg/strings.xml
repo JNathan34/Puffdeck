@@ -309,15 +309,11 @@
     <string name="launcher_hint">Изберете как да се показва Simply Sound на началния екран и в списъка с приложения. И двете икони отварят Simply Sound.</string>
     <string name="launcher_failed">Иконата не може да се промени. Опитайте отново.</string>
     <string name="settings_appearance">Външен вид</string>
-    <string name="settings_groove">Groove</string>
-    <string name="settings_groove_body">Компактен текст, тъмносив фон, ментови акценти и фиксирана лента за навигация</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_system">Системна</string>
     <string name="settings_theme_dark">Тъмна</string>
     <string name="settings_theme_light">Светла</string>
     <string name="settings_theme_body">„Системна“ следва светлия или тъмния режим на устройството.</string>
-    <string name="settings_dynamic_color">Цветове от тапета</string>
-    <string name="settings_dynamic_color_body">Material You вместо зеленото на Simply Sound</string>
     <string name="settings_about">Относно</string>
     <string name="settings_app_version">Simply Sound за Android %1$s</string>
     <string name="settings_server_api">Версия на API на сървъра: %1$d</string>

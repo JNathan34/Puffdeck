@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.feature.settings
 
-import android.content.Intent
+import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.feature.share.LocalShare
+import com.henriquesebastiao.downtify.feature.share.MusicShare
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -17,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
@@ -56,6 +57,7 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
     var prompt by rememberSaveable { mutableStateOf<Prompt?>(null) }
     var input by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
+    val share = LocalShare.current
     val look = book.active
     val update: (Look) -> Unit = { book = book.copy(active = it) }
     val back: () -> Unit = { if (book == settings.looks) close() else prompt = Prompt.Discard }
@@ -157,15 +159,26 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
                                         }
                                     }
                                 }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    TextButton(onClick = {
-                                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                                            .putExtra(Intent.EXTRA_TEXT, look.shareCode())
-                                        context.startActivity(Intent.createChooser(send, "Share look"))
-                                    }) { Text("Share look") }
-                                    TextButton(onClick = { input = ""; prompt = Prompt.Import }) { Text("Import code") }
+                                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    FilledTonalButton(
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(8.dp),
+                                        onClick = {
+                                            val name = book.saved.entries.firstOrNull { it.value == look }?.key
+                                                ?: presets.entries.firstOrNull { it.value == look }?.key ?: "Custom look"
+                                            share(MusicShare.look(look, name))
+                                        },
+                                    ) {
+                                        Icon(painterResource(R.drawable.ic_player_share), null, Modifier.size(19.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Share look")
+                                    }
+                                    OutlinedButton(modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(8.dp), onClick = { input = ""; prompt = Prompt.Import }) {
+                                        Text("Import code")
+                                    }
                                 }
-                                if (look.backdrop == Backdrop.Photo) Note("Your photo stays on this device.")
+                                if (look.backdrop == Backdrop.Photo) Note("Your background image stays on this device.")
                             }
                             Panel.Colours -> ColourPanel(look, update)
                             Panel.Background -> BackgroundPanel(look, update)
@@ -242,6 +255,18 @@ private fun LookTile(name: String, item: Look, selected: Boolean, modifier: Modi
 }
 
 @Composable
+internal fun RowScope.ExampleSong(compact: Boolean = false) {
+    Image(painterResource(R.drawable.espresso_preview), null,
+        Modifier.size(if (compact) 46.dp else 62.dp).clip(MaterialTheme.shapes.medium))
+    Column(Modifier.weight(1f)) {
+        Text("Espresso", style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Sabrina Carpenter", color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 private fun LookPreview(settings: UserSettings, look: Look) {
     Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))) {
         SoundTheme(settings.copy(looks = LookBook(look))) {
@@ -249,18 +274,7 @@ private fun LookPreview(settings: UserSettings, look: Look) {
             SoundBackdrop(look, Modifier.matchParentSize())
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Canvas(Modifier.size(62.dp).clip(MaterialTheme.shapes.large)) {
-                        drawRect(Brush.linearGradient(listOf(colors.primary, colors.secondary, colors.primaryContainer)))
-                        drawCircle(colors.onPrimary, size.width * .24f, Offset(size.width * .63f, size.height * .37f))
-                        repeat(9) { i ->
-                            val y = size.height * (.43f + .072f * i)
-                            drawLine(colors.primaryContainer, Offset(0f, y + size.height * .14f), Offset(size.width, y - size.height * .1f), size.height * .05f)
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Afterglow", style = MaterialTheme.typography.titleLarge, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Note("Glass Harbor")
-                    }
+                    ExampleSong()
                     Box(Modifier.size(46.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(painterResource(DowntifyIcons.Play), null, tint = colors.onPrimary)
                     }
@@ -329,22 +343,30 @@ private fun BackgroundPanel(look: Look, update: (Look) -> Unit) {
                         if (selected) Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.align(Alignment.Center), tint = colors.onSurface)
                         else if (choice == Backdrop.Photo && look.photo == null) Icon(painterResource(DowntifyIcons.Add), null, Modifier.align(Alignment.Center))
                     }
-                    Text(choice.name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge,
+                    Text(if (choice == Backdrop.Photo) "Import" else choice.name, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.labelLarge,
                         color = if (selected) colors.onPrimaryContainer else colors.onSurface)
                 }
             }
         }
     }
     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (failed) Text("Could not open that photo. Try another image.", color = MaterialTheme.colorScheme.error)
+    Note("Import a photo or GIF. Animated images can be up to 16 MB and 6 megapixels.")
+    if (failed) Text("Couldn’t open this image. Try a smaller photo or GIF.", color = MaterialTheme.colorScheme.error)
     if (look.backdrop == Backdrop.Photo) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::pick, enabled = !loading) { Text("Change photo") }
+            TextButton(onClick = ::pick, enabled = !loading) { Text("Change image") }
             TextButton(onClick = { update(look.copy(photo = null, backdrop = Backdrop.Solid)) }) { Text("Remove") }
         }
     }
     if (look.backdrop != Backdrop.Solid) Range("Intensity", look.strength, 0..100) { update(look.copy(strength = it)) }
-    if (look.backdrop != Backdrop.Solid && look.backdrop != Backdrop.Gradient) {
+    if (look.animatedImage) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Play animation", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Switch(look.speed > 0, { update(look.copy(speed = if (it) 50 else 0)) },
+                modifier = Modifier.semantics { contentDescription = "Play animation" })
+        }
+        Note("Animation pauses in battery saver.")
+    } else if (look.backdrop != Backdrop.Solid && look.backdrop != Backdrop.Gradient) {
         Range("Motion", look.speed, 0..100) { update(look.copy(speed = it)) }
         Note("Set motion to zero for a still background. Motion pauses in battery saver.")
     }

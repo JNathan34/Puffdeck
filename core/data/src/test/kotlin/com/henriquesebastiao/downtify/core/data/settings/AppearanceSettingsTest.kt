@@ -24,6 +24,8 @@ class AppearanceSettingsTest {
     fun `a fresh install gets Google Sans Flex`() = runTest {
         val settings = SettingsRepository(store).settings.first()
         assertEquals(AppFont.GoogleSansFlex, settings.font)
+        assertEquals(100, settings.appScale)
+        assertEquals(10_000_000_000L, settings.offlineLimitBytes)
     }
 
     @Test
@@ -79,12 +81,14 @@ class AppearanceSettingsTest {
     }
 
     @Test
-    fun `Groove persists independently of the regular appearance`() = runTest {
+    fun `Groove migrates to compact scale and later changes preserve the theme`() = runTest {
+        store.data.value = preferencesOf(androidx.datastore.preferences.core.booleanPreferencesKey("groove") to true)
         val repository = SettingsRepository(store)
         repository.setTheme(ThemeMode.Light)
-        repository.setGroove(true)
+        assertEquals(75, repository.settings.first().appScale)
+        repository.setAppScale(85)
         val restored = SettingsRepository(store).settings.first()
-        assertTrue(restored.groove)
+        assertEquals(85, restored.appScale)
         assertEquals(ThemeMode.Light, restored.theme)
     }
 

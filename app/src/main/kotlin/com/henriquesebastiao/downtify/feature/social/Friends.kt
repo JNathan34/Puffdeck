@@ -69,7 +69,10 @@ internal fun LazyListScope.friendList(
             Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 46.dp)
-                Identity(person.name, if (invited) "Invited you to a room" else person.preview.ifBlank { person.handle.asHandle() },
+                Identity(person.name, if (invited) "Invited you to a room" else when {
+                    person.preview.substringAfter("You · ").startsWith("SS1:{") -> "Shared a look"
+                    else -> person.preview.ifBlank { person.handle.asHandle() }
+                },
                     presence[person.id], keepDetail = invited || person.unread > 0)
                 if (person.unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary) {
                     Text(if (person.unread > 99) "99+" else person.unread.toString())

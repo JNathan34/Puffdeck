@@ -67,7 +67,7 @@ internal class SafOfflineBackend(private val context: Context, private val tree:
     override fun freeBytes(): Long = StatFs(context.filesDir.path).availableBytes
 
     private fun managedRoot(create: Boolean): DocumentFile? {
-        val existing = tree.findFile(MANAGED_FOLDER)
+        val existing = tree.findFile("Downtify") ?: tree.findFile(MANAGED_FOLDER)
         return existing ?: if (create) tree.createDirectory(MANAGED_FOLDER) else null
     }
 
@@ -139,6 +139,6 @@ internal class SafOfflineBackend(private val context: Context, private val tree:
     }
 
     private companion object {
-        const val MANAGED_FOLDER = "Downtify"
+        const val MANAGED_FOLDER = OfflineStorage.LIBRARY_FOLDER
     }
 }

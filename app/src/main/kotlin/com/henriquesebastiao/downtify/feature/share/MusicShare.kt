@@ -19,7 +19,7 @@ import kotlinx.coroutines.CancellationException
 internal val LocalShare = staticCompositionLocalOf<(MusicShare) -> Unit> { {} }
 
 internal enum class ShareKind(val label: String) {
-    Song("Song"), Album("Album"), Playlist("Playlist"), Episode("Podcast"),
+    Song("Song"), Album("Album"), Playlist("Playlist"), Episode("Podcast"), Look("Theme"),
 }
 
 internal data class MusicShare(
@@ -37,6 +37,7 @@ internal data class MusicShare(
         if (catalogUrl != null) return catalogUrl
         val builder = Uri.parse(baseUrl).buildUpon().clearQuery().fragment(null)
         return when (kind) {
+            ShareKind.Look -> return id
             ShareKind.Song -> if (videoId != null) {
                 Uri.parse("https://music.youtube.com/watch").buildUpon().appendQueryParameter("v", videoId)
             } else builder.appendEncodedPath("library/tracks").appendQueryParameter("track", id)
@@ -48,9 +49,13 @@ internal data class MusicShare(
         }.build().toString()
     }
 
-    fun text(baseUrl: String) = listOf(title, detail).filter(String::isNotBlank).joinToString(" — ") + "\n" + link(baseUrl)
+    fun text(baseUrl: String) = if (kind == ShareKind.Look) id else
+        listOf(title, detail).filter(String::isNotBlank).joinToString(" — ") + "\n" + link(baseUrl)
 
     companion object {
+        fun look(look: com.henriquesebastiao.downtify.core.data.settings.Look, name: String) =
+            MusicShare(ShareKind.Look, look.shareCode(), name, "Simply Sound")
+
         fun song(track: Track) = MusicShare(
             ShareKind.Song, track.id, track.displayTitle, track.displayArtist, track.id.takeIf { track.hasCover },
         )
