@@ -13,6 +13,7 @@ import io.mockk.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.*
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +23,112 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DjFlowTest {
+    private fun conflict() = retrofit2.HttpException(retrofit2.Response.error<Any>(
+        409, "{}".toResponseBody(),
+    ))
+
+    private suspend fun withDj(
+        linked: Boolean,
+        respond: (String) -> DjReply,
+        check: suspend (DjViewModel, List<DjRequest>) -> Unit,
+    ) {
+        val session = Session("https://fixture.test", "server", "Music", "phone", "test", accountId = 8)
+        val server = mockk<ServerRepository>()
+        every { server.session } returns MutableStateFlow(session)
+        val factory = mockk<ApiFactory>()
+        val dj = mockk<DjApi>()
+        every { factory.dj(session.baseUrl) } returns dj
+        val library = mockk<LibraryRepository>()
+        every { library.library } returns MutableStateFlow(LibrarySnapshot(PreviewData.tracks))
+        every { library.likedIds } returns MutableStateFlow(emptyList())
+        coEvery { dj.archive(session, any()) } returns DjArchiveReply(
+            connected = linked, options = DjOptions(personal = false), entry = DjEntry("chat", "Mix", 1L, 1L),
+        )
+        val calls = mutableListOf<DjRequest>()
+        coEvery { dj.dj(session, capture(calls)) } coAnswers { respond(secondArg<DjRequest>().action) }
+        val store = ViewModelStore()
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        try {
+            val model = DjViewModel(server, factory, library, mockk(), mockk())
+            store.put("dj", model)
+            check(model, calls)
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private suspend fun DjViewModel.waitForIdle() = withTimeout(6000) {
+        while (state.busy.isNotEmpty()) delay(10)
+    }
+
+    @Test fun olderServerResumesTheSameDeviceCodeAndHandsItOffOnlyOnce() = runBlocking {
+        var pending = true
+        withDj(false, { action ->
+            if (action == "connect") throw conflict()
+            if (pending) DjReply(busy = true, code = "EXAMPLE") else DjReply(connected = true)
+        }) { model, calls ->
+            model.action("connect")
+            model.action("connect")
+            assertEquals("EXAMPLE", model.state.code)
+            assertEquals(true, model.takeHandoff())
+            assertEquals(false, model.takeHandoff())
+            pending = false
+            model.waitForIdle()
+            assertEquals(listOf("connect", "status", "status"), calls.map { it.action })
+            assertEquals(true, model.state.linked)
+            assertEquals("", model.state.code)
+            assertEquals("", model.state.error)
+        }
+    }
+
+    @Test fun alreadyLinkedOnOlderServerDoesNotCopyAnOldAnswerIntoChat() = runBlocking {
+        withDj(false, { action ->
+            if (action == "connect") throw conflict()
+            DjReply(connected = true, kind = "answer", message = "Previous answer")
+        }) { model, calls ->
+            model.action("connect")
+            model.waitForIdle()
+            assertEquals(listOf("connect", "status"), calls.map { it.action })
+            assertEquals(true, model.state.linked)
+            assertEquals(emptyList<Line>(), model.state.lines)
+            assertEquals("", model.state.error)
+        }
+    }
+
+    @Test fun rejectedTurnWaitsAndReusesTheOriginalCandidatesOnce() = runBlocking {
+        var attempt = 0
+        var poll = 0
+        withDj(true, { action ->
+            when {
+                action == "status" -> DjReply(connected = true, busy = poll++ == 0, kind = "answer", message = "Old")
+                attempt++ == 0 -> throw conflict()
+                else -> DjReply(connected = true, kind = "answer", message = "New")
+            }
+        }) { model, calls ->
+            model.send("What should I play?")
+            model.waitForIdle()
+            assertEquals(listOf("chat", "status", "status", "chat"), calls.map { it.action })
+            assertEquals(calls.first(), calls.last())
+            assertEquals(listOf("What should I play?", "New"), model.state.lines.map { it.text })
+            assertEquals("", model.state.error)
+        }
+    }
+
+    @Test fun repeatedConflictStopsWithoutCancellingOrDisconnecting() = runBlocking {
+        withDj(true, { action ->
+            if (action == "chat") throw conflict()
+            DjReply(connected = true)
+        }) { model, calls ->
+            model.send("Test")
+            model.waitForIdle()
+            assertEquals(listOf("chat", "status", "chat"), calls.map { it.action })
+            assertEquals("chat", model.state.retry)
+            assertEquals(true, model.state.linked)
+            assertEquals(1, model.state.lines.size)
+        }
+    }
+
     @Test fun restoreSettingsAndDraftFromServerAndClearOnSignOut() = runBlocking {
         val session = Session("https://fixture.test", "server", "Music", "phone", "test", accountId = 8)
         val sessions = MutableStateFlow<Session?>(session)

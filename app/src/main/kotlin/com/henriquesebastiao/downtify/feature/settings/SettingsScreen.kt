@@ -98,6 +98,7 @@ fun SettingsRoute(
     hasMedia: Boolean,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
+    aiSettings: @Composable () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -145,6 +146,7 @@ fun SettingsRoute(
             },
         ),
         modifier = modifier,
+        aiSettings = aiSettings,
     )
 }
 
@@ -195,7 +197,12 @@ private enum class SettingsDialog {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+    aiSettings: @Composable () -> Unit = {},
+) {
     val context = LocalContext.current
     var launcher by androidx.compose.runtime.remember(context) { mutableStateOf(LauncherStyle.current(context)) }
     var section by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -237,6 +244,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                             R.string.settings_devices to R.drawable.output_glasses,
                             R.string.settings_appearance to DowntifyIcons.Palette,
                             R.string.settings_playback to DowntifyIcons.Graphic,
+                            R.string.settings_ai to R.drawable.ic_dj,
                             R.string.settings_downloads to DowntifyIcons.Downloads,
                             R.string.settings_server to DowntifyIcons.Server,
                         )
@@ -247,6 +255,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                                 summary = when (label) {
                                     R.string.settings_account -> state.username.takeIf { it.isNotBlank() }?.asHandle()
                                     R.string.settings_devices -> "Meta glasses, audio output and PC sign-in"
+                                    R.string.settings_ai -> "ChatGPT and AI DJ preferences"
                                     R.string.settings_server -> state.serverName.ifBlank { state.address }.ifBlank { null }
                                     else -> null
                                 },
@@ -277,6 +286,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
                     }
                     R.string.settings_account -> AccountSection()
                     R.string.settings_devices -> DevicesSection(actions)
+                    R.string.settings_ai -> aiSettings()
                     R.string.settings_playback -> {
                         GroupedList(playbackRows(state, actions) { dialog = it })
                         GroupedList(bufferRows(state, actions) { dialog = it })

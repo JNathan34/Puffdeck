@@ -1,5 +1,8 @@
 package com.henriquesebastiao.downtify.feature.dj
 
+import com.henriquesebastiao.downtify.feature.settings.SettingsScreen
+import com.henriquesebastiao.downtify.feature.settings.SettingsUiState
+import com.henriquesebastiao.downtify.feature.settings.SettingsActions
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
@@ -75,6 +78,7 @@ class DjTest {
                 }
             }
         }
+        compose.onNodeWithContentDescription("AI DJ settings").assertDoesNotExist()
         capture("start")
         compose.onNodeWithText("Connect ChatGPT").performScrollTo().performClick()
         assertEquals("connect", tapped)
@@ -202,12 +206,15 @@ class DjTest {
         val state = mutableStateOf(DjState(linked = true))
         var event = ""
         compose.setContent {
-            DowntifyTheme(groove = true, darkTheme = true) {
-                DjContent(state.value, {}, {}, { event = it }, {}, {}, {})
+            DowntifyTheme(darkTheme = true) {
+                SettingsScreen(SettingsUiState(), SettingsActions()) {
+                    DjSettings(state.value, { event = it }, {})
+                }
             }
         }
         compose.onNodeWithText("Use my listening history").assertDoesNotExist()
-        compose.onNodeWithContentDescription("AI DJ settings").performClick()
+        compose.onNodeWithText("AI").performScrollTo().performClick()
+        shot("preferences")
         compose.onNodeWithText("Use my listening history").performClick()
         assertEquals("personal", event)
         state.value = state.value.copy(personal = false)
@@ -217,6 +224,28 @@ class DjTest {
         compose.onNodeWithText("Disconnect ChatGPT").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals("suggestions", event)
+    }
+
+    @Test fun settingsOpenAndResumeOneSignIn() {
+        val state = mutableStateOf(DjState())
+        val events = mutableListOf<String>()
+        compose.setContent {
+            DowntifyTheme {
+                SettingsScreen(SettingsUiState(), SettingsActions()) {
+                    DjSettings(state.value, { events.add(it) }) { events.add("open") }
+                }
+            }
+        }
+        compose.onNodeWithText("AI").performScrollTo().performClick()
+        compose.onNodeWithText("Connect ChatGPT").performClick()
+        state.value = state.value.copy(busy = "Waiting for ChatGPT…")
+        compose.onNodeWithText("Continue sign-in").performClick()
+        state.value = DjState(linked = true)
+        compose.onNodeWithText("Open AI DJ").performClick()
+        assertEquals(listOf("connect", "open", "open", "open"), events)
+        compose.onNodeWithText("Disconnect ChatGPT").performScrollTo().performClick()
+        compose.onNodeWithText("Disconnect").performClick()
+        assertEquals("disconnect", events.last())
     }
 
     @Test fun phoneChats() = chats(true)

@@ -78,7 +78,6 @@ internal fun DjContent(
     var input by key(state.chatId) { rememberSaveable(state.linked) { mutableStateOf("") } }
     var startOver by remember { mutableStateOf(false) }
     var previous by remember { mutableStateOf(false) }
-    var settings by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -106,13 +105,7 @@ internal fun DjContent(
                     previous = true
                     action("list")
                 }, enabled = !state.checking && state.canSwitch)
-                Spacer(Modifier.width(6.dp))
             }
-            CircleButton(R.drawable.ic_dj, "AI DJ settings", {
-                focus.clearFocus()
-                settings = true
-            }, enabled = !state.checking && state.code.isEmpty(), containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer)
         }
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().windowInsetsPadding(
@@ -240,10 +233,6 @@ internal fun DjContent(
         dismissButton = { TextButton({ startOver = false }) { Text("Cancel") } },
         confirmButton = { TextButton({ startOver = false; input = ""; action("reset") }) { Text("New chat") } },
     )
-    if (settings) ModalBottomSheet(onDismissRequest = { settings = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        DjSettings(state, action) { settings = false }
-    }
     if (previous) ModalBottomSheet(onDismissRequest = { previous = false },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         PreviousChats(state, action) { previous = false }

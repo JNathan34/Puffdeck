@@ -5,10 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,35 +22,61 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.DjEntry
 
 @Composable
-internal fun DjSettings(state: DjState, action: (String) -> Unit, dismiss: () -> Unit) {
+internal fun DjSettings(state: DjState, action: (String) -> Unit, openDj: () -> Unit) {
     val type = MaterialTheme.typography
     val c = MaterialTheme.colorScheme
     var confirm by remember { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 6.dp, 20.dp, 24.dp),
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("AI DJ settings", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth().background(c.surfaceContainerHigh, RoundedCornerShape(24.dp)).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(painterResource(R.drawable.ic_chatgpt), null, Modifier.size(34.dp))
-            Column(Modifier.weight(1f)) {
-                Text("ChatGPT", style = type.titleMedium)
-                Text(state.email.ifBlank { if (state.linked) "Connected on this phone" else "Connect to start a chat" },
-                    style = type.bodyMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (state.checking) {
+            if (state.error.isEmpty()) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Text("Loading AI preferences…", style = type.bodyMedium)
+            } else {
+                Text(state.error, color = c.error)
+                FilledTonalButton({ action(state.retry) }) { Text("Retry") }
             }
+            return@Column
         }
-        Column(Modifier.fillMaxWidth().background(c.surfaceContainerHigh, RoundedCornerShape(24.dp))) {
-            Toggle("Use my listening history", "Personalise replies with recent plays, top artists and genres.",
+        Column(Modifier.fillMaxWidth().background(c.surfaceContainer, RoundedCornerShape(24.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Icon(painterResource(R.drawable.ic_chatgpt), null, Modifier.size(36.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("ChatGPT", style = type.titleLarge)
+                    Text(when {
+                        state.linked -> state.email.ifBlank { "Connected on this phone" }
+                        state.busy.isNotEmpty() -> "Sign-in in progress"
+                        else -> "Not connected"
+                    }, style = type.bodyMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            FilledTonalButton(onClick = {
+                if (!state.linked && state.busy.isEmpty()) action("connect")
+                openDj()
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(when {
+                    state.linked -> "Open AI DJ"
+                    state.busy.isNotEmpty() -> "Continue sign-in"
+                    else -> "Connect ChatGPT"
+                })
+            }
+            if (state.retry == "disconnect" && state.error.isNotBlank()) Text(state.error, color = c.error)
+        }
+        Text("AI DJ", Modifier.padding(start = 8.dp), style = type.titleMedium, color = c.primary)
+        Column(Modifier.fillMaxWidth().background(c.surfaceContainer, RoundedCornerShape(24.dp))) {
+            Toggle("Use my listening history", "Use recent plays and top artists to tailor recommendations.",
                 state.personal, state.busy.isEmpty()) { action("personal") }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
             Toggle("Include liked songs", if (state.personal) "Share favourites with the DJ for recommendations."
                 else "Turn on listening history to include favourites.", state.likes && state.personal,
                 state.personal && state.busy.isEmpty()) { action("likes") }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
-            Toggle("Suggested replies", "Show quick answers below DJ messages.", state.suggestions, true) { action("suggestions") }
+            Toggle("Suggested replies", "Show tappable answers below DJ messages.", state.suggestions, true) { action("suggestions") }
         }
         if (state.settingsFailed) TextButton({ action("options") }) { Text("Settings didn’t save · Retry") }
-        Text("ChatGPT receives the conversation and candidate song names. Changes apply to future requests. " +
-            if (state.temporary) "Update your server to save chats." else "Chats and settings are saved to your Simply Sound account.",
+        Text("ChatGPT receives your messages and song suggestions. " +
+            if (state.temporary) "Update your server to save chats." else "Simply Sound saves chats and preferences to your account.",
             Modifier.padding(horizontal = 4.dp), style = type.bodySmall, color = c.onSurfaceVariant)
         if (state.linked) {
             OutlinedButton({ confirm = true }, Modifier.fillMaxWidth().heightIn(min = 50.dp), enabled = state.canSwitch) {
@@ -62,7 +86,7 @@ internal fun DjSettings(state: DjState, action: (String) -> Unit, dismiss: () ->
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Disconnect ChatGPT?") },
         text = { Text("This removes this phone’s login from the server. Saved chats stay in your Simply Sound account.") },
-        confirmButton = { TextButton({ dismiss(); action("disconnect") }) { Text("Disconnect", color = c.error) } },
+        confirmButton = { TextButton({ confirm = false; action("disconnect") }) { Text("Disconnect", color = c.error) } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
 }
 

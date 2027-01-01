@@ -464,6 +464,16 @@ private fun AppNavHost(
                 onTogglePlayback = player::togglePlayPause,
                 hasMedia = player.hasMedia.collectAsStateWithLifecycle().value,
                 onOpenAbout = { navController.navigate(AboutDestination) },
+                aiSettings = {
+                    val model = currentDj.value
+                    if (model == null) {
+                        com.henriquesebastiao.downtify.feature.settings.Note("Sign in to manage AI DJ.")
+                    } else {
+                        com.henriquesebastiao.downtify.feature.dj.DjSettings(model.state, model::action) {
+                            navController.navigate(DjRoute) { launchSingleTop = true }
+                        }
+                    }
+                },
             )
         }
         composable<AboutDestination> {

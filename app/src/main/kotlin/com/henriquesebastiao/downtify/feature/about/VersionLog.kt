@@ -53,6 +53,11 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.12", "AI DJ",
+        improved = "Open Settings → AI to manage ChatGPT, listening history, liked songs and suggested replies. The clock in AI DJ still opens your previous chats.",
+        fixed = "Reopening ChatGPT sign-in now resumes your connection. A previous request can finish before the DJ handles your next message.",
+    ),
+    VersionEntry(
         "0.11.11", "Theme studio and settings",
         added = "Import animated GIFs, share your look with friends and resize the app from 75% to 125%. Personal background images stay on your device.",
         improved = "Find Sign out and Updates in Settings. New downloads default to a 10 GB limit. Notification controls have a new song preview and matching buttons.",

@@ -37,6 +37,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.HttpException
 
 internal val sources = linkedMapOf("Library only" to "library", "Liked songs" to "liked", "Allow downloads" to "downloads")
@@ -270,13 +271,25 @@ internal class DjViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val reason = when ((e as? HttpException)?.code()) {
+                if (!current()) return@launch
+                val http = e as? HttpException
+                val reason = when (http?.code()) {
                     422 -> "Update Simply Sound Server to use DJ chat."
                     404, 405, 503 -> "AI DJ needs a Simply Sound server with Codex enabled."
-                    409 -> if (retry == "save") "That playlist name is taken. Try another." else "A DJ session is busy. Try again shortly."
-                    429 -> "Give the DJ a moment and try again."
+                    409 -> when (retry) {
+                        "save" -> "That playlist name is taken. Try another."
+                        "disconnect", "cancel" -> "The connection changed. Please try again."
+                        else -> "The DJ server couldn’t accept this request. Try again in a moment."
+                    }
+                    429 -> if (http.response()?.headers()?.get("Retry-After") != null) {
+                        "The DJ server is at capacity. Try again in a few seconds."
+                    } else "Give the DJ a moment and try again."
                     403 -> "Check your connection and account permissions."
-                    else -> if (created.isNotEmpty()) "Playlist created. Retry to finish adding songs." else "Couldn’t reach the DJ. Try again."
+                    else -> when {
+                        e is DjTimeout -> "The DJ request timed out. Please try again."
+                        created.isNotEmpty() -> "Playlist created. Retry to finish adding songs."
+                        else -> "Couldn’t reach the DJ. Try again."
+                    }
                 }
                 state = state.copy(error = reason, retry = retry)
             } finally {
@@ -443,13 +456,7 @@ internal class DjViewModel @Inject constructor(
             personal = chat.personal, turns = chat.lines.context(),
             draft = chat.songs.map(Pick::label), title = chat.title,
         )
-        var reply = api.dj(session, request)
-        while (reply.busy) {
-            state = state.copy(code = reply.code)
-            delay(if (reply.code.isEmpty()) 1100 else 2200)
-            active()
-            reply = api.dj(session, DjRequest("status"))
-        }
+        val reply = submit(request)
         active()
         state = state.copy(linked = reply.connected, email = reply.email.ifBlank { state.email })
         when {
@@ -475,6 +482,49 @@ internal class DjViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun submit(request: DjRequest): DjReply {
+        val connect = request.action == "connect"
+        val first = try {
+            api.dj(session, request)
+        } catch (e: HttpException) {
+            if (e.code() != 409 || (!connect && request.action != "chat")) throw e
+            // Older servers reject a repeated Connect even if the login already succeeded.
+            active()
+            val existing = api.dj(session, DjRequest("status"))
+            active()
+            if (connect && existing.connected) return DjReply(connected = true, email = existing.email)
+            if (connect && existing.busy) return poll(existing, login = true)
+            if (!connect && existing.busy) {
+                state = state.copy(busy = "Finishing the previous request…")
+                val previous = poll(existing, login = false)
+                if (!previous.connected) return previous
+                state = state.copy(busy = "DJ is thinking…")
+            }
+            // The rejected turn was never accepted. Submit it once, keeping the same
+            // candidate order. Never treat a previous chat's result as this turn's reply.
+            active()
+            api.dj(session, request)
+        }
+        return poll(first, login = connect || request.action == "status")
+    }
+
+    private class DjTimeout : Exception()
+
+    private suspend fun poll(initial: DjReply, login: Boolean): DjReply {
+        if (!initial.busy) return initial
+        return withTimeoutOrNull(if (login) 900_000L else 200_000L) {
+            var reply = initial
+            while (reply.busy) {
+                active()
+                if (login) state = state.copy(code = reply.code)
+                delay(if (reply.code.isEmpty()) 1100 else 2200)
+                active()
+                reply = api.dj(session, DjRequest("status"))
+            }
+            reply
+        } ?: throw DjTimeout()
     }
 
     private fun save() = run("Checking songs…", "save") {
