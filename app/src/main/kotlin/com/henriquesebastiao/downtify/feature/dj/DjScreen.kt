@@ -21,7 +21,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -46,6 +45,7 @@ internal fun DjScreen(model: DjViewModel, back: () -> Unit, open: (String) -> Un
     DjContent(
         model.state, back, open, model::action, model::send, model::remove, model::rename,
         library?.tracks.orEmpty(), playing, model::attach, model::detach, model::parseInput,
+        takeHandoff = model::takeHandoff,
         play = { song -> library?.byId?.get(song.id)?.let(social::play) },
     )
 }
@@ -66,19 +66,23 @@ internal fun DjContent(
     detach: (Pick) -> Unit = {},
     parse: (String) -> String = { it },
     play: (Pick) -> Unit = {},
+    takeHandoff: () -> Boolean = { false },
 ) {
     val colors = MaterialTheme.colorScheme
-    val uri = LocalUriHandler.current
+    val login = rememberHandoff(state.code, takeHandoff)
     val type = MaterialTheme.typography
     val scroll = rememberLazyListState()
     val busy = state.busy.isNotEmpty()
-    var input by rememberSaveable(state.linked) { mutableStateOf("") }
+    val showChat = state.linked || state.checking
+    val reading = !showChat && state.lines.isNotEmpty() && !busy && state.code.isEmpty()
+    var input by key(state.chatId) { rememberSaveable(state.linked) { mutableStateOf("") } }
     var startOver by remember { mutableStateOf(false) }
+    var previous by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val canSend = !busy && !state.locked && (input.isNotBlank() || state.attachments.isNotEmpty())
+    val canSend = state.linked && !busy && !state.settingsFailed && !state.locked && (input.isNotBlank() || state.attachments.isNotEmpty())
     fun submit() {
         if (canSend) {
             send(input)
@@ -86,9 +90,9 @@ internal fun DjContent(
             focus.clearFocus()
         }
     }
-    LaunchedEffect(state.lines.size, state.error, busy, state.draftIndex) {
+    LaunchedEffect(state.chatId, state.lines.size, state.error, busy, state.draftIndex) {
         val index = when {
-            state.lines.isEmpty() -> 0
+            (!state.linked && !reading) || state.lines.isEmpty() -> 0
             state.error.isNotEmpty() || busy -> state.lines.size
             else -> state.lines.lastIndex
         }
@@ -96,29 +100,40 @@ internal fun DjContent(
     }
     SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
         PageHeader("AI DJ", onBack = back, backLabel = "Back") {
-            if (state.linked) {
-                if (!busy && state.lines.isNotEmpty()) CircleButton(DowntifyIcons.Add, "New chat", {
-                    startOver = true
-                })
-                Spacer(Modifier.width(8.dp))
-                CircleButton(R.drawable.ic_dj, "DJ connection", { settings = true }, enabled = !busy)
+            if (!state.temporary) {
+                CircleButton(DowntifyIcons.History, "Previous chats", {
+                    focus.clearFocus()
+                    previous = true
+                    action("list")
+                }, enabled = !state.checking && state.canSwitch)
+                Spacer(Modifier.width(6.dp))
             }
+            CircleButton(R.drawable.ic_dj, "AI DJ settings", {
+                focus.clearFocus()
+                settings = true
+            }, enabled = !state.checking && state.code.isEmpty(), containerColor = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer)
         }
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().windowInsetsPadding(
             WindowInsets.ime.union(WindowInsets(bottom = LocalBottomBarsInset.current)).union(WindowInsets.navigationBars)
         ), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(3.dp).widthIn(max = 560.dp).fillMaxWidth()) {
+                if (state.checking && state.error.isEmpty()) LinearProgressIndicator(Modifier.fillMaxSize())
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth(),
                 state = scroll, contentPadding = PaddingValues(16.dp, 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (state.lines.isEmpty()) item { Intro(state.linked) }
-                itemsIndexed(state.lines) { index, line ->
+                if (state.checking || state.linked && state.lines.isEmpty()) item { Intro() }
+                if (!showChat && !reading) item { DjLogin(state, login, action) }
+                if (state.linked || reading) itemsIndexed(state.lines) { index, line ->
                     val current = index == state.draftIndex
                     val message = if (current) line.copy(cards = state.songs, mix = state.title.ifBlank { "Untitled mix" }) else line
-                    Message(message, play, open, if (current && !busy) ({ review = true }) else null)
-                    if (index == state.lines.lastIndex && !busy && !state.locked && state.choices.isNotEmpty()) {
+                    Message(message, play, open, if (current && !busy && state.linked) ({ review = true }) else null)
+                    if (state.linked && index == state.lines.lastIndex && !busy && !state.locked && !state.settingsFailed && state.choices.isNotEmpty() &&
+                        (state.suggestions || state.choices == sources.keys.toList())) {
                         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.choices.forEach { choice ->
                                 OutlinedButton(onClick = { focus.clearFocus(); send(choice) },
@@ -129,19 +144,6 @@ internal fun DjContent(
                             "You’ll review any downloads before they start.", Modifier.padding(4.dp),
                             style = type.bodySmall, color = colors.onSurfaceVariant,
                         )
-                    }
-                }
-                if (state.code.isNotEmpty()) item {
-                    Surface(shape = RoundedCornerShape(26.dp), color = colors.surfaceContainerHigh) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Enter this code on OpenAI’s site", style = type.titleMedium)
-                            androidx.compose.foundation.text.selection.SelectionContainer {
-                                Text(state.code, Modifier.padding(12.dp), style = type.headlineMedium, color = colors.primary)
-                            }
-                            Text("Only use this code for your own DJ. Never send it to anyone.", style = type.bodyMedium)
-                            Button(onClick = { uri.openUri("https://auth.openai.com/codex/device") },
-                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Text("Open OpenAI") }
-                        }
                     }
                 }
                 if (busy) item {
@@ -155,35 +157,39 @@ internal fun DjContent(
                     Text(state.error, Modifier.padding(6.dp), color = colors.error)
                     if (state.retry.isNotEmpty() && state.retry != "connect") TextButton(onClick = { action(state.retry) }) { Text("Retry") }
                 }
-                if (!state.linked && !busy) item {
-                    Text("Connect your ChatGPT account", style = type.titleLarge, modifier = Modifier.padding(top = 12.dp))
-                    Text("You’ll sign in on OpenAI’s site. Your questions and mixes use your own Codex allowance. Device code login must be enabled in ChatGPT security settings.",
-                        Modifier.padding(vertical = 10.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
-                    Text("Only connect to a server you trust. It stores your Codex login for this phone and can access it. Disconnect anytime in DJ connection.",
-                        style = type.bodyMedium, color = colors.onSurfaceVariant)
-                    Button(onClick = { action("connect") }, modifier = Modifier.padding(top = 20.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-                        Text("Connect ChatGPT")
-                        Spacer(Modifier.width(10.dp))
-                        Icon(painterResource(DowntifyIcons.Forward), null, Modifier.size(18.dp))
-                    }
-                }
-                if (state.linked && !busy && state.lines.isEmpty()) {
+                if (showChat && !busy && !state.settingsFailed && state.lines.isEmpty() && state.error.isEmpty()) {
                     item {
-                        Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Use my listening history", Modifier.weight(1f), style = type.titleMedium)
-                            Switch(checked = state.personal, onCheckedChange = { action("personal") })
-                        }
-                        Text(if (state.personal) "Codex gets your request, song names, likes, recent plays, top artists and genres."
-                            else "Codex gets your request and candidate song names. Listening stats stay private.",
-                            Modifier.padding(horizontal = 6.dp), style = type.bodySmall, color = colors.onSurfaceVariant)
-                        Text("Try asking", Modifier.padding(start = 6.dp, top = 16.dp), style = type.titleMedium)
+                        Text("Try asking", Modifier.padding(start = 6.dp, top = 12.dp), style = type.titleMedium)
                     }
                     items(listOf(if (state.personal) "What have I been playing most?" else "What is dream pop?", "Find songs for a late drive", "Make a party playlist")) {
-                        Suggestion(it) { focus.clearFocus(); send(it) }
+                        Suggestion(it, state.linked) { focus.clearFocus(); send(it) }
                     }
                 }
             }
-            if (state.linked && !state.locked) {
+            if (state.linked && (state.settingsFailed || state.saveFailed || state.temporary)) {
+                Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val message = when {
+                        state.settingsFailed -> "Settings didn’t save."
+                        state.conflict -> "Chat changed on another device."
+                        state.saveFailed -> "Chat hasn’t saved."
+                        else -> "Update your server to keep previous chats."
+                    }
+                    Text(message, Modifier.weight(1f), style = type.bodySmall, color = colors.onSurfaceVariant)
+                    if (!state.temporary) TextButton({
+                        action(if (state.settingsFailed) "options" else "resave")
+                    }, enabled = state.pending == 0 && !busy) { Text(if (state.conflict) "Save copy" else "Retry") }
+                    else TextButton({ startOver = true }) { Text("New chat") }
+                }
+            }
+            if (reading) {
+                Button({ action("connect") }, Modifier.padding(12.dp).widthIn(max = 536.dp).fillMaxWidth().heightIn(min = 52.dp)) {
+                    Icon(painterResource(R.drawable.ic_chatgpt), null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Connect ChatGPT to reply")
+                }
+            }
+            if (showChat && !state.locked) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp, 8.dp)) {
                     if (state.attachments.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(state.attachments) { pick ->
@@ -193,17 +199,18 @@ internal fun DjContent(
                                 trailingIcon = { Icon(painterResource(DowntifyIcons.Close), "Detach " + pick.title, Modifier.size(16.dp)) })
                         }
                     }
-                    TextField(input, { input = parse(it) }, Modifier.fillMaxWidth(), maxLines = 4,
+                    TextField(input, { input = parse(it) }, Modifier.fillMaxWidth(), maxLines = 4, enabled = state.linked,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { submit() }),
                         shape = RoundedCornerShape(28.dp),
                         colors = TextFieldDefaults.colors(
+                            disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                         ),
                         placeholder = { Text("Ask AI DJ…") },
                         leadingIcon = {
-                            IconButton({ focus.clearFocus(); picker = true }) {
+                            IconButton({ focus.clearFocus(); picker = true }, enabled = state.linked) {
                                 Icon(painterResource(DowntifyIcons.Song), "Attach songs", tint = colors.primary)
                             }
                         },
@@ -233,21 +240,19 @@ internal fun DjContent(
         dismissButton = { TextButton({ startOver = false }) { Text("Cancel") } },
         confirmButton = { TextButton({ startOver = false; input = ""; action("reset") }) { Text("New chat") } },
     )
-    if (settings) ModalBottomSheet(onDismissRequest = { settings = false }) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("DJ connection", style = type.headlineSmall)
-            Text(state.email.ifBlank { "ChatGPT connected" })
-            Text("Each message you send uses your Codex allowance. Disconnecting removes this phone’s login from the music server.")
-            FilledTonalButton(onClick = { settings = false; input = ""; action("disconnect") }, modifier = Modifier.fillMaxWidth()) {
-                Text("Disconnect ChatGPT")
-            }
-        }
+    if (settings) ModalBottomSheet(onDismissRequest = { settings = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        DjSettings(state, action) { settings = false }
+    }
+    if (previous) ModalBottomSheet(onDismissRequest = { previous = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        PreviousChats(state, action) { previous = false }
     }
 }
 
 @Composable
-private fun Suggestion(text: String, click: () -> Unit) {
-    Surface(onClick = click, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(22.dp)) {
+private fun Suggestion(text: String, enabled: Boolean, click: () -> Unit) {
+    Surface(onClick = click, enabled = enabled, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(22.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Icon(painterResource(DowntifyIcons.Forward), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
@@ -256,7 +261,7 @@ private fun Suggestion(text: String, click: () -> Unit) {
 }
 
 @Composable
-private fun Intro(linked: Boolean) {
+private fun Intro() {
     val c = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp))
@@ -273,9 +278,9 @@ private fun Intro(linked: Boolean) {
                     Offset(x, center.y - h), Offset(x, center.y + h), step * .55f, StrokeCap.Round)
             }
         }
-        Text(if (linked) "What’s on your mind?" else "Your personal DJ",
+        Text("What’s on your mind?",
             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer)
-        Text(if (linked) "Ask about music, attach a song or build a playlist together." else "Chat about music and make playlists shaped by the songs you play.",
+        Text("Ask about music, attach a song or build a playlist together.",
             style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer)
     }
 }

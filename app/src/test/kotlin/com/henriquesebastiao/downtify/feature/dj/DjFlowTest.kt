@@ -22,6 +22,57 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DjFlowTest {
+    @Test fun restoreSettingsAndDraftFromServerAndClearOnSignOut() = runBlocking {
+        val session = Session("https://fixture.test", "server", "Music", "phone", "test", accountId = 8)
+        val sessions = MutableStateFlow<Session?>(session)
+        val server = mockk<ServerRepository>()
+        every { server.session } returns sessions
+        val factory = mockk<ApiFactory>()
+        val dj = mockk<DjApi>()
+        every { factory.dj(session.baseUrl) } returns dj
+        val library = mockk<LibraryRepository>()
+        every { library.library } returns MutableStateFlow(LibrarySnapshot(PreviewData.tracks))
+        val card = PreviewData.tracks.first().card()
+        val chat = DjConversation(listOf(Line("Dance", true), Line("Try this", cards = listOf(card))),
+            choices = listOf("More"), draftIndex = 1, title = "Friday")
+        val entry = DjEntry("test", "Dance", 1L, 1234L)
+        val requests = mutableListOf<DjArchiveRequest>()
+        coEvery { dj.archive(session, capture(requests)) } returnsMany listOf(
+            DjArchiveReply(connected = true, options = DjOptions(personal = false)),
+            DjArchiveReply(chats = listOf(entry)),
+            DjArchiveReply(entry = entry, chat = chat),
+            DjArchiveReply(),
+            DjArchiveReply(entry = entry.copy(revision = 2L)),
+        )
+        Dispatchers.setMain(Dispatchers.Unconfined)
+        val store = ViewModelStore()
+        try {
+            val model = DjViewModel(server, factory, library, mockk(), mockk())
+            store.put("dj", model)
+            assertEquals(false, model.state.personal)
+            assertEquals(true, model.state.linked)
+            model.action("list")
+            model.action("read:" + model.state.chats.single().id)
+            assertEquals(chat, model.state.conversation())
+            assertEquals(listOf(card), model.state.songs)
+            model.action("suggestions")
+            assertEquals(false, requests.last().options?.suggestions)
+            model.remove(card)
+            assertEquals(1L, requests.last().revision)
+            assertEquals(8L, requests.last().accountId)
+            assertEquals(emptyList<Pick>(), requests.last().chat?.lines?.last()?.cards)
+            model.action("reset")
+            assertEquals(true, model.state.lines.isEmpty())
+            coVerify(exactly = 0) { dj.dj(any(), any()) }
+            sessions.value = null
+            assertEquals(false, model.state.linked)
+            assertEquals(true, model.state.chats.isEmpty())
+        } finally {
+            store.clear()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test fun likedOnlyMixNeverReadsHistoryOrDownloadsAndWaitsForApproval() = runBlocking {
         val s = Session("https://fixture.test", "server", "Music", "phone", "test")
         val server = mockk<ServerRepository>()
@@ -38,7 +89,7 @@ class DjFlowTest {
         coEvery { library.createPlaylist("Friday") } returns "Friday"
         coEvery { library.addPlaylistTracks("Friday", listOf(track.id)) } just Runs
         val requests = mutableListOf<DjRequest>()
-        coEvery { dj.dj(capture(requests)) } returnsMany listOf(
+        coEvery { dj.dj(s, capture(requests)) } returnsMany listOf(
             DjReply(connected = true),
             DjReply(connected = true, kind = "source"),
             DjReply(connected = true, kind = "answer", message = "Mood?", options = listOf("Light", "Upbeat", "Soft")),

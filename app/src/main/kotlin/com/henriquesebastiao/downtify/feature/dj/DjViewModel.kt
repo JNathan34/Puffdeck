@@ -19,6 +19,12 @@ import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DjReply
 import com.henriquesebastiao.downtify.core.network.DjRequest
 import com.henriquesebastiao.downtify.core.network.DjTurn
+import com.henriquesebastiao.downtify.core.network.DjArchiveRequest
+import com.henriquesebastiao.downtify.core.network.DjConversation
+import com.henriquesebastiao.downtify.core.network.DjEntry
+import com.henriquesebastiao.downtify.core.network.DjOptions
+import java.util.UUID
+import kotlinx.coroutines.sync.withLock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -35,13 +41,8 @@ import retrofit2.HttpException
 
 internal val sources = linkedMapOf("Library only" to "library", "Liked songs" to "liked", "Allow downloads" to "downloads")
 internal const val maxAttachments = 6
-internal data class Line(
-    val text: String,
-    val mine: Boolean = false,
-    val cards: List<Pick> = emptyList(),
-    val mix: String = "",
-    val playlist: String = "",
-)
+internal typealias Line = com.henriquesebastiao.downtify.core.network.DjLine
+internal typealias Pick = com.henriquesebastiao.downtify.core.network.DjPick
 internal fun Track.card() = Pick(displayTitle, displayArtist, id)
 private fun Pick.label() = (artist + " — " + title).take(160)
 
@@ -52,8 +53,23 @@ internal fun List<Line>.context(): List<DjTurn> {
     }
 }
 
-internal data class Pick(val title: String, val artist: String, val id: String? = null)
+internal val DjState.canSwitch get() = busy.isEmpty() && pending == 0 && !editing && !saveFailed && !locked
+internal fun DjState.conversation() = DjConversation(lines, choices, source, draftIndex, draftSource, title, target)
+
 internal data class DjState(
+    val chatId: String = UUID.randomUUID().toString(),
+    val checking: Boolean = false,
+    val likes: Boolean = true,
+    val suggestions: Boolean = true,
+    val chats: List<DjEntry> = emptyList(),
+    val more: Boolean = false,
+    val pending: Int = 0,
+    val editing: Boolean = false,
+    val saveFailed: Boolean = false,
+    val settingsFailed: Boolean = false,
+    val archiveError: String = "",
+    val conflict: Boolean = false,
+    val temporary: Boolean = false,
     val linked: Boolean = false,
     val email: String = "",
     val code: String = "",
@@ -101,19 +117,152 @@ internal class DjViewModel @Inject constructor(
     private var created = ""
     private var added = false
 
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+    private var pendingEdit: Job? = null
+    private var revision = 0L
+    private var archiveEnabled = session.accountId > 0
+    private var handoff = false
+
     init {
         viewModelScope.launch {
-            server.session.first { it != session }
+            server.session.first { it?.token != session.token || it.accountId != session.accountId || it.baseUrl != session.baseUrl }
             operation?.cancel()
+            pendingEdit?.cancel()
             state = DjState()
         }
-        request("status")
+        start()
     }
 
-    private fun active() = check(server.session.value == session)
+    private fun current() = server.session.value?.let {
+        it.token == session.token && it.accountId == session.accountId && it.baseUrl == session.baseUrl
+    } == true
+
+    private fun active() = check(current())
+
+    private fun start() {
+        if (!archiveEnabled) {
+            state = state.copy(temporary = true, checking = true)
+            request("status")
+            return
+        }
+        state = state.copy(checking = true, error = "", retry = "")
+        viewModelScope.launch {
+            try {
+                val page = api.archive(session, DjArchiveRequest("start", session.accountId))
+                if (!current()) return@launch
+                val options = checkNotNull(page.options)
+                state = state.copy(checking = false, linked = page.connected, email = page.email,
+                    personal = options.personal, likes = options.likes, suggestions = options.suggestions)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!current()) return@launch
+                if ((e as? HttpException)?.code() in listOf(404, 405)) {
+                    archiveEnabled = false
+                    start()
+                } else state = state.copy(error = "Couldn’t load your DJ settings.", retry = "start")
+            }
+        }
+    }
+
+    fun takeHandoff(): Boolean {
+        if (!handoff || state.code.isEmpty() || !current()) return false
+        handoff = false
+        return true
+    }
+
+    private fun switchTo(chat: DjConversation? = null, entry: DjEntry? = null) {
+        created = ""
+        added = false
+        revision = entry?.revision ?: 0
+        state = state.copy(
+            chatId = entry?.id ?: UUID.randomUUID().toString(),
+            lines = chat?.lines.orEmpty(), choices = chat?.choices.orEmpty(), source = chat?.source.orEmpty(),
+            draftIndex = chat?.draftIndex ?: -1, draftSource = chat?.draftSource.orEmpty(),
+            title = chat?.title.orEmpty(), songs = chat?.let { it.lines.getOrNull(it.draftIndex)?.cards }.orEmpty(),
+            target = chat?.target ?: 0, locked = false, attachments = emptyList(), error = "", retry = "",
+            archiveError = "", conflict = false,
+        )
+    }
+
+    private fun sync(event: String) {
+        if (!current() || !archiveEnabled) return
+        val id = state.chatId
+        state = state.copy(pending = state.pending + 1)
+        viewModelScope.launch {
+            try {
+                syncLock.withLock {
+                    if (!current() || state.chatId != id) return@withLock
+                    val s = state
+                    val cmd = DjArchiveRequest(event.substringBefore(':'), session.accountId)
+                    val request = when (cmd.action) {
+                        "save" -> {
+                            if (s.conflict || s.lines.isEmpty()) return@withLock
+                            cmd.copy(id = id, revision = revision, chat = s.conversation())
+                        }
+                        "options" -> cmd.copy(options = DjOptions(s.personal, s.likes, s.suggestions))
+                        "list" -> cmd.copy(offset = if (event == "list:more") s.chats.size else 0)
+                        else -> {
+                            val row = s.chats.first { it.id == event.substringAfter(':') }
+                            cmd.copy(id = row.id, revision = row.revision)
+                        }
+                    }
+                    val page = api.archive(session, request)
+                    if (!current() || state.chatId != id) return@withLock
+                    when (cmd.action) {
+                        "save" -> {
+                            revision = checkNotNull(page.entry).revision
+                            state = state.copy(saveFailed = false)
+                        }
+                        "options" -> state = state.copy(settingsFailed = false)
+                        "list" -> {
+                            val previous = if (request.offset == 0) emptyList() else state.chats
+                            state = state.copy(chats = (previous + page.chats).distinctBy { it.id },
+                                more = page.more, archiveError = "")
+                        }
+                        "read" -> switchTo(checkNotNull(page.chat), checkNotNull(page.entry))
+                        "delete" -> {
+                            if (request.id == id) switchTo()
+                            state = state.copy(chats = state.chats.filterNot { it.id == request.id }, archiveError = "")
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!current() || state.chatId != id) return@launch
+                state = when (event) {
+                    "save" -> state.copy(saveFailed = true, conflict = (e as? HttpException)?.code() == 409)
+                    "options" -> state.copy(settingsFailed = true)
+                    else -> state.copy(archiveError = "Couldn’t update previous chats. Refresh and try again.")
+                }
+            } finally {
+                if (current()) state = state.copy(pending = state.pending - 1)
+            }
+        }
+    }
+
+    private fun persist(edit: Boolean = false) {
+        if (!archiveEnabled || !current() || state.lines.isEmpty()) return
+        pendingEdit?.cancel()
+        pendingEdit = null
+        if (!edit) {
+            state = state.copy(editing = false)
+            sync("save")
+        } else {
+            state = state.copy(editing = true)
+            pendingEdit = viewModelScope.launch {
+                delay(350)
+                if (current()) {
+                    state = state.copy(editing = false)
+                    sync("save")
+                }
+            }
+        }
+    }
 
     private fun run(label: String, retry: String, block: suspend () -> Unit) {
-        if (state.busy.isNotEmpty() || session != server.session.value) return
+        if (state.busy.isNotEmpty() || !current()) return
         state = state.copy(busy = label, error = "", retry = "")
         operation = viewModelScope.launch {
             try {
@@ -131,13 +280,23 @@ internal class DjViewModel @Inject constructor(
                 }
                 state = state.copy(error = reason, retry = retry)
             } finally {
-                state = state.copy(busy = "", code = "")
+                handoff = false
+                if (current()) {
+                    state = state.copy(busy = "", code = "", checking = retry == "status" && state.error.isNotEmpty() && !state.linked)
+                    if (retry == "chat" || retry == "save") persist()
+                }
             }
         }
     }
 
     fun action(event: String) {
+        if (!current()) return
         when (event) {
+            "start" -> start()
+            "connect" -> if (!state.checking && state.busy.isEmpty()) {
+                handoff = true
+                request("connect")
+            }
             "cancel", "disconnect" -> {
                 val old = operation
                 viewModelScope.launch {
@@ -147,13 +306,26 @@ internal class DjViewModel @Inject constructor(
                 }
             }
             "save" -> save()
-            "reset" -> {
-                created = ""
-                added = false
-                state = DjState(linked = state.linked, email = state.email, personal = state.personal)
+            "reset" -> if (state.canSwitch) switchTo()
+            "personal", "likes", "suggestions" -> {
+                state = when (event) {
+                    "personal" -> state.copy(personal = !state.personal)
+                    "likes" -> state.copy(likes = !state.likes)
+                    else -> state.copy(suggestions = !state.suggestions)
+                }
+                sync("options")
             }
-            "personal" -> state = state.copy(personal = !state.personal)
-            else -> request(event)
+            "options", "list", "list:more" -> sync(event)
+            "resave" -> {
+                if (state.conflict) {
+                    revision = 0
+                    state = state.copy(chatId = UUID.randomUUID().toString(), conflict = false)
+                }
+                persist()
+            }
+            else -> if (event.startsWith("read:") || event.startsWith("delete:")) {
+                if (state.canSwitch) sync(event)
+            } else request(event)
         }
     }
 
@@ -181,7 +353,7 @@ internal class DjViewModel @Inject constructor(
     }
 
     fun send(text: String) {
-        if (state.busy.isNotEmpty() || !state.linked || created.isNotEmpty()) return
+        if (state.busy.isNotEmpty() || !state.linked || state.settingsFailed || created.isNotEmpty()) return
         val input = parseInput(text).trim()
         if (input.isBlank() && state.attachments.isEmpty()) return
         val source = when (input.lowercase()) {
@@ -196,20 +368,29 @@ internal class DjViewModel @Inject constructor(
         )
         if (source == "liked" && library.likedIds.value.isEmpty()) {
             askSource("You haven’t liked any songs yet. Where else should I look?")
-        } else request("chat")
+            persist()
+            return
+        }
+        persist()
+        request("chat")
     }
 
     private fun askSource(question: String) {
         state = state.copy(lines = state.lines + Line(question), source = "", choices = sources.keys.toList())
     }
 
-    fun rename(title: String) { if (created.isEmpty()) state = state.copy(title = title.take(70)) }
+    fun rename(title: String) {
+        if (created.isNotEmpty()) return
+        state = state.copy(title = title.take(70))
+        persist(edit = true)
+    }
     fun remove(pick: Pick) {
         if (created.isNotEmpty()) return
         val songs = state.songs - pick
         val lines = state.lines.toMutableList()
         lines[state.draftIndex] = lines[state.draftIndex].copy(cards = songs)
         state = state.copy(songs = songs, lines = lines)
+        persist()
     }
 
     private fun request(action: String) = run(when (action) {
@@ -234,7 +415,7 @@ internal class DjViewModel @Inject constructor(
                 priority.add(id)
                 taste.add("Recent: " + it.displayArtist + " — " + it.displayTitle)
             }
-            for (id in likes.take(25)) snapshot.byId[id]?.let {
+            if (state.likes) for (id in likes.take(25)) snapshot.byId[id]?.let {
                 priority.add(id)
                 taste.add("Liked: " + it.displayArtist + " — " + it.displayTitle)
             }
@@ -262,16 +443,20 @@ internal class DjViewModel @Inject constructor(
             personal = chat.personal, turns = chat.lines.context(),
             draft = chat.songs.map(Pick::label), title = chat.title,
         )
-        var reply = api.dj(request)
+        var reply = api.dj(session, request)
         while (reply.busy) {
             state = state.copy(code = reply.code)
             delay(if (reply.code.isEmpty()) 1100 else 2200)
             active()
-            reply = api.dj(DjRequest("status"))
+            reply = api.dj(session, DjRequest("status"))
         }
+        active()
         state = state.copy(linked = reply.connected, email = reply.email.ifBlank { state.email })
         when {
-            action == "disconnect" -> state = DjState()
+            action == "disconnect" -> {
+                switchTo()
+                state = state.copy(email = "", chats = emptyList())
+            }
             action == "status" && reply.connected -> Unit
             reply.error.isNotEmpty() -> state = state.copy(error = reply.error, retry = action)
             generate && reply.kind == "source" -> askSource("Where should I look for songs?")

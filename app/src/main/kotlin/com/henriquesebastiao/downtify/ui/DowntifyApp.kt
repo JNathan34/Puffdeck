@@ -134,6 +134,7 @@ import com.henriquesebastiao.downtify.ui.navigation.RoomsRoute
 import com.henriquesebastiao.downtify.ui.navigation.StatsRoute
 import com.henriquesebastiao.downtify.ui.navigation.DjRoute
 import com.henriquesebastiao.downtify.feature.dj.DjScreen
+import com.henriquesebastiao.downtify.feature.dj.DjViewModel
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
 import kotlin.coroutines.cancellation.CancellationException
@@ -202,6 +203,8 @@ private fun MainShell(main: MainViewModel) {
     val trash: MoveToTrashViewModel = hiltViewModel()
     val trashOn by trash.canManage.collectAsStateWithLifecycle()
     val session by player.session.collectAsStateWithLifecycle()
+    // Warm the cheap account check once per pairing. Keep the same composer across destinations.
+    val dj = session?.let { hiltViewModel<DjViewModel>(key = "dj/${it.serverId}/${it.deviceId}/${it.accountId}") }
     val listeners: SocialViewModel = hiltViewModel()
     val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
     val noBar = onSettings || (destination?.hasRoute<RoomsRoute>() == true && inRoom)
@@ -267,7 +270,7 @@ private fun MainShell(main: MainViewModel) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
                                 com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
                                     AppNavHost(
-                                        navController, player,
+                                        navController, player, dj,
                                         onOpenMenu = { scope.launch { drawerState.open() } },
                                         onOpenPlayer = { scope.launch { expansion.expand() } },
                                     )
@@ -324,9 +327,11 @@ private fun MainShell(main: MainViewModel) {
 private fun AppNavHost(
     navController: NavHostController,
     player: PlayerViewModel,
+    dj: DjViewModel?,
     onOpenMenu: () -> Unit,
     onOpenPlayer: () -> Unit,
 ) {
+    val currentDj = androidx.compose.runtime.rememberUpdatedState(dj)
     val social: SocialViewModel = hiltViewModel()
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
@@ -399,10 +404,8 @@ private fun AppNavHost(
         composable<RoomsRoute> {
             RoomsScreen(social, player, navController::popBackStack, onOpenPlayer)
         }
-        composable<DjRoute> { entry ->
-            // Keep the chat in memory across tab changes, scoped to this signed-in navigation graph.
-            val owner = remember(entry) { navController.getBackStackEntry<HomeDestination>() }
-            DjScreen(hiltViewModel(owner), navController::popBackStack, toPlaylist, social)
+        composable<DjRoute> {
+            currentDj.value?.let { DjScreen(it, navController::popBackStack, toPlaylist, social) }
         }
         composable<StatsRoute> {
             ListeningStatsRoute(social, navController::popBackStack) { name, track ->

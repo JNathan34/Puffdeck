@@ -1,6 +1,16 @@
 package com.henriquesebastiao.downtify.feature.dj
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import com.henriquesebastiao.downtify.core.network.DjEntry
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -130,5 +140,137 @@ class DjTest {
         assertEquals("More like this one", sent)
         compose.onNodeWithContentDescription("Detach Afterglow").performClick()
         compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+    }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            File(dir, "dj-" + name + ".png").outputStream().use {
+                compose.onRoot().captureToImage().asAndroidBitmap()
+                    .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
+    @Test fun handoffOnlyOnceAndProtectNewClipboardContent() {
+        val state = mutableStateOf(DjState(checking = true))
+        val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.ClipboardManager::class.java)!!
+        val opened = mutableListOf<String>()
+        val handler = object : UriHandler {
+            override fun openUri(uri: String) { opened.add(uri) }
+        }
+        compose.setContent {
+            DowntifyTheme(groove = true, darkTheme = true) {
+                CompositionLocalProvider(LocalUriHandler provides handler) {
+                    DjContent(state.value, {}, {}, {}, {}, {}, {}, takeHandoff = { true })
+                }
+            }
+        }
+        compose.onNodeWithText("Connect ChatGPT").assertDoesNotExist()
+        shot("loading")
+        state.value = DjState(busy = "Waiting for ChatGPT…", code = "EXAMPLE")
+        shot("code")
+        assertEquals(listOf(deviceLogin), opened)
+        assertEquals("EXAMPLE", clipboard.primaryClip!!.getItemAt(0).text)
+        assertEquals(true, clipboard.primaryClipDescription!!.extras!!.getBoolean("android.content.extra.IS_SENSITIVE"))
+        state.value = state.value.copy(busy = "Waiting…")
+        compose.waitForIdle()
+        assertEquals(1, opened.size)
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("New", "Keep"))
+        state.value = DjState(linked = true)
+        compose.waitForIdle()
+        assertEquals("Keep", clipboard.primaryClip!!.getItemAt(0).text)
+        copyCode(clipboard, "test")
+        clearCode(clipboard, "test")
+        assertEquals(false, clipboard.hasPrimaryClip())
+    }
+
+    @Test fun oldChatsCanBeReadBeforePairingThisPhone() {
+        compose.setContent {
+            DowntifyTheme {
+                DjContent(DjState(lines = listOf(Line("Earlier request", true), Line("Saved reply"))),
+                    {}, {}, {}, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Saved reply").assertIsDisplayed()
+        compose.onNodeWithText("Connect ChatGPT to reply").assertIsDisplayed()
+        compose.onNodeWithText("Ask AI DJ…").assertDoesNotExist()
+    }
+
+    @Test fun phoneSettings() {
+        val state = mutableStateOf(DjState(linked = true))
+        var event = ""
+        compose.setContent {
+            DowntifyTheme(groove = true, darkTheme = true) {
+                DjContent(state.value, {}, {}, { event = it }, {}, {}, {})
+            }
+        }
+        compose.onNodeWithText("Use my listening history").assertDoesNotExist()
+        compose.onNodeWithContentDescription("AI DJ settings").performClick()
+        compose.onNodeWithText("Use my listening history").performClick()
+        assertEquals("personal", event)
+        state.value = state.value.copy(personal = false)
+        compose.onNodeWithText("Include liked songs").assertIsNotEnabled()
+        compose.onNodeWithText("Suggested replies").performClick()
+        assertEquals("suggestions", event)
+        compose.onNodeWithText("Disconnect ChatGPT").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals("suggestions", event)
+    }
+
+    @Test fun phoneChats() = chats(true)
+    @Config(qualifiers = "w800dp-h1024dp-mdpi", sdk = [34])
+    @Test fun lightTabletChats() = chats(false)
+
+    private fun chats(dark: Boolean) {
+        var event = ""
+        compose.setContent {
+            DowntifyTheme(groove = dark, darkTheme = dark) {
+                DjContent(DjState(linked = true, chatId = "0", chats = chats), {}, {}, { event = it }, {}, {}, {})
+            }
+        }
+        compose.onNodeWithContentDescription("Previous chats").performClick()
+        assertEquals("list", event)
+        compose.onNodeWithText("Search chat titles").performTextInput("party")
+        compose.onNodeWithText(chats[0].title).assertDoesNotExist()
+        compose.onNodeWithText(chats[1].title).performClick()
+        assertEquals("read:1", event)
+        compose.onNodeWithContentDescription("Delete " + chats[1].title).performClick()
+        assertEquals("read:1", event)
+        compose.onNodeWithText("Delete").performClick()
+        assertEquals("delete:1", event)
+    }
+
+    private val chats = listOf("Songs for a late drive", "Friday night party mix", "More like Afterglow",
+            "Which artists do I play most?", "What is dream pop?").mapIndexed { index, title ->
+                DjEntry(index.toString(), title, 1L, 1798761600000L - index * 95000000L)
+            }
+
+    // Robolectric captures the window behind platform dialogs. Render the same panel
+    // content in the test window for screenshots, test real dialogs separately above.
+    @Test fun phonePanels() = panels(true)
+
+    @Config(qualifiers = "w800dp-h1024dp-mdpi", sdk = [34])
+    @Test fun tabletPanels() = panels(false)
+
+    private fun panels(dark: Boolean) {
+        val settings = mutableStateOf(true)
+        val state = DjState(linked = true, chatId = "0", chats = chats)
+        compose.setContent {
+            DowntifyTheme(groove = dark, darkTheme = dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Surface(Modifier.widthIn(max = 640.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = MaterialTheme.shapes.extraLarge) {
+                            if (settings.value) DjSettings(state, {}, {}) else PreviousChats(state, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        shot(if (dark) "settings" else "tablet-settings")
+        settings.value = false
+        shot(if (dark) "history" else "tablet")
     }
 }
