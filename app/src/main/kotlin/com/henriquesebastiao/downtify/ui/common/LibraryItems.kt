@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -126,9 +127,8 @@ fun CoverCard(
 /**
  * A song as a card of a separated list (v3): its 64 dp cover (or its number, in an album), the
  * title over the artist and the duration in tabular figures, the bars while it plays and a round "more"
- * button with its menu. What's playing looks as in PixelPlayer: the row rounds into a pill in
- * primaryContainer and its cover into a circle (spatial spring), its text, bars and "more" turn
- * onPrimaryContainer (effects spring). [compact] is for the library's long list: a 48 dp cover,
+ * button with its menu. A playing row uses primaryContainer. Full rows animate into a pill
+ * with a circular cover. Compact rows keep their rounded corners and use a 42 dp cover,
  * tighter padding and no duration line.
  * Swipes right to queue when [actions] can. [shape] comes from the list's [ListStyle].
  */
@@ -169,7 +169,7 @@ fun TrackItem(
         ).value,
         content = color(if (compact) content else if (isCurrent) scheme.primaryContainer else scheme.onSurface, "moreContent").value,
     )
-    val rowShape = morphShape(shape, DowntifyShape.PlayingRow, playing)
+    val rowShape = if (compact) RoundedCornerShape(16.dp) else morphShape(shape, DowntifyShape.PlayingRow, playing)
     val item: @Composable (Modifier) -> Unit = { itemModifier ->
         MediaListItem(
             title = track.displayTitle,
@@ -189,8 +189,10 @@ fun TrackItem(
                     Artwork(
                         url = coverUrl,
                         contentDescription = null,
-                        shape = morphShape(DowntifyShape.ArtworkThumb, CircleShape, playing),
-                        modifier = Modifier.size(if (compact) COMPACT_COVER else ITEM_COVER),
+                        shape = if (compact) RoundedCornerShape(10.dp) else {
+                            morphShape(DowntifyShape.ArtworkThumb, CircleShape, playing)
+                        },
+                        modifier = Modifier.size(if (compact) 42.dp else ITEM_COVER),
                     )
                 } else {
                     Text(
@@ -216,7 +218,7 @@ fun TrackItem(
             },
             trailing = {
                 if (isCurrent) PlayingBars(animate = isPlaying, color = content)
-                TrackMenu(track, isLiked, actions, more)
+                TrackMenu(track, isLiked, actions, more, compact)
             },
         )
     }
@@ -299,17 +301,21 @@ private data class TrackMenuColors(val container: Color, val content: Color)
 
 /** The track's "more" menu, behind the v3 rows' 48 dp tonal circle. */
 @Composable
-private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, colors: TrackMenuColors) {
+private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, colors: TrackMenuColors, compact: Boolean) {
     if (actions == TrackActions()) return
     var open by remember { mutableStateOf(false) }
     Box {
-        CircleButton(
-            DowntifyIcons.MoreVert,
-            stringResource(R.string.track_more, track.displayTitle),
-            { open = true },
-            containerColor = colors.container,
-            contentColor = colors.content,
-        )
+        val label = stringResource(R.string.track_more, track.displayTitle)
+        if (compact) {
+            IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+                Icon(painterResource(DowntifyIcons.MoreVert), label, Modifier.size(20.dp), tint = colors.content)
+            }
+        } else {
+            CircleButton(
+                DowntifyIcons.MoreVert, label, { open = true },
+                containerColor = colors.container, contentColor = colors.content,
+            )
+        }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },

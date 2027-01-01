@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,7 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -38,8 +38,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,17 +58,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
-import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.Tag
-import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.component.VerticalScrollbar
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
-import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.totalMinutes
 import com.henriquesebastiao.downtify.core.network.ServerUrls
@@ -138,7 +132,7 @@ fun CollectionRoute(
 /**
  * The artwork colours fade into the app surface above the compact track list.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CollectionScreen(
     state: CollectionUiState,
@@ -168,29 +162,17 @@ fun CollectionScreen(
         topBar = {
             CoverTheme(seedUrl) {
                 val scheme = MaterialTheme.colorScheme
-                TopAppBar(
-                    title = {},
-                    navigationIcon = {
-                        CircleButton(
-                            DowntifyIcons.Back,
-                            stringResource(R.string.action_back),
-                            onBack,
-                            Modifier.padding(start = Spacing.xs),
-                            containerColor = scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
-                            contentColor = scheme.onPrimaryContainer,
-                        )
-                    },
-                    actions = {
-                        if (state.playlist != null) {
-                            CircleButton(
-                                DowntifyIcons.MoreVert, "Playlist options", onOptions, Modifier.padding(end = Spacing.xs),
-                                containerColor = scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
-                                contentColor = scheme.onPrimaryContainer,
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.primaryContainer),
-                )
+                Row(
+                    Modifier.fillMaxWidth().background(scheme.primaryContainer).statusBarsPadding()
+                        .height(52.dp).padding(horizontal = Spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HeaderButton(DowntifyIcons.Back, stringResource(R.string.action_back), onBack)
+                    if (state.playlist != null) {
+                        HeaderButton(DowntifyIcons.MoreVert, "Playlist options", onOptions)
+                    }
+                }
             }
         },
     ) { padding ->
@@ -216,7 +198,8 @@ fun CollectionScreen(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
-                    verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     item(key = "header") {
                         CoverTheme(seedUrl) {
@@ -250,7 +233,7 @@ fun CollectionScreen(
                             actions = trackActions,
                             compact = true,
                             containerColor = Color.Transparent,
-                            modifier = Modifier.padding(horizontal = Spacing.screen),
+                            modifier = Modifier.widthIn(max = CONTENT_WIDTH).padding(horizontal = Spacing.screen),
                         )
                     }
                 }
@@ -286,12 +269,12 @@ private fun Header(
         Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(scheme.primaryContainer, appSurface)))
-            .padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+            .padding(top = Spacing.xs, bottom = Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (state.playlist != null) {
-            PlaylistHero(state, Modifier.size(220.dp))
+            PlaylistHero(state, Modifier.size(COVER_SIZE))
         } else Artwork(
             url = coverUrl,
             contentDescription = null,
@@ -305,51 +288,69 @@ private fun Header(
             modifier = Modifier.size(COVER_SIZE),
         )
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = if (state.playlist != null) Alignment.Start else Alignment.CenterHorizontally,
+            modifier = Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(horizontal = Spacing.screen),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(
                 title,
-                style = if (state.playlist != null) MaterialTheme.typography.titleLargeEmphasized else MaterialTheme.typography.headlineMediumEmphasized,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 color = scheme.onPrimaryContainer,
-                textAlign = if (state.playlist != null) TextAlign.Start else TextAlign.Center,
+                textAlign = TextAlign.Start,
                 modifier = Modifier.semantics { heading() },
             )
             if (state.artist.isNotBlank()) {
                 Text(
                     state.artist,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onPrimaryContainer,
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier.clickable(enabled = state.artistId.isNotEmpty()) { onArtist(state.artistId) },
                 )
             }
-            if (state.playlist == null) Details(state) else {
-                val mins = totalMinutes(state.durationSeconds)
-                val duration = if (mins >= 60) (mins / 60).toString() + " h " + (mins % 60) + " min" else "$mins min"
-                Text(songsCount(state.tracks.size) + "  \u00b7  " + duration,
-                    style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimaryContainer.copy(alpha = 0.78f))
-            }
+            Details(state)
         }
         Actions(state, title, onPlayOrPause, onShuffle, onToggleOffline, onShare)
     }
 }
 
-/** Year, songs and length as small tags: they wrap whole, never mid-value. */
+@Composable
+private fun HeaderButton(icon: Int, label: String, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme.onPrimaryContainer
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Box(
+            Modifier.size(36.dp).background(color.copy(alpha = TINT_ALPHA), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), label, Modifier.size(20.dp), tint = color)
+        }
+    }
+}
+
 @Composable
 private fun Details(state: CollectionUiState) {
+    val minutes = totalMinutes(state.durationSeconds)
+    val duration = if (minutes >= 60) {
+        "${minutes / 60} h " + stringResource(R.string.minutes_short, minutes % 60)
+    } else stringResource(R.string.minutes_short, minutes)
+    val labels = listOf(state.year, songsCount(state.tracks.size), duration).filter { it.isNotBlank() }
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        if (state.year.isNotBlank()) Tag(state.year, small = true, tone = TagTone.OnColor)
-        Tag(songsCount(state.tracks.size), small = true, tone = TagTone.OnColor)
-        Tag(
-            stringResource(R.string.minutes_short, totalMinutes(state.durationSeconds)),
-            small = true,
-            tone = TagTone.OnColor,
-        )
+        labels.forEachIndexed { index, label ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) {
+                    Box(
+                        Modifier.padding(end = Spacing.sm).size(3.dp).background(
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.55f), CircleShape,
+                        ),
+                    )
+                }
+                Text(label, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+            }
+        }
     }
 }
 
@@ -366,11 +367,9 @@ private fun Actions(
     val playing = state.isCurrentContext && state.isPlaying
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(bottom = Spacing.sm),
+        Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(start = Spacing.sm, end = Spacing.screen),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         val offline = state.offline
         val description = when {
@@ -380,23 +379,24 @@ private fun Actions(
         }
         IconButton(onClick = onToggleOffline, enabled = state.tracks.isNotEmpty() || offline.kept) {
             Icon(painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
-                description, tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer)
+                description, modifier = Modifier.size(22.dp), tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer)
         }
         if (offline.kept && !offline.isComplete) {
-            Text(offline.downloaded.toString() + "/" + offline.total, style = MaterialTheme.typography.labelSmall)
+            Text(
+                "${offline.downloaded}/${offline.total}", style = MaterialTheme.typography.labelSmall,
+                maxLines = 1, modifier = Modifier.widthIn(max = 68.dp),
+            )
         }
         if (state.playlist != null) IconButton(onClick = onShare) {
-            Icon(painterResource(R.drawable.ic_player_share), "Share playlist", tint = scheme.onPrimaryContainer)
+            Icon(painterResource(R.drawable.ic_player_share), "Share playlist", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)
         }
         Spacer(Modifier.weight(1f))
-        CircleButton(
-            DowntifyIcons.Shuffle,
-            stringResource(R.string.collection_shuffle),
-            onShuffle,
-            enabled = state.tracks.isNotEmpty(),
-            containerColor = scheme.onPrimaryContainer.copy(alpha = TINT_ALPHA),
-            contentColor = scheme.onPrimaryContainer,
-        )
+        IconButton(onClick = onShuffle, enabled = state.tracks.isNotEmpty()) {
+            Icon(
+                painterResource(DowntifyIcons.Shuffle), stringResource(R.string.collection_shuffle),
+                Modifier.size(22.dp), tint = scheme.onPrimaryContainer,
+            )
+        }
         FilledIconButton(
             onClick = onPlayOrPause,
             enabled = state.tracks.isNotEmpty(),
@@ -405,7 +405,7 @@ private fun Actions(
                 containerColor = scheme.primary,
                 contentColor = scheme.onPrimary,
             ),
-            modifier = Modifier.size(56.dp),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 painterResource(if (playing) DowntifyIcons.Pause else DowntifyIcons.Play),
@@ -413,7 +413,7 @@ private fun Actions(
                     if (playing) R.string.collection_pause else R.string.collection_play,
                     title,
                 ),
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }
@@ -439,7 +439,8 @@ private fun ConfirmRemove(title: String, dismiss: () -> Unit, remove: () -> Unit
     )
 }
 
-private val COVER_SIZE = 232.dp
+private val COVER_SIZE = 168.dp
+private val CONTENT_WIDTH = 600.dp
 private const val TINT_ALPHA = 0.12f
 
 @PhonePreviews

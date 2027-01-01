@@ -136,9 +136,9 @@ fun MediaListItem(
             Row(
                 Modifier.fillMaxWidth().combinedClickable(
                     onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel,
-                ).heightIn(min = 60.dp).padding(start = Spacing.sm, top = 6.dp, bottom = 6.dp,
+                ).heightIn(min = 56.dp).padding(start = Spacing.sm, top = Spacing.xs, bottom = Spacing.xs,
                     end = if (controls == null) Spacing.md else 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 leading?.invoke()

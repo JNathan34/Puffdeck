@@ -1,6 +1,5 @@
 package com.henriquesebastiao.downtify.feature.artist
 
-import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -35,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -51,11 +53,11 @@ import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionHeader
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.network.ServerUrls
+import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.feature.trash.LocalMoveToTrash
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
@@ -201,6 +203,8 @@ fun ArtistScreen(
                         isPlaying = state.isPlaying,
                         isLiked = track.id in state.likedIds,
                         actions = trackActions,
+                        compact = true,
+                        containerColor = Color.Transparent,
                         modifier = Modifier.padding(horizontal = Spacing.screen),
                     )
                 }
@@ -220,11 +224,13 @@ private fun Actions(state: ArtistUiState, name: String, onPlayOrPause: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
     ) {
-        CircleButton(DowntifyIcons.Shuffle, stringResource(R.string.collection_shuffle), onShuffle)
+        IconButton(onClick = onShuffle) {
+            Icon(painterResource(DowntifyIcons.Shuffle), stringResource(R.string.collection_shuffle), Modifier.size(22.dp))
+        }
         FilledIconButton(
             onClick = onPlayOrPause,
-            shapes = IconButtonShapes(shape = DowntifyShape.Fab, pressedShape = RoundedCornerShape(16.dp)),
-            modifier = Modifier.size(64.dp),
+            shapes = IconButtonShapes(shape = CircleShape, pressedShape = RoundedCornerShape(16.dp)),
+            modifier = Modifier.size(48.dp),
         ) {
             Icon(
                 painterResource(if (playing) DowntifyIcons.Pause else DowntifyIcons.Play),
@@ -232,7 +238,7 @@ private fun Actions(state: ArtistUiState, name: String, onPlayOrPause: () -> Uni
                     if (playing) R.string.collection_pause else R.string.collection_play,
                     name,
                 ),
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }
