@@ -21,15 +21,15 @@
     <string name="connect_found">Βρέθηκαν σε αυτό το δίκτυο</string>
     <string name="connect_searching">Αναζήτηση διακομιστών…</string>
     <string name="connect_none_found">Δεν βρέθηκε ακόμη διακομιστής σε αυτό το δίκτυο.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Simply Sound\u00A0%2$s</string>
     <string name="connect_action">Σύνδεση</string>
     <string name="connect_step">Βήμα %1$d από %2$d</string>
     <string name="connect_cleartext_warning">Εκτός οικιακού δικτύου και χωρίς HTTPS: το κλειδί του τηλεφώνου θα ταξίδευε χωρίς κρυπτογράφηση.</string>
     <string name="connect_revoked">Το τηλέφωνο αποσυνδέθηκε από τον διακομιστή. Συνδέσου ξανά για να συνεχίσεις.</string>
     <string name="connect_error_invalid">Αυτό δεν μοιάζει με διεύθυνση. Δοκίμασε http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Δεν είναι δυνατή η πρόσβαση σε διακομιστή σε αυτή τη διεύθυνση. Έλεγξέ την και δες αν το τηλέφωνο είναι στο ίδιο δίκτυο.</string>
-    <string name="connect_error_not_downtify">Κάτι απάντησε, αλλά δεν είναι Downtify.</string>
-    <string name="connect_error_too_new">Αυτός ο διακομιστής (Downtify %1$s) είναι νεότερος από ό,τι καταλαβαίνει η εφαρμογή. Ενημέρωσε την εφαρμογή.</string>
+    <string name="connect_error_not_downtify">Κάτι απάντησε, αλλά δεν είναι Simply Sound.</string>
+    <string name="connect_error_too_new">Αυτός ο διακομιστής (Simply Sound %1$s) είναι νεότερος από ό,τι καταλαβαίνει η εφαρμογή. Ενημέρωσε την εφαρμογή.</string>
 
     <string name="sign_in_title">Σύνδεση στο %1$s</string>
     <string name="sign_in_body">Ο λογαριασμός της σελίδας ιστού.</string>
@@ -317,9 +317,9 @@
     <string name="settings_theme_light">Φωτεινό</string>
     <string name="settings_theme_body">Το «Σύστημα» ακολουθεί τη φωτεινή ή σκοτεινή λειτουργία της συσκευής.</string>
     <string name="settings_dynamic_color">Χρήση χρωμάτων ταπετσαρίας</string>
-    <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Downtify</string>
+    <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Simply Sound</string>
     <string name="settings_about">Σχετικά</string>
-    <string name="settings_app_version">Downtify για Android %1$s</string>
+    <string name="settings_app_version">Simply Sound για Android %1$s</string>
     <string name="settings_server_api">Έκδοση API διακομιστή %1$d</string>
     <string name="settings_unpair">Αποσύνδεση</string>
     <string name="settings_unpair_body">Λήθη του κλειδιού αυτού του διακομιστή στο τηλέφωνο</string>
@@ -380,7 +380,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0δ</string>
     <string name="player_error_network">Δεν είναι δυνατή η πρόσβαση στον διακομιστή για να παιχτεί αυτό το τραγούδι.</string>
     <string name="player_error_not_found">Αυτό το τραγούδι δεν υπάρχει πια στον διακομιστή.</string>
-    <string name="player_error_old_server">Ο διακομιστής είναι πολύ παλιός για ροή — ενημέρωσε το Downtify στον διακομιστή.</string>
+    <string name="player_error_old_server">Ο διακομιστής είναι πολύ παλιός για ροή — ενημέρωσε το Simply Sound στον διακομιστή.</string>
     <string name="player_error_other">Αυτό το τραγούδι δεν μπόρεσε να παιχτεί.</string>
     <string name="player_notifications_rationale">Επίτρεψε τις ειδοποιήσεις για να ελέγχεις την αναπαραγωγή από την οθόνη κλειδώματος και τον πίνακα ειδοποιήσεων.</string>
 
@@ -392,7 +392,7 @@
     <string name="settings_amoled">Καθαρό μαύρο</string>
     <string name="settings_amoled_body">Αληθινό μαύρο στο σκούρο θέμα. Εξοικονομεί μπαταρία σε οθόνες OLED.</string>
     <string name="settings_font">Γραμματοσειρά</string>
-    <string name="settings_font_downtify">Κλασικό Downtify</string>
+    <string name="settings_font_downtify">Κλασικό Simply Sound</string>
     <string name="settings_font_system">Γραμματοσειρά συστήματος</string>
     <string name="settings_about_entry">Σχετικά με το Simply Sound</string>
 
@@ -414,23 +414,23 @@
     <string name="about_license">Άδεια</string>
     <string name="about_terms">Όροι και αποποίηση ευθύνης</string>
     <string name="about_terms_body">Όροι χρήσης και αποποίηση ευθύνης των προγραμματιστών</string>
-    <string name="about_donate">Υποστήριξε το έργο</string>
+    <string name="about_donate">Στήριξε τον αρχικό δημιουργό</string>
     <string name="about_donate_body">Κέρασε έναν καφέ τον προγραμματιστή ή γίνε χορηγός στο GitHub</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Υποστήριξε το Downtify</string>
-    <string name="donate_body">Το Downtify για Android είναι δωρεάν και ανοιχτού κώδικα, φτιαγμένο στον ελεύθερο χρόνο. Αν σου είναι χρήσιμο, μπορείς να βοηθήσεις να συνεχίσει να υπάρχει. Ποτέ δεν είναι υποχρεωτικό και πάντα εκτιμάται.</string>
+    <string name="donate_title">Στήριξε τον αρχικό δημιουργό</string>
+    <string name="donate_body">Οι σύνδεσμοι στηρίζουν τον δημιουργό του έργου ανοιχτού κώδικα στο οποίο βασίζεται το Simply Sound.</string>
     <string name="donate_buy_me_a_coffee_body">Ένας εφάπαξ καφές για τον προγραμματιστή</string>
     <string name="donate_github_sponsors_body">Υποστήριξε τη δουλειά στο GitHub</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Όροι και αποποίηση ευθύνης</string>
     <string name="terms_use_title">Τι είναι αυτή η εφαρμογή</string>
-    <string name="terms_use_body">Το Downtify για Android είναι δωρεάν πελάτης ανοιχτού κώδικα για το Downtify, έναν διακομιστή μουσικής που φιλοξενείς ο ίδιος. Αναπαράγει και διαχειρίζεται τη μουσική του δικού σου διακομιστή. Δεν είναι υπηρεσία μουσικής και δεν φιλοξενεί καθόλου μουσική.</string>
+    <string name="terms_use_body">Το Simply Sound για Android είναι δωρεάν πελάτης ανοιχτού κώδικα για το Simply Sound, έναν διακομιστή μουσικής που φιλοξενείς ο ίδιος. Αναπαράγει και διαχειρίζεται τη μουσική του δικού σου διακομιστή. Δεν είναι υπηρεσία μουσικής και δεν φιλοξενεί καθόλου μουσική.</string>
     <string name="terms_responsibility_title">Η ευθύνη σου</string>
-    <string name="terms_responsibility_body">Είσαι υπεύθυνος για τη μουσική που αναζητάς, κατεβάζεις, αποθηκεύεις και αναπαράγεις με το Downtify, καθώς και για την τήρηση των νόμων περί πνευματικών δικαιωμάτων και των όρων των σχετικών υπηρεσιών στον τόπο όπου ζεις. Το Downtify δεν υποστηρίζει τη μη εξουσιοδοτημένη λήψη υλικού που προστατεύεται από πνευματικά δικαιώματα και οι προγραμματιστές δεν αναλαμβάνουν ευθύνη για τις ενέργειες των χρηστών ούτε για τις νομικές συνέπειές τους.</string>
+    <string name="terms_responsibility_body">Είσαι υπεύθυνος για τη μουσική που αναζητάς, κατεβάζεις, αποθηκεύεις και αναπαράγεις με το Simply Sound, καθώς και για την τήρηση των νόμων περί πνευματικών δικαιωμάτων και των όρων των σχετικών υπηρεσιών στον τόπο όπου ζεις. Το Simply Sound δεν υποστηρίζει τη μη εξουσιοδοτημένη λήψη υλικού που προστατεύεται από πνευματικά δικαιώματα και οι προγραμματιστές δεν αναλαμβάνουν ευθύνη για τις ενέργειες των χρηστών ούτε για τις νομικές συνέπειές τους.</string>
     <string name="terms_affiliation_title">Καμία σχέση</string>
-    <string name="terms_affiliation_body">Το Downtify δεν συνδέεται με, δεν εγκρίνεται από και δεν χορηγείται από τα Spotify, YouTube, YouTube Music, Deezer, Soulseek ή οποιαδήποτε άλλη υπηρεσία μέσω της οποίας βρίσκει μουσική, προεπισκοπήσεις ή εξώφυλλα. Τα ονόματα και τα λογότυπά τους ανήκουν στους ιδιοκτήτες τους.</string>
+    <string name="terms_affiliation_body">Το Simply Sound δεν συνδέεται με, δεν εγκρίνεται από και δεν χορηγείται από τα Spotify, YouTube, YouTube Music, Deezer, Soulseek ή οποιαδήποτε άλλη υπηρεσία μέσω της οποίας βρίσκει μουσική, προεπισκοπήσεις ή εξώφυλλα. Τα ονόματα και τα λογότυπά τους ανήκουν στους ιδιοκτήτες τους.</string>
     <string name="terms_warranty_title">Καμία εγγύηση, καμία ευθύνη</string>
     <string name="terms_warranty_body">Η εφαρμογή παρέχεται «ως έχει», χωρίς καμία εγγύηση, ρητή ή σιωπηρή, συμπεριλαμβανομένης της καταλληλότητας για συγκεκριμένο σκοπό. Οι προγραμματιστές δεν ευθύνονται για αξιώσεις, ζημιές, απώλεια δεδομένων ή νομικές συνέπειες που προκύπτουν από τη χρήση της εφαρμογής.</string>
     <string name="terms_privacy_title">Τα δεδομένα σου</string>
@@ -438,7 +438,7 @@
 
     <!-- License screen -->
     <string name="license_title">Άδεια</string>
-    <string name="license_intro">Το Downtify για Android είναι ελεύθερο λογισμικό. Μπορείς να το χρησιμοποιείς, να το μελετάς, να το μοιράζεσαι και να το τροποποιείς υπό τους όρους της Γενικής Δημόσιας Άδειας GNU, έκδοση 3, όπως δημοσιεύθηκε από το Free Software Foundation. Εν συντομία:</string>
+    <string name="license_intro">Το Simply Sound για Android είναι ελεύθερο λογισμικό. Μπορείς να το χρησιμοποιείς, να το μελετάς, να το μοιράζεσαι και να το τροποποιείς υπό τους όρους της Γενικής Δημόσιας Άδειας GNU, έκδοση 3, όπως δημοσιεύθηκε από το Free Software Foundation. Εν συντομία:</string>
     <string name="license_permissions">Δικαιώματα</string>
     <string name="license_conditions">Προϋποθέσεις</string>
     <string name="license_limitations">Περιορισμοί</string>

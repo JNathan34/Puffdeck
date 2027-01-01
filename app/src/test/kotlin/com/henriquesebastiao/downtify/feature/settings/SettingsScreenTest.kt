@@ -136,7 +136,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("System font").performScrollTo().assertExists()
         compose.onNodeWithText("Font").performScrollTo().performClick()
         compose.onNodeWithText("Google Sans Flex").assertExists()
-        compose.onNodeWithText("Downtify classic").performClick()
+        compose.onNodeWithText("Simply Sound classic").performClick()
         assertEquals(AppFont.Downtify, font)
     }
 
@@ -146,6 +146,14 @@ class SettingsScreenTest {
         show(actions = SettingsActions(onOpenAbout = { opened = true }))
         compose.onNodeWithText("About Simply Sound").performScrollTo().performClick()
         assertEquals(true, opened)
+    }
+
+    @Test
+    fun serverShowsProductVersionAlongsideTheCustomName() {
+        show(SettingsUiState(serverName = "Home music", version = "3.16.1"))
+        compose.onNodeWithText("Server").performScrollTo().performClick()
+        compose.onNodeWithText("Home music").assertExists()
+        compose.onNodeWithText("Simply Sound 3.16.1").assertExists()
     }
 
     @Test

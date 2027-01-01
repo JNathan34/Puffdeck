@@ -17,19 +17,19 @@
     <string name="connect_title_line1">Müziğin,</string>
     <string name="connect_title_line2">sunucundan.</string>
     <string name="connect_address_label">Sunucu adresi</string>
-    <string name="connect_address_hint">Downtify\'ı tarayıcıda açtığın adresin aynısı.</string>
+    <string name="connect_address_hint">Simply Sound’u tarayıcıda açtığın adresin aynısı.</string>
     <string name="connect_found">Bu ağda bulunanlar</string>
     <string name="connect_searching">Sunucular aranıyor…</string>
     <string name="connect_none_found">Bu ağda henüz sunucu bulunamadı.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Simply Sound\u00A0%2$s</string>
     <string name="connect_action">Bağlan</string>
     <string name="connect_step">Adım %1$d/%2$d</string>
     <string name="connect_cleartext_warning">Ev ağında değil ve HTTPS yok: telefonun anahtarı şifresiz iletilir.</string>
     <string name="connect_revoked">Bu telefonun sunucudaki oturumu kapatıldı. Dinlemeye devam etmek için yeniden giriş yap.</string>
     <string name="connect_error_invalid">Bu bir adrese benzemiyor. http://192.168.1.20:8000 gibi dene.</string>
     <string name="connect_error_unreachable">Bu adresteki sunucuya ulaşılamıyor. Adresi ve telefonun aynı ağda olup olmadığını kontrol et.</string>
-    <string name="connect_error_not_downtify">Bir şey yanıt verdi ama bu Downtify değil.</string>
-    <string name="connect_error_too_new">Bu sunucu (Downtify %1$s) uygulamanın anladığından daha yeni. Uygulamayı güncelle.</string>
+    <string name="connect_error_not_downtify">Bir şey yanıt verdi ama bu Simply Sound değil.</string>
+    <string name="connect_error_too_new">Bu sunucu (Simply Sound %1$s) uygulamanın anladığından daha yeni. Uygulamayı güncelle.</string>
 
     <string name="sign_in_title">%1$s sunucusuna giriş yap</string>
     <string name="sign_in_body">Web sayfasındaki hesabını kullan.</string>
@@ -317,9 +317,9 @@
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_body">Sistem, cihazının açık veya koyu modunu izler.</string>
     <string name="settings_dynamic_color">Duvar kâğıdı renklerini kullan</string>
-    <string name="settings_dynamic_color_body">Downtify yeşili yerine Material You</string>
+    <string name="settings_dynamic_color_body">Simply Sound yeşili yerine Material You</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_app_version">Android için Downtify %1$s</string>
+    <string name="settings_app_version">Android için Simply Sound %1$s</string>
     <string name="settings_server_api">Sunucu API sürümü %1$d</string>
     <string name="settings_unpair">Çıkış yap</string>
     <string name="settings_unpair_body">Bu sunucunun anahtarını telefondan sil</string>
@@ -380,7 +380,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0sn</string>
     <string name="player_error_network">Bu şarkıyı çalmak için sunucuya ulaşılamıyor.</string>
     <string name="player_error_not_found">Bu şarkı artık sunucuda değil.</string>
-    <string name="player_error_old_server">Sunucu akış için çok eski — sunucudaki Downtify\'ı güncelle.</string>
+    <string name="player_error_old_server">Sunucu akış için çok eski — sunucudaki Simply Sound’u güncelle.</string>
     <string name="player_error_other">Bu şarkı çalınamadı.</string>
     <string name="player_notifications_rationale">Oynatmayı kilit ekranından ve bildirim panelinden denetlemek için bildirimlere izin ver.</string>
 
@@ -392,7 +392,7 @@
     <string name="settings_amoled">Saf siyah</string>
     <string name="settings_amoled_body">Koyu temada gerçek siyah. OLED ekranlarda pil tasarrufu sağlar.</string>
     <string name="settings_font">Yazı tipi</string>
-    <string name="settings_font_downtify">Klasik Downtify</string>
+    <string name="settings_font_downtify">Klasik Simply Sound</string>
     <string name="settings_font_system">Sistem yazı tipi</string>
     <string name="settings_about_entry">Simply Sound hakkında</string>
 
@@ -414,23 +414,23 @@
     <string name="about_license">Lisans</string>
     <string name="about_terms">Şartlar ve sorumluluk reddi</string>
     <string name="about_terms_body">Kullanım şartları ve geliştiricilerin sorumluluk reddi</string>
-    <string name="about_donate">Projeyi destekle</string>
+    <string name="about_donate">İlk geliştiriciyi destekle</string>
     <string name="about_donate_body">Geliştiriciye bir kahve ısmarla ya da GitHub\'da sponsor ol</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Downtify\'ı destekle</string>
-    <string name="donate_body">Android için Downtify ücretsiz ve açık kaynaklıdır, boş zamanlarda geliştirilir. İşine yarıyorsa yaşamasına yardım edebilirsin. Asla zorunlu değil, her zaman değerli.</string>
+    <string name="donate_title">İlk geliştiriciyi destekle</string>
+    <string name="donate_body">Bu bağlantılar Simply Sound’un temel aldığı açık kaynaklı projenin geliştiricisini destekler.</string>
     <string name="donate_buy_me_a_coffee_body">Geliştiriciye tek seferlik bir kahve</string>
     <string name="donate_github_sponsors_body">Çalışmayı GitHub\'da destekle</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Şartlar ve sorumluluk reddi</string>
     <string name="terms_use_title">Bu uygulama nedir</string>
-    <string name="terms_use_body">Android için Downtify, kendi barındırdığın bir müzik sunucusu olan Downtify\'ın ücretsiz ve açık kaynaklı istemcisidir. Kendi sunucundaki müziği çalar ve yönetir. Bir müzik hizmeti değildir ve hiçbir müzik barındırmaz.</string>
+    <string name="terms_use_body">Android için Simply Sound, kendi barındırdığın bir müzik sunucusu olan Simply Sound’un ücretsiz ve açık kaynaklı istemcisidir. Kendi sunucundaki müziği çalar ve yönetir. Bir müzik hizmeti değildir ve hiçbir müzik barındırmaz.</string>
     <string name="terms_responsibility_title">Sorumluluğun</string>
-    <string name="terms_responsibility_body">Downtify ile aradığın, indirdiğin, sakladığın ve çaldığın müzikten; yaşadığın yerdeki telif hakkı yasalarına ve ilgili hizmetlerin şartlarına uymaktan sen sorumlusun. Downtify, telif hakkıyla korunan materyalin izinsiz indirilmesini desteklemez; geliştiriciler kullanıcıların eylemlerinin ve hukuki sonuçlarının sorumluluğunu üstlenmez.</string>
+    <string name="terms_responsibility_body">Simply Sound ile aradığın, indirdiğin, sakladığın ve çaldığın müzikten; yaşadığın yerdeki telif hakkı yasalarına ve ilgili hizmetlerin şartlarına uymaktan sen sorumlusun. Simply Sound, telif hakkıyla korunan materyalin izinsiz indirilmesini desteklemez; geliştiriciler kullanıcıların eylemlerinin ve hukuki sonuçlarının sorumluluğunu üstlenmez.</string>
     <string name="terms_affiliation_title">Bağlantı yok</string>
-    <string name="terms_affiliation_body">Downtify; Spotify, YouTube, YouTube Music, Deezer, Soulseek ya da müzik, önizleme veya kapak bulduğu başka bir hizmetle bağlantılı değildir; onlar tarafından onaylanmamış veya desteklenmemiştir. Adları ve logoları sahiplerine aittir.</string>
+    <string name="terms_affiliation_body">Simply Sound; Spotify, YouTube, YouTube Music, Deezer, Soulseek ya da müzik, önizleme veya kapak bulduğu başka bir hizmetle bağlantılı değildir; onlar tarafından onaylanmamış veya desteklenmemiştir. Adları ve logoları sahiplerine aittir.</string>
     <string name="terms_warranty_title">Garanti yok, sorumluluk yok</string>
     <string name="terms_warranty_body">Uygulama, belirli bir amaca uygunluk dahil açık ya da zımni hiçbir garanti verilmeksizin \"olduğu gibi\" sunulur. Geliştiriciler, uygulamanın kullanımından doğan hiçbir talepten, zarardan, veri kaybından veya hukuki sonuçtan sorumlu değildir.</string>
     <string name="terms_privacy_title">Verilerin</string>
@@ -438,7 +438,7 @@
 
     <!-- License screen -->
     <string name="license_title">Lisans</string>
-    <string name="license_intro">Android için Downtify özgür yazılımdır. Free Software Foundation tarafından yayımlanan GNU Genel Kamu Lisansı\'nın 3. sürümünün şartları altında kullanabilir, inceleyebilir, paylaşabilir ve değiştirebilirsin. Kısaca:</string>
+    <string name="license_intro">Android için Simply Sound özgür yazılımdır. Free Software Foundation tarafından yayımlanan GNU Genel Kamu Lisansı\'nın 3. sürümünün şartları altında kullanabilir, inceleyebilir, paylaşabilir ve değiştirebilirsin. Kısaca:</string>
     <string name="license_permissions">İzinler</string>
     <string name="license_conditions">Koşullar</string>
     <string name="license_limitations">Sınırlamalar</string>

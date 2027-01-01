@@ -17,19 +17,19 @@
     <string name="connect_title_line1">Votre musique,</string>
     <string name="connect_title_line2">depuis votre serveur.</string>
     <string name="connect_address_label">Adresse du serveur</string>
-    <string name="connect_address_hint">La même adresse que celle où vous ouvrez Downtify dans un navigateur.</string>
+    <string name="connect_address_hint">La même adresse que celle où vous ouvrez Simply Sound dans un navigateur.</string>
     <string name="connect_found">Trouvés sur ce réseau</string>
     <string name="connect_searching">Recherche de serveurs…</string>
     <string name="connect_none_found">Aucun serveur trouvé sur ce réseau pour l’instant.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Simply Sound\u00A0%2$s</string>
     <string name="connect_action">Se connecter</string>
     <string name="connect_step">Étape %1$d sur %2$d</string>
     <string name="connect_cleartext_warning">Hors de votre réseau local et sans HTTPS : la clé du téléphone circulerait en clair.</string>
     <string name="connect_revoked">Ce téléphone a été déconnecté du serveur. Reconnectez-vous pour continuer à écouter.</string>
     <string name="connect_error_invalid">Ça ne ressemble pas à une adresse. Essayez http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Impossible de joindre un serveur à cette adresse. Vérifiez-la, ainsi que le fait que le téléphone est sur le même réseau.</string>
-    <string name="connect_error_not_downtify">Quelque chose a répondu, mais ce n’est pas Downtify.</string>
-    <string name="connect_error_too_new">Ce serveur (Downtify %1$s) est plus récent que ce que l’app comprend. Mettez l’app à jour.</string>
+    <string name="connect_error_not_downtify">Quelque chose a répondu, mais ce n’est pas Simply Sound.</string>
+    <string name="connect_error_too_new">Ce serveur (Simply Sound %1$s) est plus récent que ce que l’app comprend. Mettez l’app à jour.</string>
 
     <string name="sign_in_title">Se connecter à %1$s</string>
     <string name="sign_in_body">Utilisez votre compte de la page web.</string>
@@ -326,9 +326,9 @@
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_body">Système suit le mode clair ou sombre de l’appareil.</string>
     <string name="settings_dynamic_color">Utiliser les couleurs du fond d’écran</string>
-    <string name="settings_dynamic_color_body">Material You au lieu du vert Downtify</string>
+    <string name="settings_dynamic_color_body">Material You au lieu du vert Simply Sound</string>
     <string name="settings_about">À propos</string>
-    <string name="settings_app_version">Downtify pour Android %1$s</string>
+    <string name="settings_app_version">Simply Sound pour Android %1$s</string>
     <string name="settings_server_api">Version %1$d de l’API du serveur</string>
     <string name="settings_unpair">Se déconnecter</string>
     <string name="settings_unpair_body">Oublier sur le téléphone la clé de ce serveur</string>
@@ -389,7 +389,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0s</string>
     <string name="player_error_network">Impossible de joindre le serveur pour lire ce titre.</string>
     <string name="player_error_not_found">Ce titre n’est plus sur le serveur.</string>
-    <string name="player_error_old_server">Le serveur est trop ancien pour la diffusion : mettez Downtify à jour sur le serveur.</string>
+    <string name="player_error_old_server">Le serveur est trop ancien pour la diffusion : mettez Simply Sound à jour sur le serveur.</string>
     <string name="player_error_other">Ce titre n’a pas pu être lu.</string>
     <string name="player_notifications_rationale">Autorisez les notifications pour contrôler la lecture depuis l’écran de verrouillage et le volet de notifications.</string>
 
@@ -401,7 +401,7 @@
     <string name="settings_amoled">Noir pur</string>
     <string name="settings_amoled_body">Vrai noir dans le thème sombre. Économise la batterie sur les écrans OLED.</string>
     <string name="settings_font">Police</string>
-    <string name="settings_font_downtify">Downtify classique</string>
+    <string name="settings_font_downtify">Simply Sound classique</string>
     <string name="settings_font_system">Police du système</string>
     <string name="settings_about_entry">À propos de Simply Sound</string>
 
@@ -423,23 +423,23 @@
     <string name="about_license">Licence</string>
     <string name="about_terms">Conditions et avertissement</string>
     <string name="about_terms_body">Conditions d’utilisation et avertissement des développeurs</string>
-    <string name="about_donate">Soutenir le projet</string>
+    <string name="about_donate">Soutenir le développeur d’origine</string>
     <string name="about_donate_body">Offrez un café au développeur ou soutenez sur GitHub</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Soutenir Downtify</string>
-    <string name="donate_body">Downtify pour Android est gratuit et open source, fait sur le temps libre. S’il vous est utile, vous pouvez aider à le faire vivre. Ce n’est jamais obligatoire, et toujours apprécié.</string>
+    <string name="donate_title">Soutenir le développeur d’origine</string>
+    <string name="donate_body">Ces liens soutiennent le développeur du projet open source à la base de Simply Sound.</string>
     <string name="donate_buy_me_a_coffee_body">Un café ponctuel pour le développeur</string>
     <string name="donate_github_sponsors_body">Soutenir le travail sur GitHub</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Conditions et avertissement</string>
     <string name="terms_use_title">Ce qu’est cette app</string>
-    <string name="terms_use_body">Downtify pour Android est un client gratuit et open source de Downtify, un serveur de musique que vous hébergez vous-même. Il lit et gère la musique de votre propre serveur. Ce n’est pas un service de musique et il n’héberge aucune musique.</string>
+    <string name="terms_use_body">Simply Sound pour Android est un client gratuit et open source de Simply Sound, un serveur de musique que vous hébergez vous-même. Il lit et gère la musique de votre propre serveur. Ce n’est pas un service de musique et il n’héberge aucune musique.</string>
     <string name="terms_responsibility_title">Votre responsabilité</string>
-    <string name="terms_responsibility_body">Vous êtes responsable de la musique que vous recherchez, téléchargez, stockez et lisez avec Downtify, ainsi que du respect des lois sur le droit d’auteur et des conditions des services concernés là où vous vivez. Downtify n’encourage pas le téléchargement non autorisé de contenus protégés par le droit d’auteur, et les développeurs déclinent toute responsabilité quant aux actions des utilisateurs et à leurs conséquences juridiques.</string>
+    <string name="terms_responsibility_body">Vous êtes responsable de la musique que vous recherchez, téléchargez, stockez et lisez avec Simply Sound, ainsi que du respect des lois sur le droit d’auteur et des conditions des services concernés là où vous vivez. Simply Sound n’encourage pas le téléchargement non autorisé de contenus protégés par le droit d’auteur, et les développeurs déclinent toute responsabilité quant aux actions des utilisateurs et à leurs conséquences juridiques.</string>
     <string name="terms_affiliation_title">Aucune affiliation</string>
-    <string name="terms_affiliation_body">Downtify n’est ni affilié à, ni approuvé par, ni sponsorisé par Spotify, YouTube, YouTube Music, Deezer, Soulseek ou tout autre service par lequel il trouve de la musique, des aperçus ou des pochettes. Leurs noms et logos appartiennent à leurs propriétaires.</string>
+    <string name="terms_affiliation_body">Simply Sound n’est ni affilié à, ni approuvé par, ni sponsorisé par Spotify, YouTube, YouTube Music, Deezer, Soulseek ou tout autre service par lequel il trouve de la musique, des aperçus ou des pochettes. Leurs noms et logos appartiennent à leurs propriétaires.</string>
     <string name="terms_warranty_title">Aucune garantie, aucune responsabilité</string>
     <string name="terms_warranty_body">L’app est fournie « telle quelle », sans garantie d’aucune sorte, expresse ou implicite, y compris d’adéquation à un usage particulier. Les développeurs ne sont pas responsables des réclamations, dommages, pertes de données ou conséquences juridiques découlant de l’utilisation de l’app.</string>
     <string name="terms_privacy_title">Vos données</string>
@@ -447,7 +447,7 @@
 
     <!-- License screen -->
     <string name="license_title">Licence</string>
-    <string name="license_intro">Downtify pour Android est un logiciel libre. Vous pouvez l’utiliser, l’étudier, le partager et le modifier selon les termes de la Licence publique générale GNU, version 3, publiée par la Free Software Foundation. En bref :</string>
+    <string name="license_intro">Simply Sound pour Android est un logiciel libre. Vous pouvez l’utiliser, l’étudier, le partager et le modifier selon les termes de la Licence publique générale GNU, version 3, publiée par la Free Software Foundation. En bref :</string>
     <string name="license_permissions">Permissions</string>
     <string name="license_conditions">Conditions</string>
     <string name="license_limitations">Limitations</string>

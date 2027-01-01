@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.10.25", "Simply Sound in Settings",
+        improved = "Server settings, connection messages and appearance options now use the Simply Sound name in every language.",
+    ),
+    VersionEntry(
         "0.10.24", "More room for songs",
         improved = "Smaller covers and controls leave more room for song titles. Track menus stay centred as you play or pause.",
     ),

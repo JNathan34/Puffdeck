@@ -109,7 +109,7 @@ class AboutScreenTest {
         var coffee = false
         var sponsors = false
         show(AboutActions(onOpenBuyMeACoffee = { coffee = true }, onOpenGithubSponsors = { sponsors = true }))
-        compose.onNodeWithText("Support the project").performScrollTo().performClick()
+        compose.onNodeWithText("Support the original developer").performScrollTo().performClick()
         compose.onNodeWithText("Buy Me a Coffee").performClick()
         compose.onNodeWithText("GitHub Sponsors").performClick()
         assertEquals(true to true, coffee to sponsors)
