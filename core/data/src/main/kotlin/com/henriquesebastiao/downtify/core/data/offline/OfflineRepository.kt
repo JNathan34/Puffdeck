@@ -29,6 +29,7 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.core.network.di.StreamingClient
 import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -70,6 +71,8 @@ data class OfflineState(
     val plan: OfflinePlan,
     val limitBytes: Long,
     val wifiOnly: Boolean,
+    val namespace: String = "",
+    val protectedFiles: Set<String> = emptySet(),
 ) {
     val usedBytes: Long get() = files.values.sumOf { it.bytes }
 
@@ -115,17 +118,22 @@ class OfflineRepository @Inject constructor(
         db.playlists().observeAll(),
         db.likes().observeIds(),
         dao.observeCollections(),
-        combine(dao.observeFiles(), settings.settings) { files, s -> files to s },
-    ) { snapshot, playlists, liked, collections, (files, s) ->
+        combine(dao.observeFiles(), settings.settings, sessions.session) { files, s, session -> Triple(files, s, session) },
+    ) { snapshot, playlists, liked, collections, (files, s, session) ->
+        val prefix = session?.let { it.accountOwner + "\u001e" } ?: return@combine null
+        val (mine, others) = files.partition { it.trackId.startsWith(prefix) }
         buildState(
             snapshot = snapshot,
             playlists = playlists.map { it.toModel() },
             liked = liked,
-            collections = collections.mapNotNull { it.toModel() },
-            files = files.associate { it.trackId to it.toModel() },
+            collections = collections.filter { it.key.startsWith(prefix) }.mapNotNull { it.toModel() },
+            files = mine.associate { row ->
+                val id = row.trackId.removePrefix(prefix)
+                id to row.copy(trackId = id).toModel()
+            },
             limitBytes = s.offlineLimitBytes,
             wifiOnly = s.downloadWifiOnly,
-        )
+        ).copy(namespace = prefix, protectedFiles = others.mapTo(mutableSetOf()) { it.fileName })
     }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, null)
@@ -174,14 +182,17 @@ class OfflineRepository @Inject constructor(
         }
     }
 
+    private fun namespace(): String? = sessions.current?.let { it.accountOwner + "\u001e" }
+
     fun localAudio(trackId: String): OfflineAudio? {
-        val file = state.value?.files?.get(trackId) ?: return null
+        val active = state.value?.takeIf { it.namespace == namespace() } ?: return null
+        val file = active.files[trackId] ?: return null
         return storage.audio(file.fileName).takeIf { storage.usable(file.fileName, file.bytes) }
     }
 
     suspend fun setKept(type: PlaybackContextType, refId: String, keep: Boolean) {
         require(type in OfflineCollection.KEEPABLE) { "Can't keep $type offline" }
-        val key = OfflineCollection.keyOf(type, refId)
+        val key = (namespace() ?: return) + OfflineCollection.keyOf(type, refId)
         if (keep) {
             dao.upsertCollection(OfflineCollectionEntity(key, type.name, refId, System.currentTimeMillis()))
         } else {
@@ -190,7 +201,8 @@ class OfflineRepository @Inject constructor(
     }
 
     suspend fun removeAll() {
-        dao.deleteAllCollections()
+        val prefix = namespace() ?: return
+        dao.observeCollections().first().filter { it.key.startsWith(prefix) }.forEach { dao.deleteCollection(it.key) }
     }
 
     @Suppress("TooGenericExceptionCaught")
@@ -245,7 +257,8 @@ class OfflineRepository @Inject constructor(
     fun partialBytes(): Long = storage.partialBytes()
 
     internal suspend fun downloadNext(handled: Set<String>): Step {
-        val plan = state.filterNotNull().first().plan
+        val prefix = namespace() ?: return Step.Done
+        val plan = state.value?.takeIf { it.namespace == prefix }?.plan ?: return Step.Done
         val track = plan.toDownload.firstOrNull { it.id !in handled } ?: return Step.Done
         val session = sessions.current ?: return Step.Done
         if (storage.freeBytes() < track.size + FREE_SPACE_MARGIN) return Step.OutOfSpace
@@ -261,7 +274,8 @@ class OfflineRepository @Inject constructor(
         }
         return when (result) {
             is TrackDownloader.Result.Complete -> {
-                commit(track, part, result.bytes)?.let { audio ->
+                if (sessions.current?.token != session.token || prefix != namespace()) return Step.Done
+                commit(track, part, result.bytes, prefix)?.let { audio ->
                     loudness.bindDownloaded(track.id, audio, result.etag, result.bytes)
                 }
                 Step.Handled(track.id)
@@ -286,14 +300,14 @@ class OfflineRepository @Inject constructor(
         data object OutOfSpace : Step
     }
 
-    private suspend fun commit(track: Track, part: OfflineTarget, bytes: Long): OfflineAudio? {
+    private suspend fun commit(track: Track, part: OfflineTarget, bytes: Long, prefix: String): OfflineAudio? {
         if (track.id !in state.filterNotNull().first().plan.keep) {
             part.delete()
             return null
         }
         val audio = storage.commit(part, track)
         if (audio != null) {
-            dao.upsertFile(OfflineFileEntity(track.id, audio.path, bytes, System.currentTimeMillis()))
+            dao.upsertFile(OfflineFileEntity(prefix + track.id, audio.path, bytes, System.currentTimeMillis()))
         }
         return audio
     }
@@ -324,18 +338,20 @@ class OfflineRepository @Inject constructor(
     }
 
     private suspend fun reconcile(state: OfflineState) {
+        if (state.namespace.isNotEmpty() && state.namespace != namespace()) return
         val plan = state.plan
         if (plan.toDelete.isNotEmpty()) {
             withContext(Dispatchers.IO) {
-                plan.toDelete.forEach { id -> state.files[id]?.let { storage.delete(it.fileName) } }
+                plan.toDelete.forEach { id -> state.files[id]?.takeUnless { it.fileName in state.protectedFiles }?.let { storage.delete(it.fileName) } }
             }
-            dao.deleteFiles(plan.toDelete.toList())
+            dao.deleteFiles(plan.toDelete.map { state.namespace + it })
             syncPlaylists(state)
             return
         }
         withContext(Dispatchers.IO) {
             val keep = state.files.values.mapTo(mutableSetOf()) { it.fileName }
             plan.toDownload.mapTo(keep) { OfflinePaths.part(it.id) }
+            keep += state.protectedFiles
             keep += storage.playlistPaths()
             storage.sweep(keep)
         }

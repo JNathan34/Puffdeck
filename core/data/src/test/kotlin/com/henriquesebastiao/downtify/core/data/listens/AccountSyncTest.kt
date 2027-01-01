@@ -1,0 +1,165 @@
+package com.henriquesebastiao.downtify.core.data.listens
+
+import androidx.room.Room
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
+import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
+import com.henriquesebastiao.downtify.core.data.db.DowntifyDatabase
+import com.henriquesebastiao.downtify.core.data.db.TrackEntity
+import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
+import com.henriquesebastiao.downtify.core.data.playback.PlaybackCodec
+import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
+import com.henriquesebastiao.downtify.core.model.SavedPlaybackItem
+import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.network.ApiFactory
+import com.henriquesebastiao.downtify.core.network.session.AuthInterceptor
+import com.henriquesebastiao.downtify.core.network.session.Session
+import com.henriquesebastiao.downtify.core.network.session.SessionStore
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.OkHttpClient
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AccountSyncTest {
+    private val song = Track(
+        id = "one", file = "one.flac", title = "Song", artist = "Artist",
+        artists = listOf("Artist"), album = "Record", albumArtist = "Artist",
+        albumId = "album", artistId = "artist", trackNumber = 1, year = "2026",
+        duration = 90.0, codec = "flac", bitrate = 900_000, sampleRate = 44_100, channels = 2,
+        size = 100, added = 0, hasCover = false, playlists = emptyList(),
+    )
+
+    @Test fun serverHistoryIsPrivateAcrossSwitchReinstallAndOfflineRetry() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, DowntifyDatabase::class.java).build()
+        db.tracks().upsert(listOf(TrackEntity.from(song)))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val sessions = mockk<SessionStore>(relaxed = true)
+        val history = ListeningHistory(context)
+        try {
+            MockWebServer().use { server ->
+                server.start()
+                val a = Session(server.url("/").toString(), "server", "Music", "phone", "alice", "Alice", 10)
+                val b = a.copy(token = "bob", username = "Bob", accountId = 11)
+                val paired = MutableStateFlow<Session?>(a)
+                every { sessions.session } returns paired
+                every { sessions.current } answers { paired.value }
+                val factory = ApiFactory(OkHttpClient.Builder().addInterceptor(AuthInterceptor(sessions)).build())
+                val account = AccountSync(sessions, factory, db, history, scope)
+                val reporter = ListenReporter(context, db, sessions, factory, history, account)
+                fun reply(body: String) = server.enqueue(MockResponse.Builder().body(body).build())
+                val recent = """{"key":"Album:album","type":"Album","title":"Record","id":"album","time":20}"""
+                val played = """{"id":3,"play":"play1","time":20,"title":"Song","artist":"Artist","album":"Record","seconds":90}"""
+                val page = """{"accountId":10,"total":1,"plays":[$played],"preferences":"{}","recent":[${JSONObject.quote(recent)}]}"""
+                reply(page)
+                assertTrue(account.sync(a))
+                assertEquals("Bearer alice", server.takeRequest().headers["Authorization"])
+                assertEquals(mapOf("one" to 1L), history.counts(a.accountOwner).first())
+                assertEquals("Record", RecentsRepository(account).recents().first().single().title)
+                history.record(a.accountOwner, "offline", 40, song)
+                paired.value = b
+                assertEquals(ListenFlusher.Result.Done, reporter.flush())
+                assertEquals(1, server.requestCount)
+                assertTrue(history.pending(b.accountOwner).isEmpty())
+                assertEquals("offline", history.pending(a.accountOwner).single().playId)
+                reply("""{"accountId":11}""")
+                assertTrue(account.sync(b))
+                assertEquals("Bearer bob", server.takeRequest().headers["Authorization"])
+                assertTrue(history.counts(b.accountOwner).first().isEmpty())
+                assertTrue(RecentsRepository(account).recents().first().isEmpty())
+                assertTrue(account.read(b, "preferences").isEmpty())
+                assertFalse(account.sync(a))
+                reply(page)
+                assertFalse(account.sync(b))
+                server.takeRequest()
+                assertTrue(history.recentSongs(b.accountOwner).isEmpty())
+                val again = a.copy(deviceId = "new", token = "fresh", username = "Renamed")
+                paired.value = again
+                assertEquals(a.accountOwner, again.accountOwner)
+                reply("""{"accountId":10}""")
+                reply("""{"accountId":10,"total":2,"plays":[${played.replace("play1","offline").replace(":3,",":4,")}]}""")
+                assertEquals(ListenFlusher.Result.Done, reporter.flush())
+                val attempt = server.takeRequest()
+                assertEquals("Bearer fresh", attempt.headers["Authorization"])
+                assertEquals("offline", JSONObject(attempt.body!!.utf8()).getString("play"))
+                assertEquals(3L, JSONObject(server.takeRequest().body!!.utf8()).getLong("after"))
+                assertTrue(history.pending(a.accountOwner).isEmpty())
+                assertEquals(2, history.report(a.accountOwner, 0).plays)
+                history.writableDatabase.delete("listens", null, null)
+                reply(page)
+                assertTrue(account.sync(again))
+                assertEquals("one", history.lastSong(again.accountOwner))
+                reply("""{"accountId":10,"total":0}""")
+                reply("""{"accountId":10,"total":0}""")
+                assertTrue(account.sync(again))
+                assertNull(history.lastSong(again.accountOwner))
+            }
+        } finally {
+            scope.cancel()
+            history.close()
+            db.close()
+        }
+    }
+
+    @Test fun preferencesAndUnsentQueuesBelongToTheAccountThatEditedThem() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, DowntifyDatabase::class.java).build()
+        val history = ListeningHistory(context)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val sessions = mockk<SessionStore>(relaxed = true)
+        val owner = Session("https://fixture.invalid", "s", "Music", "device", "first", "One", 1)
+        val other = owner.copy(token = "second", accountId = 2)
+        val paired = MutableStateFlow<Session?>(owner)
+        every { sessions.current } answers { paired.value }
+        every { sessions.session } returns paired
+        val account = AccountSync(sessions, mockk(), db, history, scope)
+        val device = object : DataStore<Preferences> {
+            override val data = MutableStateFlow(emptyPreferences())
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
+                transform(data.value).also { data.value = it }
+        }
+        val settings = SettingsRepository(device, account)
+        try {
+            settings.setTheme(ThemeMode.Dark)
+            settings.setOfflineDirectory("content://local-folder")
+            assertFalse(account.read(owner, "preferences").single().contains("local-folder"))
+            account.edit(owner, "playback") { """{"index":2}""" }
+            paired.value = other
+            assertEquals(ThemeMode.System, settings.settings.first().theme)
+            assertEquals("content://local-folder", settings.settings.first().offlineDirectoryUri)
+            assertTrue(account.read(other, "playback").isEmpty())
+            settings.setTheme(ThemeMode.Light)
+            account.edit(owner, "playback") { "{}" }
+            paired.value = owner.copy(token = "reconnected", deviceId = "another")
+            assertEquals(ThemeMode.Dark, settings.settings.first().theme)
+            assertEquals("""{"index":2}""", account.read(owner, "playback").single())
+        } finally {
+            scope.cancel()
+            history.close()
+            db.close()
+        }
+    }
+
+    @Test fun savedQueueRoundTripsAndClearingRemovesIt() {
+        val snapshot = PlaybackSnapshot(listOf(SavedPlaybackItem("one", "Song", "Artist")), 0, 12_345)
+        assertEquals(snapshot, PlaybackCodec.restore("owner", PlaybackCodec.cloud(snapshot)))
+        assertNull(PlaybackCodec.restore("owner", PlaybackCodec.cloud(null)))
+        val longQueue = PlaybackSnapshot(List(5000) { SavedPlaybackItem("song-$it", "Song", "Band") }, 416, 3500)
+        assertEquals(longQueue, PlaybackCodec.restore("owner", PlaybackCodec.cloud(longQueue)))
+    }
+}

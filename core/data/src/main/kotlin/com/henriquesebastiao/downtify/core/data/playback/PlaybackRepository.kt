@@ -2,6 +2,8 @@ package com.henriquesebastiao.downtify.core.data.playback
 
 import android.database.sqlite.SQLiteException
 import android.util.Log
+import com.henriquesebastiao.downtify.core.data.listens.AccountSync
+import kotlinx.coroutines.withTimeoutOrNull
 import com.henriquesebastiao.downtify.core.data.db.DowntifyDatabase
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.model.PlaybackSnapshot
@@ -25,10 +27,12 @@ class PlaybackRepository @Inject constructor(
     db: DowntifyDatabase,
     private val sessions: SessionStore,
     @ApplicationScope scope: CoroutineScope,
+    private val account: AccountSync? = null,
 ) {
     private val dao = db.playback()
     private val lock = Mutex()
-    private val writes = Channel<Pair<String, PlaybackSnapshot?>>(Channel.CONFLATED)
+    private data class Write(val owner: String, val snapshot: PlaybackSnapshot?, val publish: Boolean)
+    private val writes = Channel<Write>(Channel.CONFLATED)
     private var previous: Pair<String, PlaybackSnapshot>? = null
 
     init {
@@ -44,10 +48,10 @@ class PlaybackRepository @Inject constructor(
             }
         }
         scope.launch(Dispatchers.IO) {
-            for ((owner, snapshot) in writes) {
+            for ((owner, snapshot, publish) in writes) {
                 try {
                     lock.withLock {
-                        if (sessions.current?.playbackOwner != owner) return@withLock
+                        val session = sessions.current?.takeIf { it.playbackOwner == owner } ?: return@withLock
                         if (snapshot == null) {
                             dao.clear()
                             previous = null
@@ -60,6 +64,7 @@ class PlaybackRepository @Inject constructor(
                             }
                             previous = owner to snapshot
                         }
+                        if (publish) account?.edit(session, "playback") { PlaybackCodec.cloud(snapshot) }
                     }
                 } catch (error: SQLiteException) {
                     Log.w("PlaybackRepository", "Could not save playback state", error)
@@ -69,15 +74,24 @@ class PlaybackRepository @Inject constructor(
     }
 
     suspend fun load(owner: String): PlaybackSnapshot? = withContext(Dispatchers.IO) {
-        lock.withLock {
-            if (sessions.current?.playbackOwner != owner) return@withLock null
-            dao.read()?.takeIf { it.owner == owner }?.let(PlaybackCodec::decode)
+        val session = sessions.current?.takeIf { it.playbackOwner == owner } ?: return@withContext null
+        val cached = lock.withLock { dao.read()?.takeIf { it.owner == owner }?.let(PlaybackCodec::decode) }
+        if (account == null || session.accountId <= 0) return@withContext cached
+        if (cached == null && account.read(session, "playback").isEmpty()) {
+            withTimeoutOrNull(2_000) { account.sync(session) }
         }
+        if (sessions.current?.token != session.token) return@withContext null
+        val saved = account.read(session, "playback").firstOrNull() ?: return@withContext cached
+        PlaybackCodec.restore(owner, saved)
     }
 
     /** The latest checkpoint carries the latest queue too: conflation cannot drop a queue edit. */
     fun save(owner: String, snapshot: PlaybackSnapshot?) {
-        writes.trySend(owner to snapshot)
+        writes.trySend(Write(owner, snapshot, true))
+    }
+
+    fun saveLocal(owner: String, snapshot: PlaybackSnapshot?) {
+        writes.trySend(Write(owner, snapshot, false))
     }
 
     private fun sameContents(old: PlaybackSnapshot, new: PlaybackSnapshot): Boolean =

@@ -2,6 +2,11 @@ package com.henriquesebastiao.downtify.core.data.settings
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.henriquesebastiao.downtify.core.data.listens.AccountSync
+import kotlinx.coroutines.flow.combine
+import org.json.JSONObject
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -19,8 +24,51 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 @Singleton
-class SettingsRepository @Inject constructor(private val store: DataStore<Preferences>) {
-    val settings: Flow<UserSettings> = store.data.map { prefs ->
+class SettingsRepository @Inject constructor(
+    private val store: DataStore<Preferences>,
+    private val account: AccountSync? = null,
+) {
+    // Only hardware/storage settings belong to the installation. Never copy an unowned
+    // phone theme or library preference into the first person who signs in after an update.
+    private val personal = listOf(LOOKS, NOTIFICATION_LEFT, NOTIFICATION_RIGHT, THEME, FONT,
+        WIFI_QUALITY, MOBILE_QUALITY, NORMALIZATION_LEVEL, LIBRARY_LAYOUT, LIBRARY_SORT)
+    private val flags = listOf(NOTIFICATION_EXTRAS, DYNAMIC_COLOR, AMOLED, GROOVE, NORMALIZE_VOLUME,
+        LIBRARY_SORT_DESCENDING)
+
+    private fun preferences(base: Preferences, raw: String?): MutablePreferences {
+        val prefs = base.toMutablePreferences()
+        val data = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
+        personal.forEach { key ->
+            prefs.remove(key)
+            if (data.has(key.name)) prefs[key] = data.optString(key.name)
+        }
+        flags.forEach { key ->
+            prefs.remove(key)
+            if (data.has(key.name)) prefs[key] = data.optBoolean(key.name)
+        }
+        return prefs
+    }
+
+    private suspend fun change(edit: (MutablePreferences) -> Unit) {
+        if (account == null) {
+            store.edit { edit(it) }
+            return
+        }
+        val session = account.current ?: return
+        account.edit(session, "preferences") { previous ->
+            val prefs = preferences(emptyPreferences(), previous)
+            edit(prefs)
+            val data = runCatching { JSONObject(previous ?: "{}") }.getOrElse { JSONObject() }
+            (personal + flags).forEach { data.remove(it.name) }
+            prefs.asMap().forEach { (key, value) -> data.put(key.name, value) }
+            data.toString()
+        }
+    }
+
+    private val source = if (account == null) store.data else
+        combine(store.data, account.values("preferences")) { device, values -> preferences(device, values.firstOrNull()) }
+
+    val settings: Flow<UserSettings> = source.map { prefs ->
         val defaults = UserSettings()
         val sort = enumOr(prefs[LIBRARY_SORT], defaults.librarySort)
         UserSettings(
@@ -51,7 +99,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
 
     suspend fun setLooks(value: LookBook) {
-        store.edit { it[LOOKS] = value.encode() }
+        change { it[LOOKS] = value.encode() }
     }
 
     private fun readNotificationControls(prefs: Preferences): NotificationControls {
@@ -70,7 +118,7 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
 
     suspend fun setNotificationControls(value: NotificationControls) {
-        store.edit {
+        change {
             it[NOTIFICATION_LEFT] = value.left.name
             it[NOTIFICATION_RIGHT] = value.right.name
             it[NOTIFICATION_EXTRAS] = value.showExtras
@@ -78,55 +126,55 @@ class SettingsRepository @Inject constructor(private val store: DataStore<Prefer
     }
 
     suspend fun setTheme(value: ThemeMode) {
-        store.edit { it[THEME] = value.name }
+        change { it[THEME] = value.name }
     }
 
     suspend fun setDynamicColor(value: Boolean) {
-        store.edit { it[DYNAMIC_COLOR] = value }
+        change { it[DYNAMIC_COLOR] = value }
     }
 
     suspend fun setAmoled(value: Boolean) {
-        store.edit { it[AMOLED] = value }
+        change { it[AMOLED] = value }
     }
 
     suspend fun setFont(value: AppFont) {
-        store.edit { it[FONT] = value.name }
+        change { it[FONT] = value.name }
     }
 
     suspend fun setGroove(value: Boolean) {
-        store.edit { it[GROOVE] = value }
+        change { it[GROOVE] = value }
     }
 
     suspend fun setWifiQuality(value: StreamQuality) {
-        store.edit { it[WIFI_QUALITY] = value.encode() }
+        change { it[WIFI_QUALITY] = value.encode() }
     }
 
     suspend fun setMobileQuality(value: StreamQuality) {
-        store.edit { it[MOBILE_QUALITY] = value.encode() }
+        change { it[MOBILE_QUALITY] = value.encode() }
     }
 
     suspend fun setNormalizeVolume(value: Boolean) {
-        store.edit { it[NORMALIZE_VOLUME] = value }
+        change { it[NORMALIZE_VOLUME] = value }
     }
 
     suspend fun setNormalizationLevel(value: NormalizationLevel) {
-        store.edit { it[NORMALIZATION_LEVEL] = value.name }
+        change { it[NORMALIZATION_LEVEL] = value.name }
     }
 
     suspend fun setLibraryLayout(value: LibraryLayout) {
-        store.edit { it[LIBRARY_LAYOUT] = value.name }
+        change { it[LIBRARY_LAYOUT] = value.name }
     }
 
     /** Picking another sort starts it in its own order (see [LibrarySort.descendingByDefault]). */
     suspend fun setLibrarySort(value: LibrarySort) {
-        store.edit { prefs ->
+        change { prefs ->
             if (enumOr(prefs[LIBRARY_SORT], UserSettings().librarySort) != value) prefs.remove(LIBRARY_SORT_DESCENDING)
             prefs[LIBRARY_SORT] = value.name
         }
     }
 
     suspend fun setLibrarySortDescending(value: Boolean) {
-        store.edit { it[LIBRARY_SORT_DESCENDING] = value }
+        change { it[LIBRARY_SORT_DESCENDING] = value }
     }
 
     suspend fun setDownloadWifiOnly(value: Boolean) {

@@ -59,6 +59,7 @@ internal fun ListeningStatsRoute(
     var refresh by remember { mutableIntStateOf(0) }
     val library by model.library.collectAsStateWithLifecycle()
     var failed by remember(days, refresh) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(refresh) { model.refreshAccount() }
     val report = key(days, refresh) {
         val flow = remember { model.listeningStats(days).catch { failed = true } }
         flow.collectAsStateWithLifecycle(initialValue = null).value
@@ -120,7 +121,7 @@ internal fun ListeningStatsScreen(
             }
             when {
                 failed -> item {
-                    Text("Couldn’t read listening history on this phone.", Modifier.padding(top = 32.dp))
+                    Text("Couldn’t read your listening history.", Modifier.padding(top = 32.dp))
                     TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) }
                 }
                 report == null -> item {
@@ -135,7 +136,7 @@ internal fun ListeningStatsScreen(
                         Record(Modifier.size(108.dp))
                         Text("No plays yet", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            "Play songs from your library on this phone to see your listening habits here.",
+                            "Play songs from your library to see your listening habits here.",
                             color = scheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         )
@@ -157,7 +158,7 @@ internal fun ListeningStatsScreen(
                     }
                     item {
                         Text(
-                            "Listening time is estimated from the full length of library songs played on this phone.",
+                            "Listening time uses the full length of songs played on your account.",
                             Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = 16.dp),
                             style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                         )

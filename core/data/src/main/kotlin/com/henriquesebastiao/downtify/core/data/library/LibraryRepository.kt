@@ -8,6 +8,8 @@ import com.henriquesebastiao.downtify.core.data.db.LikeEntity
 import com.henriquesebastiao.downtify.core.data.db.LyricsOffsetEntity
 import com.henriquesebastiao.downtify.core.data.db.PlaylistEntity
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
+import com.henriquesebastiao.downtify.core.data.listens.AccountSync
+import org.json.JSONObject
 import com.henriquesebastiao.downtify.core.data.sync.LibraryLocalStore
 import com.henriquesebastiao.downtify.core.data.sync.LibraryRemote
 import com.henriquesebastiao.downtify.core.data.sync.LibrarySyncer
@@ -60,6 +62,7 @@ class LibraryRepository @Inject constructor(
     private val sessions: SessionStore,
     private val apis: ApiFactory,
     @ApplicationScope scope: CoroutineScope,
+    private val account: AccountSync? = null,
 ) {
     /** Null until the database was read once. */
     val library: StateFlow<LibrarySnapshot?> = db.tracks().observeAll()
@@ -235,10 +238,25 @@ class LibraryRepository @Inject constructor(
 
     /** How much later than its LRC [trackId]'s synced lyrics run (0 until moved). */
     fun lyricsOffset(trackId: String): Flow<Long> =
-        db.lyricsOffsets().observe(trackId).map { it ?: 0L }.distinctUntilChanged()
+        account?.values("preferences")?.map { values ->
+            runCatching { JSONObject(values.firstOrNull() ?: "{}").optJSONObject("lyrics")?.optLong(trackId) ?: 0L }
+                .getOrDefault(0L).let { LyricsTiming.clamp(it) }
+        }?.distinctUntilChanged() ?: db.lyricsOffsets().observe(trackId).map { it ?: 0L }.distinctUntilChanged()
+
+    private suspend fun saveLyricsTiming(trackId: String, shift: Long?) {
+        val session = sessions.current ?: return
+        account?.edit(session, "preferences") { previous ->
+            val prefs = JSONObject(previous ?: "{}")
+            val offsets = prefs.optJSONObject("lyrics") ?: JSONObject()
+            val next = shift?.let { LyricsTiming.clamp(offsets.optLong(trackId) + it) } ?: 0L
+            if (next == 0L) offsets.remove(trackId) else offsets.put(trackId, next)
+            prefs.put("lyrics", offsets).toString()
+        }
+    }
 
     /** Moves [trackId]'s lyrics [byMs] later (earlier when negative), within [LyricsTiming.MAX_MS]. */
     suspend fun shiftLyrics(trackId: String, byMs: Long) {
+        if (account != null) return saveLyricsTiming(trackId, byMs)
         val offsets = db.lyricsOffsets()
         // Read and write in one transaction, so quick presses add up instead of overwriting each other.
         db.withTransaction {
@@ -248,7 +266,9 @@ class LibraryRepository @Inject constructor(
     }
 
     /** Puts [trackId]'s lyrics back on their LRC's times. */
-    suspend fun resetLyricsOffset(trackId: String) = db.lyricsOffsets().delete(trackId)
+    suspend fun resetLyricsOffset(trackId: String) {
+        if (account != null) saveLyricsTiming(trackId, null) else db.lyricsOffsets().delete(trackId)
+    }
 
     private suspend fun refreshPlaylists(api: DowntifyApi) {
         val session = sessions.current ?: return
@@ -274,8 +294,10 @@ class LibraryRepository @Inject constructor(
     }
 
     private suspend fun refreshLikes(api: DowntifyApi) {
+        val owner = sessions.current ?: return
         val ids = api.likes().trackIds
         db.withTransaction {
+            if (sessions.current?.token != owner.token) return@withTransaction
             db.likes().deleteAll()
             db.likes().upsert(ids.mapIndexed { index, id -> LikeEntity(id, index) })
         }

@@ -34,6 +34,7 @@ class SignInClient @Inject constructor(private val apis: ApiFactory) {
                 deviceId = response.device.id,
                 token = response.token,
                 username = response.user?.username.orEmpty(),
+                accountId = response.accountId,
             ),
         )
     } catch (e: CancellationException) {

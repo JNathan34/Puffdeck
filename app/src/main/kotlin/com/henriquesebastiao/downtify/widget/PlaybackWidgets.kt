@@ -15,6 +15,7 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import android.net.Uri
 import android.os.Bundle
@@ -156,7 +157,8 @@ class PlaybackWidgets @Inject constructor(
 
     private suspend fun loadAlbums(track: WidgetTrack, baseUrl: String, count: Int): List<WidgetAlbum> {
         val snapshot = library.library.value ?: return emptyList()
-        val recent = history.recentSongs(track.owner)
+        val owner = sessions.current?.takeIf { it.playbackOwner == track.owner } ?: return emptyList()
+        val recent = history.recentSongs(owner.accountOwner)
         val covers = mutableListOf<WidgetAlbum>()
         for ((album, songId) in albumCandidates(snapshot, recent, track.item?.mediaId).take(15)) {
             val source = Uri.parse(ServerUrls.cover(baseUrl, songId, ServerUrls.COVER_LARGE))

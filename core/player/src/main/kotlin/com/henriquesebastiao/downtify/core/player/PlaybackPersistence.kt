@@ -87,9 +87,10 @@ internal class PlaybackPersistence(
                 // A song may have started before the disk read completed.
                 if (queueTouched && items.isNotEmpty()) checkpoint()
                 ticker = scope.launch {
+                    var ticks = 0
                     while (isActive) {
                         delay(CHECKPOINT_MS)
-                        if (player.isPlaying) checkpoint()
+                        if (player.isPlaying) checkpoint(localOnly = ++ticks % 15 != 0)
                     }
                 }
             } finally {
@@ -127,7 +128,7 @@ internal class PlaybackPersistence(
         if (order != shuffled) order = shuffled
     }
 
-    private fun checkpoint() {
+    private fun checkpoint(localOnly: Boolean = false) {
         // Never clear durable state for an empty service that failed to load its queue.
         if (!hadQueue) return
         val expected = owner ?: return
@@ -147,7 +148,7 @@ internal class PlaybackPersistence(
         } else {
             null
         }
-        repository.save(expected, snapshot)
+        if (localOnly) repository.saveLocal(expected, snapshot) else repository.save(expected, snapshot)
     }
 
     private companion object {

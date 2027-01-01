@@ -11,7 +11,7 @@ import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
-import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.Track
@@ -223,7 +223,7 @@ internal class DjViewModel @Inject constructor(
         val taste = mutableListOf<String>()
         val priority = mutableSetOf<String>()
         if (generate && state.personal) {
-            val owner = session.playbackOwner
+            val owner = session.accountOwner
             val stats = history.report(owner, 0)
             for (row in stats.topArtists.take(8)) taste.add("Top artist: " + row.name)
             for (row in stats.topTracks.take(15)) {

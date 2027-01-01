@@ -15,7 +15,8 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.data.listens.Listening
 import com.henriquesebastiao.downtify.core.data.listens.ListeningHistory
-import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import com.henriquesebastiao.downtify.core.data.listens.AccountSync
+import com.henriquesebastiao.downtify.core.data.listens.accountOwner
 import com.henriquesebastiao.downtify.core.network.RoomInvitation
 import com.henriquesebastiao.downtify.core.network.SocialCommand
 import com.henriquesebastiao.downtify.core.network.SocialState
@@ -43,12 +44,13 @@ class SocialViewModel @Inject constructor(
     private val server: ServerRepository,
     private val factory: ApiFactory,
     private val history: ListeningHistory,
+    private val accounts: AccountSync,
     repository: LibraryRepository,
     recent: RecentsRepository,
     private val player: PlayerController,
 ) : ViewModel() {
     val library = repository.library
-    val recents = recent.recents(24).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recents = recent.recents(24).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playback = player.state
     var mine by mutableStateOf<SocialProfile?>(null)
         private set
@@ -169,9 +171,12 @@ class SocialViewModel @Inject constructor(
         message = ""
     }
 
-    // Local listening activity must not wait for a network request in Friends or Rooms.
+    suspend fun refreshAccount() {
+        server.session.value?.let { accounts.sync(it) }
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    fun listeningStats(days: Int) = server.session.map { it?.playbackOwner }.distinctUntilChanged()
+    fun listeningStats(days: Int) = server.session.map { it?.accountOwner }.distinctUntilChanged()
         .flatMapLatest { owner ->
             if (owner == null) flowOf(null)
             else history.reports(owner, days).onStart<Listening?> { emit(null) }

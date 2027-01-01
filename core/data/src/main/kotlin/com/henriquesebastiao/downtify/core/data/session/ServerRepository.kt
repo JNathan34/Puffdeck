@@ -119,7 +119,9 @@ class ServerRepository @Inject constructor(
                 serverName = result.session.serverName.ifEmpty { info.name },
             )
             val previous = library.syncState()?.serverId
+            // Even on the same server the new user may have a different library and private playlists.
             if (previous != null && previous != session.serverId) library.clearServerData()
+            else library.clearAccountData()
             saveInfo(info)
             withContext(Dispatchers.IO) { sessions.save(session) }
             connectionState.value = ConnectionState.Connected
@@ -139,8 +141,9 @@ class ServerRepository @Inject constructor(
 
     /** The account this device belongs to can be renamed on the web: follow it (`GET /api/me`). */
     private suspend fun refreshUser(baseUrl: String) {
-        val username = try {
-            apis.create(baseUrl).me().user?.username ?: return
+        val owner = sessions.current ?: return
+        val user = try {
+            apis.create(baseUrl).me().user ?: return
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
@@ -148,8 +151,13 @@ class ServerRepository @Inject constructor(
         } catch (_: HttpException) {
             return // Older servers have no /api/me.
         }
-        if (username != sessions.current?.username) {
-            withContext(Dispatchers.IO) { sessions.update { it.copy(username = username) } }
+        if (user.username != owner.username || owner.accountId == 0L && user.id > 0L) {
+            withContext(Dispatchers.IO) {
+                sessions.update {
+                    if (it.token != owner.token) it
+                    else it.copy(username = user.username, accountId = user.id.takeIf { id -> id > 0 } ?: it.accountId)
+                }
+            }
         }
     }
 

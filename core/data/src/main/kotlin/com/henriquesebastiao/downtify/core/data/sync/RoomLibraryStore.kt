@@ -53,6 +53,14 @@ class RoomLibraryStore @Inject constructor(
         deletedRegistry.record(session.cacheOwner, ids)
     }
 
+    suspend fun clearAccountData() = db.withTransaction {
+        db.playlists().deleteAll()
+        db.likes().deleteAll()
+        db.recents().deleteAll()
+        db.playback().clear()
+        // Keep the shared server catalogue. Removing it would evict offline files on re-login.
+    }
+
     /** Everything that belongs to one server: before pairing with another. */
     suspend fun clearServerData() = db.withTransaction {
         tracks.deleteAll()

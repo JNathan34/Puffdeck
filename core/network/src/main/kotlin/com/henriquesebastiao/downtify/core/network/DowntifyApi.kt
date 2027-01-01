@@ -126,5 +126,8 @@ interface DowntifyApi {
     suspend fun reportPlayback(@Body body: PlaybackActivityRequest): Response<Unit>
 
     @POST("api/discover/listens")
-    suspend fun reportListen(@Body body: ListenRequest): Response<Unit>
+    suspend fun reportListen(
+        @Body body: ListenRequest,
+        @retrofit2.http.Tag session: com.henriquesebastiao.downtify.core.network.session.Session? = null,
+    ): Response<Unit>
 }

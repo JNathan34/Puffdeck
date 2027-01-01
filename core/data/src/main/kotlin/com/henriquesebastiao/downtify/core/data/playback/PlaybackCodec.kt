@@ -18,6 +18,60 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 internal object PlaybackCodec {
+    // Large queues share one compressed value so even a long playlist fits a SQLite cursor.
+    private fun pack(value: String): String {
+        if (value.length < 4096) return value
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(value.toByteArray()) }
+        return buildJsonObject { put("gzip", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)) }.toString()
+    }
+
+    private fun unpack(data: String): JsonObject {
+        val envelope = Json.parseToJsonElement(data).jsonObject
+        val bytes = envelope.text("gzip") ?: return envelope
+        val input = android.util.Base64.decode(bytes, android.util.Base64.NO_WRAP).inputStream()
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPInputStream(input).use {
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = it.read(buffer)
+                if (count < 0) break
+                require(out.size() + count <= 32 * 1024 * 1024)
+                out.write(buffer, 0, count)
+            }
+        }
+        return Json.parseToJsonElement(out.toString("UTF-8")).jsonObject
+    }
+
+    // The account queue stores media identities, never the phone's directory or bearer token.
+    fun cloud(state: PlaybackSnapshot?): String {
+        if (state == null) return "{}"
+        val row = encode("", state)
+        return pack(buildJsonObject {
+            put("items", Json.parseToJsonElement(row.items))
+            put("index", row.currentIndex)
+            put("position", row.positionMs)
+            put("shuffle", row.shuffle)
+            put("order", JsonArray(row.shuffleOrder.map(::JsonPrimitive)))
+            put("repeat", row.repeatMode)
+            put("speed", row.speed)
+            put("type", row.contextType)
+            put("id", row.contextId)
+            put("title", row.contextTitle)
+        }.toString())
+    }
+
+    fun restore(owner: String, data: String): PlaybackSnapshot? = runCatching {
+        val row = unpack(data)
+        decode(PlaybackStateEntity(owner = owner, items = row.getValue("items").toString(),
+            currentIndex = row.text("index")!!.toInt(), positionMs = row.text("position")!!.toLong(),
+            shuffle = row.text("shuffle").toBoolean(), shuffleOrder = (row.getValue("order") as JsonArray)
+                .map { it.jsonPrimitive.content }, repeatMode = row.text("repeat")!!.toInt(),
+            speed = row.text("speed")!!.toFloat(), contextType = row.text("type"), contextId = row.text("id"),
+            contextTitle = row.text("title")))
+    }.getOrNull()
+
+
     fun encode(owner: String, state: PlaybackSnapshot): PlaybackStateEntity = PlaybackStateEntity(
         owner = owner,
         items = JsonArray(state.items.map(::encodeItem)).toString(),

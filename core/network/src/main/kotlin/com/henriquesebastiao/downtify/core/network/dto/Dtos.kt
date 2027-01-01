@@ -139,10 +139,11 @@ data class SignInResponse(
     val server: PairedServerDto = PairedServerDto(),
     /** Who showed the code or signed in (servers with accounts, 3.2+); the device belongs to them. */
     val user: UserDto? = null,
+    val accountId: Long = 0,
 )
 
 @Serializable
-data class UserDto(val username: String = "", val role: String = "")
+data class UserDto(val username: String = "", val role: String = "", val id: Long = 0)
 
 /** `POST /api/stream/prefetch`: warm the server's stream cache for a video. */
 @Serializable

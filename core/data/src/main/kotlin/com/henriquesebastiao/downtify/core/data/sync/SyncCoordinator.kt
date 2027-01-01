@@ -89,6 +89,7 @@ class SyncCoordinator @Inject constructor(
         launch {
             syncRequests.collect { refresh ->
                 if (library.sync(refresh)) server.markConnected() else server.markUnreachable()
+                listens.syncAccount()
             }
         }
         val state = server.refresh()

@@ -196,9 +196,11 @@ class PlayerController @Inject constructor(
     /** A null index starts at the head of the active play order. A row tap always plays that song. */
     fun play(tracks: List<Track>, startIndex: Int?, from: PlaybackContext) {
         if (tracks.isEmpty()) return
+        val session = sessions.current ?: return
         main.launch {
             val player = connect()
-            val baseUrl = sessions.current?.baseUrl
+            if (sessions.current?.token != session.token) return@launch
+            val baseUrl = session.baseUrl
             val items = tracks.map { MediaItems.from(it, baseUrl) }
             val start = startIndex?.coerceIn(tracks.indices)
             player.setMusicQueue(items, start)
@@ -207,7 +209,7 @@ class PlayerController @Inject constructor(
             player.prepare()
             player.play()
             mutableState.update { it.copy(error = null) }
-            recents.record(from, tracks[start ?: 0].takeIf { it.hasCover }?.id ?: tracks.firstOrNull { it.hasCover }?.id)
+            recents.record(session, from, tracks[start ?: 0].takeIf { it.hasCover }?.id ?: tracks.firstOrNull { it.hasCover }?.id)
         }
     }
 

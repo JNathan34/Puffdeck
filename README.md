@@ -31,7 +31,7 @@ Already have a username but no email? Select **No email yet? Use username** at l
 
 ## On your phone
 
-- **Home** opens on All. Swipe left or right to move between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there. Jump back in ranks two albums and four songs by counted plays on this device, filling any gaps with recent additions. Discover stays in the All feed.
+- **Home** opens on All. Swipe left or right to move between All, Music, Podcasts and Audiobooks, or tap a tab to jump straight there. Jump back in shows up to two albums and four songs from your account’s counted plays. It stays hidden until you have listened to music. Discover stays in the All feed.
 - **Audiobooks** uses synced albums with an Audiobooks folder in their path or an included .m4b file. You can also name a playlist Audiobooks to find it here. The app can only show files your server indexes.
 - **Library** has five tabs. Tap the heart for Liked songs in the order you liked them, newest first. Each tab remembers where you scrolled. Use + to create a playlist and choose songs, or open a song’s menu to add it to a playlist you can edit. Albums, artists and playlists use compact rows by default and keep your saved layout and sort order.
 - **Animated banners** are available under Edit profile. Tap the banner pencil, choose a GIF, drag or zoom and tap Use GIF, then Save. GIFs loop on your profile and in the drawer. The server accepts up to 8 MiB, 180 frames, 2,048 pixels per side, 2 megapixels per frame and 60 megapixels in total. Photos still work as before.
@@ -43,8 +43,9 @@ Already have a username but no email? Select **No email yet? Use username** at l
 - **Playback mode** follows you across playlists, albums, Liked Songs, artists, Now Playing, the widget and the notification Shuffle shortcut. Tap once to shuffle, again to loop the current song and once more to play in order. A filled circle and dot mark the active mode in the app. Switching keeps your position, even while paused.
 - **Now Playing** has a three-dot menu that includes a sleep timer, music sharing, lyrics, queue, audio output and Start a Jam for library songs. Scroll the hours, minutes and seconds wheels to choose when playback pauses.
 - **Audio output** opens from either player. Choose a connected device or use Automatic to follow Android. The sheet shows where audio is playing when Android confirms a route. Icons use the device type and model name. If Android declines an app-only switch, Android 15+ can offer a second transfer for Bluetooth and phone audio. This changes system media output and only asks for Nearby devices when you choose that option. Android 14+ also provides a system picker fallback. Simply Sound does not discover separate Wi-Fi players or control Spotify Connect sessions.
+- **Account sync** requires [Simply Sound Server with personal history](https://github.com/JNathan34/Simply-Sound-Server/commit/a662da23). Each account has its own recent items, play counts, queue, playback position and preferences. The app caches these for offline use and retries pending changes for their owner. Unlabelled offline reports from older builds are never assigned to the next login. Storage limits, cache size, network download policy and download folders are device settings. Offline selections are private to the account on each phone. Existing offline files with no owner are preserved, but you will need to select the collections again on the correct account.
 - **Recents** reopens up to 24 recently played albums, artists, playlists and library views.
-- **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time on this device. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
+- **Listening stats** shows plays, estimated time, top songs and artists for seven days, thirty days or all time across your account. A library play counts after half the song or four minutes, whichever comes first. Time estimates use full durations of counted plays, including offline plays.
 
 ## Artist search
 
@@ -64,7 +65,7 @@ Title, photo and access changes require a recent [Simply Sound Server](https://g
 
 ## Theme studio
 
-Open **Settings > Appearance > Theme studio**. Pick a preset or start with your current look. The sample player previews your edits. **Save look** names a favourite and **Apply** keeps all changes on this device. **Reset** restores the base appearance without deleting named looks.
+Open **Settings > Appearance > Theme studio**. Pick a preset or start with your current look. The sample player previews your edits. **Save look** names a favourite and **Apply** syncs your personal settings with the server. **Reset** restores the base appearance without deleting named looks.
 
 - **Colours** adjusts the accent, detail, canvas and cards. Use the picker or six-digit hex colours. Tones adapt to keep text readable. A custom canvas sets light or dark mode. Choose Auto on the canvas to return to the normal light and dark controls.
 - **Background** (Scene on smaller screens) offers solid colour, a gradient, aurora, waves, stars and a personal photo. Adjust the intensity or set motion to zero for a still background. Battery saver and disabled system animations suspend motion.

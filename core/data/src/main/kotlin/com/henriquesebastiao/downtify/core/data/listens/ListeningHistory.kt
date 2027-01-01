@@ -1,6 +1,8 @@
 package com.henriquesebastiao.downtify.core.data.listens
 
 import android.content.Context
+import androidx.core.database.sqlite.transaction
+import com.henriquesebastiao.downtify.core.network.AccountPlay
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.henriquesebastiao.downtify.core.model.Track
@@ -70,18 +72,26 @@ data class Listening(
 
 @Singleton
 class ListeningHistory @Inject constructor(@ApplicationContext context: Context) :
-    SQLiteOpenHelper(context, "puffdeck-listens.db", null, 1) {
+    SQLiteOpenHelper(context, "puffdeck-listens.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
-            """CREATE TABLE listens(play TEXT PRIMARY KEY, owner TEXT, started INTEGER, song TEXT,
-               title TEXT, artist TEXT, seconds INTEGER)""",
+            """CREATE TABLE listens(play TEXT, owner TEXT, started INTEGER, song TEXT,
+               title TEXT, artist TEXT, seconds INTEGER, serverId INTEGER, PRIMARY KEY(owner,play))""",
         )
         db.execSQL("CREATE INDEX periods ON listens(owner,started)")
+        db.execSQL("CREATE INDEX cursor_id ON listens(owner,serverId)")
+        db.execSQL("""CREATE TABLE account_state(owner TEXT, kind TEXT, ref TEXT, value TEXT,
+            changed INTEGER, pending INTEGER, PRIMARY KEY(owner,kind,ref))""")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Old rows use a device identity. Preserve them separately, never adopt them on login.
+        db.execSQL("ALTER TABLE listens RENAME TO legacy_listens")
+        db.execSQL("DROP INDEX IF EXISTS periods")
+        onCreate(db)
+    }
 
-    private val revision = MutableStateFlow(0L)
+    internal val revision = MutableStateFlow(0L)
 
     /** Descending play count, most recent first for ties. Only expose the paired account. */
     fun counts(owner: String) = revision.map {
@@ -95,9 +105,37 @@ class ListeningHistory @Inject constructor(@ApplicationContext context: Context)
 
     suspend fun record(owner: String, play: String, time: Long, track: Track) = withContext(Dispatchers.IO) {
         writableDatabase.execSQL(
-            "INSERT OR IGNORE INTO listens VALUES(?,?,?,?,?,?,?)",
+            "INSERT OR IGNORE INTO listens VALUES(?,?,?,?,?,?,?,NULL)",
             arrayOf<Any>(play, owner, time, track.id, track.displayTitle, track.displayArtist, track.duration.toLong()),
         )
+        revision.update { it + 1 }
+    }
+
+    internal fun pending(owner: String): List<PendingListen> = readableDatabase.rawQuery(
+        "SELECT play,song,started FROM listens WHERE owner=? AND serverId IS NULL ORDER BY started LIMIT 50",
+        arrayOf(owner),
+    ).use { rows ->
+        buildList {
+            while (rows.moveToNext()) add(PendingListen(rows.getString(0), rows.getString(1),
+                Instant.ofEpochMilli(rows.getLong(2)).toString()))
+        }
+    }
+
+    internal fun cursor(owner: String): Pair<Long, Long> = readableDatabase.rawQuery(
+        "SELECT MAX(serverId),COUNT(serverId) FROM listens WHERE owner=? AND serverId>0", arrayOf(owner),
+    ).use { it.moveToFirst(); it.getLong(0) to it.getLong(1) }
+
+    internal fun applyPlays(owner: String, rows: List<AccountPlay>, reset: Boolean) {
+        if (!reset && rows.isEmpty()) return
+        writableDatabase.transaction {
+            if (reset) delete("listens", "owner=? AND serverId>0", arrayOf(owner))
+            for (row in rows) {
+                val key = row.play.ifBlank { "server:" + row.id }
+                val song = row.track.ifBlank { "unavailable:" + row.artist + "/" + row.title }
+                execSQL("INSERT OR REPLACE INTO listens VALUES(?,?,?,?,?,?,?,?)",
+                    arrayOf<Any>(key, owner, row.time, song, row.title, row.artist, row.seconds, row.id))
+            }
+        }
         revision.update { it + 1 }
     }
 

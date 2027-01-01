@@ -10,6 +10,7 @@ data class Session(
     val token: String,
     /** The account the device belongs to; blank on servers without accounts. */
     val username: String = "",
+    val accountId: Long = 0,
 ) {
     override fun toString(): String = "Session(baseUrl=$baseUrl, serverId=$serverId, deviceId=$deviceId, token=***)"
 }

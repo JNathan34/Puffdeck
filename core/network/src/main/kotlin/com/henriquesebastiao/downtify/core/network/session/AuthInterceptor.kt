@@ -19,6 +19,10 @@ class AuthInterceptor @Inject constructor(private val store: SessionStore) : Int
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val session = store.current
+        val expected = request.tag(Session::class.java)
+        if (expected != null && (session?.token != expected.token || !belongsTo(request.url, expected.baseUrl))) {
+            throw java.io.IOException("Account changed")
+        }
         if (session == null || request.header(AUTHORIZATION) != null || !belongsTo(request.url, session.baseUrl)) {
             return chain.proceed(request)
         }

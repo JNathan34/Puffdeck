@@ -77,10 +77,18 @@ class HomeScreenTest {
         val other = albums.last().tracks.first()
         val picks = topPicks(albums, mapOf(other.id to 8L, first[0].id to 6L, first[1].id to 5L))
         assertEquals(listOf(albums.first().id, albums.last().id), picks.take(2).map { it.refId })
-        assertEquals(6, picks.size)
+        assertEquals(5, picks.size)
         assertTrue(picks.drop(2).all { it.type == PlaybackContextType.Songs })
         assertEquals(other.id, picks[2].refId)
-        assertEquals(4, picks.drop(2).map { it.refId }.distinct().size)
+        assertEquals(3, picks.drop(2).map { it.refId }.distinct().size)
+    }
+
+    @Test fun jumpBackInNeverFillsWithUnplayedMusic() {
+        val albums = PreviewData.albums
+        val song = albums.first().tracks.first()
+        assertTrue(topPicks(albums, emptyMap()).isEmpty())
+        assertTrue(topPicks(albums, mapOf("absent" to 5L, song.id to 0L)).isEmpty())
+        assertEquals(listOf(albums.first().id, song.id), topPicks(albums, mapOf(song.id to 1L)).map { it.refId })
     }
 
     @Test
@@ -240,6 +248,13 @@ class HomeScreenTest {
         compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Open menu").performClick()
         assertEquals(1, menu)
+    }
+
+    @Test
+    fun newListenerWithAFullLibraryHasNoJumpBackSection() {
+        show(state.copy(jumpBackIn = topPicks(PreviewData.albums, emptyMap())))
+        compose.onNodeWithText("Jump back in").assertDoesNotExist()
+        compose.onNodeWithText("Recently added").assertIsDisplayed()
     }
 
     @Test

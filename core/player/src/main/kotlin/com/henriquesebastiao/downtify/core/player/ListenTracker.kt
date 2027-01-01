@@ -24,6 +24,7 @@ internal class ListenTracker(
     private val reporter: ListenReporter,
     private val scope: CoroutineScope,
 ) : Player.Listener {
+    private val owner = reporter.current
     private val counter = ListenCounter()
     private var trackId: String? = null
     private var playId = UUID.randomUUID().toString()
@@ -65,7 +66,8 @@ internal class ListenTracker(
         when (counter.onPosition(player.currentPosition / MS, duration / MS)) {
             ListenCounter.Progress.Counted -> {
                 val report = Triple(id, playId, startedAt)
-                scope.launch { reporter.report(report.first, report.second, report.third) }
+                val session = reporter.current?.takeIf { it.token == owner?.token } ?: return
+                scope.launch { reporter.report(session, report.first, report.second, report.third) }
             }
 
             ListenCounter.Progress.NewPlay -> {
