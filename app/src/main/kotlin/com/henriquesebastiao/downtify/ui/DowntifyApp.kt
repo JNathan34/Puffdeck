@@ -130,6 +130,8 @@ import com.henriquesebastiao.downtify.feature.social.ProfileScreen
 import com.henriquesebastiao.downtify.ui.navigation.RecentsRoute
 import com.henriquesebastiao.downtify.ui.navigation.RoomsRoute
 import com.henriquesebastiao.downtify.ui.navigation.StatsRoute
+import com.henriquesebastiao.downtify.ui.navigation.DjRoute
+import com.henriquesebastiao.downtify.feature.dj.DjScreen
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
 import kotlin.coroutines.cancellation.CancellationException
@@ -374,6 +376,9 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit)
             ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
         }
         composable<RoomsRoute> { SocialScreen(DrawerDestination.Rooms, social, navController::popBackStack) }
+        composable<DjRoute> {
+            DjScreen(hiltViewModel(), navController::popBackStack, toPlaylist)
+        }
         composable<StatsRoute> {
             ListeningStatsRoute(social, navController::popBackStack) { name, track ->
                 navController.navigate(CatalogArtistRoute(

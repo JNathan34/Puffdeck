@@ -33,6 +33,8 @@ class ApiFactory @Inject constructor(@DefaultClient private val client: OkHttpCl
     /** Web routes the server answers only when it's done: [createWeb] would time out first. */
     fun createWebPatient(baseUrl: String): WebApi = retrofit(baseUrl, patient = true).create(WebApi::class.java)
 
+    fun dj(baseUrl: String): DjApi = retrofit(baseUrl).create(DjApi::class.java)
+
     fun puffdeck(baseUrl: String): PuffdeckApi = retrofit(baseUrl).create(PuffdeckApi::class.java)
 
     /** The music trash endpoints ([TrashApi]). */

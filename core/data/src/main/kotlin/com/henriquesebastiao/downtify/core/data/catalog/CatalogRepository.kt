@@ -50,6 +50,16 @@ class CatalogRepository @Inject constructor(
         }
     }
 
+    /** Exact catalog matches only. A free-text fallback must never enqueue a guessed recording. */
+    suspend fun djMatch(title: String, artist: String): RemoteSong? {
+        val result = call { api -> CatalogJson.songs(api.searchSongs("$artist $title")) }
+        return (result as? ServerResult.Ok)?.value?.firstOrNull { song ->
+            song.source != com.henriquesebastiao.downtify.core.model.CatalogSource.TextSearch &&
+                song.title.trim().equals(title.trim(), true) &&
+                (song.artist.equals(artist, true) || song.artists.any { it.trim().equals(artist.trim(), true) })
+        }
+    }
+
     // Independent of song search so a slow or unavailable provider cannot hide artist profiles.
     suspend fun artists(query: String) = call { api -> CatalogJson.artists(api.findArtists(query, 25)) }
 
@@ -106,6 +116,15 @@ class CatalogRepository @Inject constructor(
         if (songs.isEmpty()) return ServerResult.Ok(Unit)
         val result = call { api ->
             val response = api.downloadBatch(CatalogJson.batch(songs, playlistUrl))
+            if (!response.isSuccessful) throw HttpException(response)
+        }
+        if (result is ServerResult.Ok) queue.refresh()
+        return result
+    }
+
+    suspend fun downloadIntoPlaylist(songs: List<RemoteSong>, name: String): ServerResult<Unit> {
+        val result = call { api ->
+            val response = api.downloadBatch(CatalogJson.batch(songs, null, appendTo = name))
             if (!response.isSuccessful) throw HttpException(response)
         }
         if (result is ServerResult.Ok) queue.refresh()

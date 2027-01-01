@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object RoomsRoute
 
+@Serializable data object DjRoute
 @Serializable data object StatsRoute
 
 @Serializable data object RecentsRoute
@@ -87,6 +88,7 @@ enum class DrawerDestination(
 ) {
     Friends(FriendsRoute, R.string.friends, R.drawable.ic_friends, R.drawable.ic_friends),
     Rooms(RoomsRoute, R.string.rooms, DowntifyIcons.Graphic, DowntifyIcons.Graphic),
+    DJ(DjRoute, R.string.personal_dj, R.drawable.ic_dj, R.drawable.ic_dj),
     Stats(StatsRoute, R.string.listening_stats, R.drawable.ic_listening_stats, R.drawable.ic_listening_stats),
     Recents(RecentsRoute, R.string.recents, DowntifyIcons.History, DowntifyIcons.History),
     Downloads(DownloadsRoute, R.string.nav_downloads, DowntifyIcons.Downloads, DowntifyIcons.DownloadsFilled),
