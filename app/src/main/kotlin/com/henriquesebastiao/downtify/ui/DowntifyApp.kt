@@ -697,7 +697,7 @@ private fun NowPlayingOverlay(
             lyrics = currentLyrics,
             offsetMs = lyricsOffset,
             state = state,
-            controls = controls,
+            controls = remember(controls, player) { controls.copy(onPrevious = player::previousTrack) },
             onBack = { lyricsOpen = false },
         )
     }

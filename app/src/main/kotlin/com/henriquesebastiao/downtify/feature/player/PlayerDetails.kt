@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -95,14 +96,14 @@ internal fun LyricsPreview(lyrics: LyricsState, offsetMs: Long, state: PlayerSta
     val scheme = MaterialTheme.colorScheme
     Surface(
         shape = CardShape,
-        color = scheme.primary,
-        contentColor = scheme.onPrimary,
+        color = lerp(lerp(scheme.primary, scheme.primaryContainer, 0.55f), Color(0xFF08101A), 0.51f),
+        contentColor = Color.White,
         modifier = Modifier.fillMaxWidth().clip(CardShape)
             .clickable(enabled = available, onClickLabel = stringResource(R.string.player_full_lyrics), onClick = open),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
+        Column(Modifier.padding(bottom = 12.dp)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 52.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -111,43 +112,19 @@ internal fun LyricsPreview(lyrics: LyricsState, offsetMs: Long, state: PlayerSta
                 if (available) Icon(painterResource(DowntifyIcons.OpenInNew), null, Modifier.size(20.dp))
             }
             when {
-                data == null -> Text(stringResource(R.string.player_lyrics_loading))
-                data.isEmpty -> Text(stringResource(R.string.player_lyrics_none))
+                data == null -> Text(stringResource(R.string.player_lyrics_loading), Modifier.padding(horizontal = 20.dp))
+                data.isEmpty -> Text(stringResource(R.string.player_lyrics_none), Modifier.padding(horizontal = 20.dp))
                 data.isSynced -> {
                     val lines = remember(data, offsetMs) { LyricsTiming.shift(data.synced, offsetMs) }
-                    val active = rememberActiveLine(lines, state)
-                    val start = (active - 1).coerceIn(0, (lines.size - 4).coerceAtLeast(0))
-                    // Reserve the same number of text lines across every tick. Lyrics
-                    // wrapping while someone reads the bio mustn't move their scroll position.
-                    val focus = active.coerceIn(lines.indices)
-                    val lineCount = minOf(4, lines.size)
+                    // A fixed viewport keeps the artist section still as entire verses wrap and glide.
                     val style = MaterialTheme.typography.titleLarge
-                    val lineHeight = with(LocalDensity.current) { style.lineHeight.toDp() }
-                    Column(
-                        Modifier.fillMaxWidth().height(lineHeight * (lineCount + 1) + 6.dp * lineCount),
-                        verticalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        for (index in start until start + lineCount) {
-                            if (index == active) {
-                                FlowLine(
-                                    lines[index], lines.getOrNull(index + 1)?.timeMs ?: state.durationMs,
-                                    state, style.copy(fontWeight = FontWeight.Bold), scheme.onPrimary, maxLines = 2,
-                                )
-                                continue
-                            }
-                            Text(
-                                lines[index].text.ifBlank { "♪" },
-                                style = style,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = if (index == focus) 2 else 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = scheme.onPrimary.copy(alpha = 0.6f),
-                            )
-                        }
+                    val height = with(LocalDensity.current) { style.lineHeight.toDp() } * 5 + 32.dp
+                    Box(Modifier.fillMaxWidth().height(height).edgeFade()) {
+                        SyncedLyrics(lines, state, onSeek = null)
                     }
                 }
                 else -> Text(
-                    data.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    data.text, modifier = Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     maxLines = 6, overflow = TextOverflow.Ellipsis,
                 )
             }

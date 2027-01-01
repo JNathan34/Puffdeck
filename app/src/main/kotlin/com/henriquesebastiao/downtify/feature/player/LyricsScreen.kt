@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -45,10 +44,8 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -56,8 +53,10 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,11 +66,10 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -90,14 +88,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.CoverTheme
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
-import com.henriquesebastiao.downtify.core.designsystem.component.SeekBarPill
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
@@ -105,19 +101,16 @@ import com.henriquesebastiao.downtify.core.model.LrcParser
 import com.henriquesebastiao.downtify.core.model.LyricLine
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.LyricsTiming
-import com.henriquesebastiao.downtify.core.model.formatDuration
 import com.henriquesebastiao.downtify.core.player.PlayerState
 import com.henriquesebastiao.downtify.ui.common.PreviewData
-import kotlin.math.ceil
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
+import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import kotlinx.coroutines.flow.first
 
 /**
  * The lyrics over the whole window, in the cover's colors: back and the title, Synced / Static
  * tabs when the server has an LRC, then the words — synced, the line with a moving word glow
  * and kept in the middle, the others faded, a tap on one jumps to it; static, the plain text. A
- * big play/pause and the seek bar in a pill float over the bottom, the words scrolling under them.
+ * separate transport row stays below the lyrics.
  *
  * An LRC can be timed to another cut of the song (a live take, a video's longer intro): the
  * timing button opens earlier / later buttons that move the synced lines by [offsetMs], kept per
@@ -136,10 +129,6 @@ fun LyricsScreen(
     var static by rememberSaveable { mutableStateOf(false) }
     var adjusting by rememberSaveable { mutableStateOf(false) }
     var immersive by rememberSaveable { mutableStateOf(false) }
-    // How much of the bottom the floating controls cover: the words can scroll out from under them.
-    var controlsHeight by remember { mutableIntStateOf(0) }
-    val covered = with(LocalDensity.current) { controlsHeight.toDp() }
-
     CoverTheme(playingCoverUrl(state)) {
         val loaded = (lyrics as? LyricsState.Loaded)?.lyrics
         val synced = loaded?.isSynced == true && !static
@@ -152,7 +141,7 @@ fun LyricsScreen(
                     loaded.isEmpty -> Text(stringResource(R.string.player_lyrics_none), Modifier.padding(28.dp))
                     synced -> {
                         val lines = remember(loaded.synced, offsetMs) { LyricsTiming.shift(loaded.synced, offsetMs) }
-                        SyncedLyrics(lines, state, controls.onSeek, 0.dp, immersive = true)
+                        SyncedLyrics(lines, state, controls.onSeek, immersive = true)
                     }
                     else -> StaticLyrics(loaded.text, 0.dp, immersive = true)
                 }
@@ -160,13 +149,15 @@ fun LyricsScreen(
             return@CoverTheme
         }
         val scheme = MaterialTheme.colorScheme
+        val compact = LocalConfiguration.current.screenHeightDp < 520
         Surface(
-            color = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer,
+            color = if (scheme.primaryContainer.luminance() < 0.16f) scheme.primaryContainer
+                else lerp(scheme.primaryContainer, Color.Black, 0.67f),
+            contentColor = Color.White,
             modifier = modifier.fillMaxSize(),
         ) {
             Box(
-                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Column(Modifier.widthIn(max = MAX_WIDTH).fillMaxSize()) {
@@ -184,13 +175,13 @@ fun LyricsScreen(
                     ) {
                         TimingBar(offsetMs, controls.onShiftLyrics, controls.onResetLyrics)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (synced) Modifier.edgeFade() else Modifier)) {
                         when {
                             loaded == null -> Box(
-                                Modifier.fillMaxSize().padding(bottom = covered),
+                                Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                LoadingIndicator(color = scheme.onPrimaryContainer)
+                                LoadingIndicator(color = Color.White)
                             }
 
                             loaded.isEmpty -> Text(
@@ -205,21 +196,14 @@ fun LyricsScreen(
                                 val lines = remember(loaded.synced, offsetMs) {
                                     LyricsTiming.shift(loaded.synced, offsetMs)
                                 }
-                                SyncedLyrics(lines, state, controls.onSeek, covered)
+                                SyncedLyrics(lines, state, controls.onSeek)
                             }
 
-                            else -> StaticLyrics(loaded.text, covered)
+                            else -> StaticLyrics(loaded.text, 0.dp)
                         }
                     }
+                    LyricsTransport(state, controls, compact = compact)
                 }
-                FloatingControls(
-                    state,
-                    controls,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .widthIn(max = MAX_WIDTH)
-                        .onSizeChanged { controlsHeight = it.height },
-                )
             }
         }
     }
@@ -230,7 +214,6 @@ fun LyricsScreen(
  */
 @Composable
 private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit)?, expand: (() -> Unit)?) {
-    val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
@@ -244,8 +227,8 @@ private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit
             DowntifyIcons.Back,
             stringResource(R.string.action_back),
             onBack,
-            containerColor = scheme.surfaceContainerLow,
-            contentColor = scheme.onSurface,
+            containerColor = Color.White.copy(alpha = 0.12f),
+            contentColor = Color.White,
         )
         Text(
             stringResource(R.string.player_lyrics),
@@ -260,14 +243,14 @@ private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit
                 stringResource(R.string.player_lyrics_timing),
                 onAdjust,
                 modifier = Modifier.semantics { selected = adjusting },
-                containerColor = if (adjusting) scheme.primary else scheme.surfaceContainerLow,
-                contentColor = if (adjusting) scheme.onPrimary else scheme.onSurface,
+                containerColor = if (adjusting) Color.White else Color.White.copy(alpha = 0.12f),
+                contentColor = if (adjusting) Color(0xFF10151C) else Color.White,
             )
         }
         if (expand != null) {
             CircleButton(
                 R.drawable.ic_lyrics_expand, stringResource(R.string.lyrics_expand), expand,
-                containerColor = scheme.primary, contentColor = scheme.onPrimary,
+                containerColor = Color.White, contentColor = Color(0xFF10151C),
             )
         }
     }
@@ -280,12 +263,11 @@ private fun TopBar(onBack: () -> Unit, adjusting: Boolean, onAdjust: (() -> Unit
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TimingBar(offsetMs: Long, onShift: (Long) -> Unit, onReset: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val colors = IconButtonDefaults.filledIconButtonColors(
-        containerColor = scheme.onPrimaryContainer.copy(alpha = TAB_ALPHA),
-        contentColor = scheme.onPrimaryContainer,
-        disabledContainerColor = scheme.onPrimaryContainer.copy(alpha = TAB_ALPHA / 2),
-        disabledContentColor = scheme.onPrimaryContainer.copy(alpha = INACTIVE_ALPHA),
+        containerColor = Color.White.copy(alpha = TAB_ALPHA),
+        contentColor = Color.White,
+        disabledContainerColor = Color.White.copy(alpha = TAB_ALPHA / 2),
+        disabledContentColor = Color.White.copy(alpha = INACTIVE_ALPHA),
     )
     val locale = LocalConfiguration.current.locales[0]
     Row(
@@ -335,12 +317,11 @@ private fun TimingButton(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     val colors = ToggleButtonDefaults.colors(
-        containerColor = scheme.onPrimaryContainer.copy(alpha = TAB_ALPHA),
-        contentColor = scheme.onPrimaryContainer,
-        checkedContainerColor = scheme.primary,
-        checkedContentColor = scheme.onPrimary,
+        containerColor = Color.White.copy(alpha = TAB_ALPHA),
+        contentColor = Color.White,
+        checkedContainerColor = Color.White,
+        checkedContentColor = Color(0xFF10151C),
     )
     // Pills when checked too: the stock toggle squares off its checked state.
     val shapes = ToggleButtonShapes(
@@ -351,9 +332,9 @@ private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.xl, vertical = Spacing.lg)
+            .padding(horizontal = Spacing.xl, vertical = Spacing.sm)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         listOf(false to R.string.player_lyrics_synced, true to R.string.player_lyrics_static).forEach { (option, id) ->
             val checked = option == static
@@ -390,82 +371,78 @@ private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
     }
 }
 
-/**
- * The index of the line being sung, on time. The player's position comes in ticks half a second
- * apart; between them it runs on from the last tick at the playback speed, so each line lights up
- * in the frame it starts rather than at the next tick, up to half a second late.
- */
+/** One clock drives both the line and its fill. Correct small tick jitter gradually,
+ * but snap on seeks and pause. Stop interpolating if the player stops reporting. */
 @Composable
-internal fun rememberActiveLine(lines: List<LyricLine>, state: PlayerState): Int {
-    val positionMs = state.positionMs
-    val speed = state.speed
-    val running = state.isPlaying && !state.isBuffering && speed > 0f
-    val active = remember(lines) { mutableIntStateOf(LrcParser.activeIndex(lines, positionMs)) }
-    // Each tick (or seek, pause, speed change) starts over from the position it brings.
-    LaunchedEffect(lines, positionMs, running, speed) {
-        active.intValue = LrcParser.activeIndex(lines, positionMs)
+private fun rememberLyricsPosition(state: PlayerState): LongState {
+    val position = state.positionMs
+    val clock = remember(state.track?.id) { mutableLongStateOf(position) }
+    val running = state.isPlaying && !state.isBuffering && state.speed > 0f
+    LaunchedEffect(clock, position, running, state.speed) {
+        val correction = (clock.longValue - position).takeIf { running && it in -100L..100L } ?: 0L
+        clock.longValue = position + correction
         if (!running) return@LaunchedEffect
-        // Frame time rather than the wall clock: delay runs on the same clock, under test too.
         val start = withFrameMillis { it }
-        var position = positionMs
-        while (true) {
-            val wait = LrcParser.nextLineInMs(lines, position) ?: break
-            delay(ceil(wait / speed).toLong())
-            position = positionMs + ((withFrameMillis { it } - start) * speed).toLong()
-            active.intValue = LrcParser.activeIndex(lines, position)
-        }
+        do {
+            val elapsed = (withFrameMillis { it } - start).coerceAtMost(750L)
+            val drift = correction * (200L - elapsed).coerceAtLeast(0L) / 200L
+            clock.longValue = position + (elapsed * state.speed).toLong() + drift
+        } while (elapsed < 750L)
     }
-    return active.intValue
+    return clock
 }
 
-/**
- * The synced lines, the [active] one kept in the middle of the list (as far as the list goes).
- * Room below, half the list, lets the last line reach the middle too, clear of the controls.
- */
 @Composable
-private fun SyncedLyrics(
-    lines: List<LyricLine>, state: PlayerState, onSeek: (Long) -> Unit, covered: Dp, immersive: Boolean = false,
+internal fun SyncedLyrics(
+    lines: List<LyricLine>,
+    state: PlayerState,
+    onSeek: ((Long) -> Unit)?,
+    immersive: Boolean = false,
 ) {
-    val active = rememberActiveLine(lines, state)
-    val listState = rememberLazyListState()
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val scheme = MaterialTheme.colorScheme
-    // The first time, the list opens on the line; after that it glides from line to line.
-    var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(lines, active) {
-        if (active < 0) return@LaunchedEffect
-        listState.centerOn(active, spec.takeIf { placed })
-        placed = true
-    }
+    val mini = onSeek == null
+    val clock = rememberLyricsPosition(state)
+    val active by remember(lines, clock) { derivedStateOf { LrcParser.activeIndex(lines, clock.longValue) } }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = active.coerceAtLeast(0))
+    var previous by remember(lines) { mutableStateOf<Int?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val style = when {
+            mini -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            immersive -> {
+                val size = (maxWidth.value / 12).coerceIn(26f, 44f)
+                MaterialTheme.typography.headlineLarge.copy(
+                    fontSize = size.sp, lineHeight = (size * 1.19f).sp, fontWeight = FontWeight.ExtraBold,
+                )
+            }
+            else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+        }
+        LaunchedEffect(lines, active, maxHeight, maxWidth) {
+            val glide = previous == active - 1 && active >= 0
+            previous = active
+            listState.centerOn(active.coerceAtLeast(0), if (glide) tween(360) else null)
+        }
         LazyColumn(
             state = listState,
+            userScrollEnabled = !mini,
             contentPadding = PaddingValues(
-                top = if (immersive) maxHeight * 0.38f else Spacing.sm,
-                bottom = max(covered, maxHeight / 2),
+                top = if (mini) 4.dp else maxHeight * 0.38f,
+                bottom = if (mini) 4.dp else maxHeight / 2,
             ),
             modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(lines) { index, line ->
-                val style = if (immersive) {
-                    val size = (maxWidth.value / 12).coerceIn(26f, 44f)
-                    MaterialTheme.typography.headlineLarge.copy(
-                        fontSize = size.sp, lineHeight = (size * 1.19f).sp, fontWeight = FontWeight.ExtraBold,
-                    )
-                } else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                 val row = Modifier.fillMaxWidth()
-                    .clickable { onSeek(line.timeMs.coerceAtLeast(0)) }
-                    .padding(horizontal = LINE_INSET, vertical = if (immersive) 12.dp else LINE_GAP)
-                if (index == active) {
-                    FlowLine(
-                        line, lines.getOrNull(index + 1)?.timeMs ?: state.durationMs, state, style,
-                        if (immersive) Color.White else scheme.onPrimaryContainer, row,
+                    .then(if (onSeek == null) Modifier else Modifier.clickable { onSeek(line.timeMs.coerceAtLeast(0)) })
+                    .padding(
+                        horizontal = if (mini) 20.dp else LINE_INSET,
+                        vertical = if (mini) 4.dp else if (immersive) 12.dp else LINE_GAP,
                     )
+                if (index == active) {
+                    FlowLine(line, lines.getOrNull(index + 1)?.timeMs ?: state.durationMs, clock, style, row)
                 } else {
                     Text(
                         line.text.ifBlank { "♪" }, style = style,
-                        color = if (immersive) Color.White else scheme.onPrimaryContainer,
-                        modifier = row.alpha(if (immersive && kotlin.math.abs(index - active) == 1) 0.59f else INACTIVE_ALPHA),
+                        color = Color.White.copy(alpha = if (kotlin.math.abs(index - active) == 1) 0.56f else INACTIVE_ALPHA),
+                        modifier = row,
                     )
                 }
             }
@@ -544,85 +521,19 @@ fun LyricsSheet(lyrics: LyricsState, onDismiss: () -> Unit) {
     }
 }
 
-/** The big play/pause over the seek bar's pill, above the navigation bar. */
-@Composable
-private fun FloatingControls(state: PlayerState, controls: NowPlayingActions, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-            .padding(start = LINE_INSET, end = LINE_INSET, bottom = Spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(CONTROLS_GAP),
-    ) {
-        PlayButton(state.isPlaying, controls.onTogglePlay)
-        val duration = state.durationMs.coerceAtLeast(1)
-        SeekBarPill(
-            progress = state.positionMs.toFloat() / duration,
-            onSeek = { controls.onSeek((it * duration).toLong()) },
-            playing = state.isPlaying,
-            timeAt = { formatDuration((it * duration).toLong() / 1000.0) },
-            duration = formatDuration(state.durationMs / 1000.0),
-            contentDescription = stringResource(R.string.player_seek),
-        )
-    }
-}
-
-/**
- * Play/pause, 110 dp, in the cover's tertiary so it stands apart from the words: a circle while
- * paused, a squircle while playing (as on Now Playing), squarer still while pressed.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PlayButton(playing: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val corner by animateFloatAsState(
-        if (playing) PLAYING_PERCENT else ROUND_PERCENT,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "lyricsPlayCorner",
-    )
-    // The spring overshoots; a corner past half the side would throw.
-    val shape = RoundedCornerShape(percent = corner.coerceIn(0f, ROUND_PERCENT).roundToInt())
-    FilledIconButton(
-        onClick = onClick,
-        shapes = IconButtonShapes(shape = shape, pressedShape = RoundedCornerShape(PRESSED_CORNER)),
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = scheme.tertiary,
-            contentColor = scheme.onTertiary,
-        ),
-        // Not clipped to the shadow: the pressed shape is squarer than the one at rest.
-        modifier = Modifier.size(PLAY_SIZE).shadow(PLAY_ELEVATION, shape, clip = false),
-    ) {
-        Icon(
-            painterResource(if (playing) DowntifyIcons.Pause else DowntifyIcons.Play),
-            contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
-            modifier = Modifier.size(PLAY_ICON),
-        )
-    }
-}
-
 // "Συγχρονισμένοι" in half a 360 dp phone: smaller rather than cut.
 private val TabAutoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 18.sp, stepSize = 1.sp)
 
 private val MAX_WIDTH = 640.dp
 private val SHEET_MIN_HEIGHT = 200.dp
 private val SHEET_MAX_HEIGHT = 520.dp
-private val TOP_BAR_HEIGHT = 64.dp
-private val TAB_HEIGHT = 56.dp
+private val TOP_BAR_HEIGHT = 48.dp
+private val TAB_HEIGHT = 48.dp
 private val TIMING_BUTTON_SIZE = 48.dp
 private val LINE_INSET = 28.dp
 private val LINE_GAP = 9.dp
-private val CONTROLS_GAP = 20.dp
-private val PLAY_SIZE = 64.dp
-private val PLAY_ICON = 32.dp
-private val PRESSED_CORNER = 24.dp
-private val PLAY_ELEVATION = 6.dp
 private const val INACTIVE_ALPHA = 0.45f
 private const val TAB_ALPHA = 0.15f
-
-// The play button's corners in percent of its side: a circle, or a squircle while playing.
-private const val ROUND_PERCENT = 50f
-private const val PLAYING_PERCENT = 30f
 
 private val previewLines = listOf(
     "The tide came in slowly",

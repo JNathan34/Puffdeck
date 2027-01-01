@@ -32,7 +32,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import coil3.compose.AsyncImage
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.core.player.PlayerState
 
@@ -73,7 +72,7 @@ internal fun FullLyrics(
     val backdrop = Brush.linearGradient(listOf(top, lerp(top, bottom, 0.52f), bottom))
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         BoxWithConstraints(modifier.fillMaxSize().background(backdrop)) {
-            val wide = maxWidth >= 570.dp && maxWidth > maxHeight * 1.15f && !cover.isNullOrBlank()
+            val wide = maxWidth >= 570.dp && maxWidth > maxHeight * 1.15f
             if (!cover.isNullOrBlank()) {
                 AsyncImage(
                     cover, null, Modifier.fillMaxSize().blur(48.dp),
@@ -90,46 +89,47 @@ internal fun FullLyrics(
                 listOf(Color.Black.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.55f)),
             )))
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                val rail = Modifier.fillMaxWidth(if (wide) 0.4f else 1f)
-                Row(
-                    rail.align(if (wide) Alignment.BottomStart else Alignment.TopStart)
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                val compact = this@BoxWithConstraints.maxHeight < 480.dp
+                Column(
+                    Modifier.align(Alignment.CenterStart).fillMaxWidth(if (wide) 0.4f else 1f).fillMaxHeight(),
                 ) {
-                    CircleButton(
-                        R.drawable.ic_lyrics_collapse, stringResource(R.string.lyrics_collapse), onExit,
-                        containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White,
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            state.track?.displayTitle ?: state.stream?.title ?: state.episode?.title.orEmpty(),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (compact) 4.dp else 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircleButton(
+                            R.drawable.ic_lyrics_collapse, stringResource(R.string.lyrics_collapse), onExit,
+                            containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White,
                         )
-                        Text(
-                            state.track?.displayArtist ?: state.stream?.artist ?: state.episode?.showName.orEmpty(),
-                            color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                state.track?.displayTitle ?: state.stream?.title ?: state.episode?.title.orEmpty(),
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                state.track?.displayArtist ?: state.stream?.artist ?: state.episode?.showName.orEmpty(),
+                                color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    CircleButton(
-                        if (state.isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play,
-                        stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play),
-                        controls.onTogglePlay, containerColor = Color.White, contentColor = bottom,
-                    )
+                    if (wide) Spacer(Modifier.weight(1f))
+                    else Box(Modifier.weight(1f).fillMaxWidth().edgeFade()) { content() }
+                    LyricsTransport(state, controls, compact = compact || wide)
                 }
-                Box(
-                    Modifier.align(Alignment.CenterEnd).fillMaxWidth(if (wide) 0.6f else 1f)
-                        .fillMaxHeight().padding(top = if (wide) 0.dp else 82.dp)
-                        .edgeFade(),
-                ) { content() }
+                if (wide) {
+                    Box(Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.6f).fillMaxHeight().edgeFade()) {
+                        content()
+                    }
+                }
             }
         }
     }
 }
 
-private fun Modifier.edgeFade(horizontal: Boolean = false) =
+internal fun Modifier.edgeFade(horizontal: Boolean = false) =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
         val mask = if (horizontal) {
