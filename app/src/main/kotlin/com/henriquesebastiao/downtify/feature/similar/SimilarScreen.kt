@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.similar
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +22,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +29,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -53,12 +53,12 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.feature.player.LyricsSheet
 import com.henriquesebastiao.downtify.feature.search.RemoteSongRow
 import com.henriquesebastiao.downtify.ui.common.LoadError
-import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.ui.common.abovePlayerAndKeyboard
 
 @Composable
 fun SimilarRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SimilarViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbar()
     val resources = LocalContext.current.resources
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -114,7 +114,7 @@ fun SimilarScreen(
     onLoadMore: () -> Unit = {},
     onToggleLike: (Track) -> Unit = {},
     onShowLyrics: (Track) -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
@@ -128,9 +128,9 @@ fun SimilarScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { ScreenSnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).abovePlayerAndKeyboard()) {
             Column(
                 Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -234,7 +234,7 @@ fun SimilarScreen(
                 )
 
                 state.songs.isNotEmpty() -> LazyColumn(
-                    contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm).plusBottomBars(),
+                    contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
                 ) {
                     items(state.songs, key = { "similar:${it.id}" }) { song ->

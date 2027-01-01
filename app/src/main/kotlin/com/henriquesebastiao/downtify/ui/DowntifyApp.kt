@@ -12,12 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -25,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.rememberDrawerState
@@ -38,15 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,7 +91,6 @@ import com.henriquesebastiao.downtify.feature.trash.MoveToTrashHost
 import com.henriquesebastiao.downtify.feature.trash.MoveToTrashViewModel
 import com.henriquesebastiao.downtify.feature.trash.TrashRoute as TrashScreenRoute
 import com.henriquesebastiao.downtify.ui.common.CoverUrls
-import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.navigation.AboutRoute as AboutDestination
 import com.henriquesebastiao.downtify.ui.navigation.AlbumRoute
@@ -244,7 +233,7 @@ private fun MainShell(main: MainViewModel) {
         destinations = DrawerDestination.entries.filter { trashOn || !it.trashOnly },
     ) {
         Box(Modifier.fillMaxSize()) {
-            NavigationSuiteScaffold(
+            PlaybackScaffold(
                 navigationSuiteItems = {
                     TopLevelDestination.entries.forEach { tab ->
                         val selected = tab == currentTab
@@ -266,72 +255,45 @@ private fun MainShell(main: MainViewModel) {
                     phone -> NavigationSuiteType.ShortNavigationBarCompact
                     else -> adaptiveLayout
                 },
-            ) {
-                // Lists reserve enough bottom padding for the mini player.
-                Box(Modifier.fillMaxSize()) {
-                    // What sits at the bottom clears the system's navigation bar, unless the full-width bar
-                    // under it already does; the screens above then leave no room for it themselves.
-                    val fullWidthBar = !noBar && phone
-                    val bottomStack = miniPlayer && !fullWidthBar
-                    val content = if (bottomStack) {
-                        Modifier.consumeWindowInsets(
-                            WindowInsets.navigationBars,
-                        )
-                    } else {
-                        Modifier
-                    }
-                    var stackHeight by remember { mutableStateOf(0.dp) }
-                    val covered = if (miniPlayer) stackHeight else 0.dp
-                    CompositionLocalProvider(LocalBottomBarsInset provides covered) {
-                        Box(Modifier.fillMaxSize().then(content)) {
-                            MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
-                                com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
-                                    AppNavHost(
-                                        navController, player, dj,
-                                        onBrowserScan = { main.browserScan.value = it },
-                                        onOpenMenu = { scope.launch { drawerState.openMenu() } },
-                                        onOpenPlayer = { scope.launch { expansion.expand() } },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (miniPlayer) {
-                        val density = LocalDensity.current
-                        Column(
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                // Measured with the system bar's padding: that's covered too.
-                                .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
-                                .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
-                        ) {
-                            MiniPlayerHost(
-                                player = player,
-                                expansion = expansion,
-                                onOpen = {
-                                    if (inRoom) navController.navigate(RoomsRoute) { launchSingleTop = true }
-                                    else scope.launch { expansion.expand() }
-                                },
-                            )
-                        }
-                    }
-                    QueueSnackbarHost(
-                        snackbar, player.events, player::undoQueueAdd,
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = covered),
+                snackbar = snackbar,
+                showMini = miniPlayer,
+                showingPlayer = expansion.showing,
+                mini = {
+                    MiniPlayerHost(
+                        player = player,
+                        expansion = expansion,
+                        onOpen = {
+                            if (inRoom) navController.navigate(RoomsRoute) { launchSingleTop = true }
+                            else scope.launch { expansion.expand() }
+                        },
                     )
+                },
+                nowPlaying = {
+                    if (hasMedia) {
+                        NowPlayingOverlay(
+                            expansion = expansion,
+                            player = player,
+                            onOpen = { scope.launch { expansion.expand() } },
+                            onClose = { scope.launch { expansion.collapse() } },
+                            onNavigate = { route ->
+                                scope.launch { expansion.collapse() }
+                                navController.navigate(route) { launchSingleTop = true }
+                            },
+                        )
+                    }
+                },
+                notices = { QueueSnackbarHost(snackbar, player.events, player::undoQueueAdd) },
+            ) {
+                MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
+                    com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
+                        AppNavHost(
+                            navController, player, dj,
+                            onBrowserScan = { main.browserScan.value = it },
+                            onOpenMenu = { scope.launch { drawerState.openMenu() } },
+                            onOpenPlayer = { scope.launch { expansion.expand() } },
+                        )
+                    }
                 }
-            }
-            if (hasMedia) {
-                NowPlayingOverlay(
-                    expansion = expansion,
-                    player = player,
-                    onOpen = { scope.launch { expansion.expand() } },
-                    onClose = { scope.launch { expansion.collapse() } },
-                    onNavigate = { route ->
-                        scope.launch { expansion.collapse() }
-                        navController.navigate(route) { launchSingleTop = true }
-                    },
-                )
             }
             RoomInviteHost(listeners, destination?.hasRoute<RoomsRoute>() == true && !expansion.showing) {
                 scope.launch {

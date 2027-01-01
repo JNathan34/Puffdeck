@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.podcasts
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -68,7 +69,7 @@ import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 @Composable
 fun ShowRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: ShowViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbar()
     val resources = LocalContext.current.resources
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -105,12 +106,12 @@ fun ShowScreen(
     onRefresh: () -> Unit,
     actions: EpisodeActions,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
     SoundScaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { ScreenSnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {},

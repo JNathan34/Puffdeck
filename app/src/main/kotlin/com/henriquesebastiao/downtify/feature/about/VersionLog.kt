@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.27", "Mini player",
+        improved = "Messages and Undo now appear above the mini player or keyboard. Search and Similar results scroll clear of the controls.",
+    ),
+    VersionEntry(
         "0.11.26", "AI DJ chat",
         improved = "The AI DJ message box now sits just above the keyboard while you type and stays clear of the mini player when the keyboard closes.",
     ),

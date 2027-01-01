@@ -32,7 +32,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.*
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.feature.social.SocialViewModel
-import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
+import com.henriquesebastiao.downtify.ui.common.abovePlayerAndKeyboard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -108,14 +108,8 @@ internal fun DjContent(
             }
         }
     }) { padding ->
-        // The navigation scaffold already shortens this viewport. Reserve the overlaid
-        // player first, then apply only the keyboard overlap inside the remaining bounds.
         Column(
-            Modifier.padding(padding).fillMaxSize()
-                .padding(bottom = LocalBottomBarsInset.current)
-                .recalculateWindowInsets()
-                .navigationBarsPadding()
-                .imePadding(),
+            Modifier.padding(padding).fillMaxSize().abovePlayerAndKeyboard(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.height(3.dp).widthIn(max = 560.dp).fillMaxWidth()) {

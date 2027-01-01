@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -10,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
@@ -29,30 +29,25 @@ internal fun QueueSnackbarHost(
     val undo = stringResource(R.string.discover_undo)
     val currentUndo = rememberUpdatedState(onUndo)
     LaunchedEffect(events, host, message, undo) {
-        // A second swipe replaces the prompt immediately instead of queuing stale Undo actions.
+        // collectLatest cancels our previous prompt. Never dismiss another screen's Undo.
         events.collectLatest { event ->
             if (event is PlayerEvent.RoomNotice) {
-                host.currentSnackbarData?.dismiss()
                 host.showSnackbar(event.message, duration = SnackbarDuration.Short)
             }
             if (event is PlayerEvent.AddedToQueue) {
-                host.currentSnackbarData?.dismiss()
                 val result = host.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Short)
                 if (result == SnackbarResult.ActionPerformed) currentUndo.value(event.additionId)
             }
         }
     }
     SnackbarHost(host, modifier) { data ->
-        if (data.visuals.actionLabel == null) {
-            Snackbar(data)
-        } else {
-            Snackbar(
-                snackbarData = data,
-                shape = RoundedCornerShape(18.dp),
-                containerColor = Color(0xFF242628),
-                contentColor = Color.White,
-                actionColor = Color(0xFF52E39D),
-            )
-        }
+        val colors = MaterialTheme.colorScheme
+        Snackbar(
+            snackbarData = data,
+            shape = RoundedCornerShape(18.dp),
+            containerColor = colors.surfaceContainerHighest,
+            contentColor = colors.onSurface,
+            actionColor = colors.primary,
+        )
     }
 }

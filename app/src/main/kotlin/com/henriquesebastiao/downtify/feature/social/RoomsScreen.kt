@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.social
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyRow
@@ -100,7 +102,7 @@ internal fun RoomContent(
     artist: @Composable () -> Unit = {},
 ) {
     var panel by rememberSaveable(room?.roomId) { mutableStateOf<RoomPanel?>(null) }
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbar()
     LaunchedEffect(message) {
         if (message.isNotBlank()) {
             snackbar.showSnackbar(message)
@@ -127,7 +129,7 @@ internal fun RoomContent(
                     if (ready) artist()
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                ScreenSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
         }
     }

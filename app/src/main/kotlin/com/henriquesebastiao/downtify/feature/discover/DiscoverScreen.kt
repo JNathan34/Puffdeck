@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.discover
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -78,7 +79,7 @@ fun DiscoverRoute(
     viewModel: DiscoverViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbar()
     val resources = LocalContext.current.resources
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -124,13 +125,13 @@ fun DiscoverScreen(
     onHide: (DiscoverArtist) -> Unit,
     modifier: Modifier = Modifier,
     onPreview: (DiscoverArtist) -> Unit = {},
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { ScreenSnackbarHost(snackbarHostState) },
         topBar = {
             PageHeader(
                 title = stringResource(R.string.discover_title),

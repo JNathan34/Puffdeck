@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.search
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
+import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,7 +33,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,7 +79,7 @@ import com.henriquesebastiao.downtify.ui.common.TrackActions
 import com.henriquesebastiao.downtify.ui.common.TrackItem
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.artistSubtitle
-import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.ui.common.abovePlayerAndKeyboard
 import com.henriquesebastiao.downtify.ui.common.playlistCount
 
 data class SearchNavigation(
@@ -101,7 +102,7 @@ fun SearchRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.queryText.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val snackbar = rememberAppSnackbar()
     val resources = LocalContext.current.resources
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -189,7 +190,7 @@ fun SearchScreen(
     trackActions: TrackActions = TrackActions(),
     modifier: Modifier = Modifier,
     remote: RemoteActions = RemoteActions(),
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
@@ -203,9 +204,9 @@ fun SearchScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { ScreenSnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).abovePlayerAndKeyboard()) {
             SearchBar(
                 inputField = {
                     SearchBarDefaults.InputField(
@@ -306,7 +307,7 @@ private fun Results(
 
         else -> LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = Spacing.xl).plusBottomBars(),
+            contentPadding = PaddingValues(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
         ) {
             if (!state.isLink) {

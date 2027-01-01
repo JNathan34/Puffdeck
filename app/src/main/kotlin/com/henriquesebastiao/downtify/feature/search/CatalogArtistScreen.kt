@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.search
 
+import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -116,7 +117,7 @@ internal fun CatalogArtistScreen(
                 onBack = { if (album == null) navigation.onBack() else selectRelease(null) },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { ScreenSnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
