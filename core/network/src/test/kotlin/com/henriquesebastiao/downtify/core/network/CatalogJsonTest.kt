@@ -18,6 +18,18 @@ import org.junit.Test
 
 /** The server's song, album and queue objects, as its providers build them. */
 class CatalogJsonTest {
+    @Test fun localFilesStayOutOfTheCatalogQueue() {
+        val result = CatalogJson.resolved("url", obj("""{
+          "kind":"playlist","spotify_id":"abc",
+          "local_files":[{"position":1,"artist":"A","name":"Demo"}],
+          "tracks":[{"url":"url","song_id":"remote","name":"Second","downtify_track_order":2}]
+        }"""))
+        assertEquals("abc", result.spotifyId)
+        assertEquals(1, result.localFiles.single().position)
+        assertEquals("remote", result.tracks.single().id)
+        assertEquals(true, result.tracks.single().raw.contains("downtify_track_order"))
+    }
+
     private fun obj(json: String) = NetworkJson.parseToJsonElement(json) as JsonObject
 
     @Test

@@ -430,7 +430,7 @@ internal fun LinkHeader(
                 Text("Share " + kind.label.lowercase(), Modifier.padding(start = Spacing.sm))
             }
         }
-        if (link.tracks.size > 1) {
+        if (link.tracks.size > 1 || (link.kind == LinkKind.Playlist && link.tracks.isNotEmpty())) {
             Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(painterResource(DowntifyIcons.Play), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.search_link_play_all), modifier = Modifier.padding(start = Spacing.sm))

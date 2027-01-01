@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.3", "Bring your own tracks",
+        added = "Open a Spotify album or playlist and add original audio from your device, including tracks Spotify leaves out of shared links.",
+    ),
+    VersionEntry(
         "0.11.2", "More below Now Playing",
         added = "Scroll down for live lyrics, more songs and the story behind the artist. Tap the lyrics for the full view.",
     ),

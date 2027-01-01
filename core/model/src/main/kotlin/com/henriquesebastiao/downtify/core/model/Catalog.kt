@@ -69,6 +69,9 @@ data class ArtistProfile(
 
 enum class LinkKind { Track, Album, Playlist, Artist }
 
+/** A Spotify Local Files entry has metadata and a slot, never a downloadable id. */
+data class DeviceTrack(val position: Int, val title: String, val artist: String)
+
 /** What a pasted Spotify or YouTube Music link points at (`GET /api/url/resolve`). */
 data class ResolvedLink(
     val url: String,
@@ -79,6 +82,8 @@ data class ResolvedLink(
     val year: String,
     val tracks: List<RemoteSong>,
     val albums: List<RemoteAlbum>,
+    val spotifyId: String = "",
+    val localFiles: List<DeviceTrack> = emptyList(),
 )
 
 /** Links the server can resolve: Spotify, Deezer and YouTube (Music) tracks, albums, playlists and artists. */

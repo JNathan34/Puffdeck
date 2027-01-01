@@ -142,6 +142,15 @@ class SearchViewModel @Inject constructor(
     private val messageChannel = Channel<SearchMessage>(Channel.BUFFERED)
 
     val messages: Flow<SearchMessage> = messageChannel.receiveAsFlow()
+    val audioImport = MutableStateFlow(AudioImportState())
+
+    fun importAudio(selection: AudioSelection) {
+        if (audioImport.value.busy) return
+        viewModelScope.launch {
+            importSelection(selection, catalog, audioImport)
+            library.sync(refresh = true)
+        }
+    }
 
     private val terms = combine(query.map { it.trim() }.distinctUntilChanged(), retries) { q, _ -> q }
 

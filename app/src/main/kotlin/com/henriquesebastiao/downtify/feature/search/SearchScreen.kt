@@ -64,6 +64,7 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.RemoteAlbum
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.ResolvedLink
+import com.henriquesebastiao.downtify.core.model.LinkKind
 import com.henriquesebastiao.downtify.core.model.ServerDownloadProgress
 import com.henriquesebastiao.downtify.core.model.StreamVideo
 import com.henriquesebastiao.downtify.core.model.Track
@@ -126,6 +127,8 @@ fun SearchRoute(
         }
     }
     val remote = RemoteActions(
+        importState = viewModel.audioImport.collectAsStateWithLifecycle().value,
+        onImport = viewModel::importAudio,
         onRetry = viewModel::retry,
         onPlay = viewModel::playRemote,
         onDownload = viewModel::download,
@@ -160,6 +163,8 @@ fun SearchRoute(
 
 /** What the server's results can do. */
 data class RemoteActions(
+    val importState: AudioImportState = AudioImportState(),
+    val onImport: (AudioSelection) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onPlay: (RemoteSong, List<RemoteSong>) -> Unit = { _, _ -> },
     val onDownload: (RemoteSong) -> Unit = {},
@@ -457,6 +462,9 @@ private fun LazyListScope.linkResults(
             onDownload = { remote.onDownloadLink(link) },
             onPlay = { remote.onPlayLink(link) },
         )
+    }
+    if (link.spotifyId.isNotBlank() && link.kind in setOf(LinkKind.Album, LinkKind.Playlist)) {
+        item(key = "local:${link.spotifyId}") { LocalFilesPanel(link, remote.importState, remote.onImport) }
     }
     remoteSongs(link.tracks, state, navigation, remote)
     remoteAlbums(link.albums, state, navigation, remote)

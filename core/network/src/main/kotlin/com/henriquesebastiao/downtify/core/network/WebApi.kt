@@ -62,6 +62,15 @@ interface WebApi {
     @GET("api/url/resolve")
     suspend fun resolve(@Query("url") url: String): JsonObject
 
+    @POST("api/v1/import-audio")
+    suspend fun importAudio(
+        @Query("kind") kind: String,
+        @Query("sid") spotifyId: String,
+        @Query("position") position: Int?,
+        @Query("name") filename: String,
+        @Body audio: okhttp3.RequestBody,
+    ): JsonObject
+
     /** Tracks like one track, from YouTube Music's radio mix (`GET /api/similar/tracks`). Needs no key. */
     @GET("api/similar/tracks")
     suspend fun similarTracks(

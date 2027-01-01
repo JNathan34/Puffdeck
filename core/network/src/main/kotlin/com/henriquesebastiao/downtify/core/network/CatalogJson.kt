@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.core.network
 
 import com.henriquesebastiao.downtify.core.model.CatalogSource
+import com.henriquesebastiao.downtify.core.model.DeviceTrack
 import com.henriquesebastiao.downtify.core.model.LinkKind
 import com.henriquesebastiao.downtify.core.model.ArtistProfile
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
@@ -111,6 +112,12 @@ object CatalogJson {
         year = obj.string("year"),
         tracks = (obj["tracks"] as? JsonArray)?.let(::songs).orEmpty(),
         albums = (obj["albums"] as? JsonArray)?.let(::albums).orEmpty(),
+        spotifyId = obj.string("spotify_id"),
+        localFiles = obj.rows("local_files").mapNotNull { row ->
+            if (row !is JsonObject) return@mapNotNull null
+            val position = row.string("position").toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
+            DeviceTrack(position, row.string("name"), row.string("artist"))
+        },
     )
 
     /** `GET /api/similar/tracks`: downloadable rows under `tracks`. */

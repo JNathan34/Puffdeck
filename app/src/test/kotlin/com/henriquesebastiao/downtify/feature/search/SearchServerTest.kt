@@ -22,6 +22,18 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h914dp")
 @RunWith(AndroidJUnit4::class)
 class SearchServerTest {
+    @Test fun allLocalPlaylistOffersOriginalAudioInsteadOfAnEmptyQueue() {
+        val link = ResolvedLink(
+            "https://open.spotify.com/playlist/abc", LinkKind.Playlist, "Demos", "", "", "",
+            emptyList(), emptyList(), "abc",
+            listOf(com.henriquesebastiao.downtify.core.model.DeviceTrack(0, "My demo", "Nora Vale")),
+        )
+        show(SearchUiState(query = link.url, isLink = true, server = ServerResults.Link(link)))
+        compose.onNodeWithText("My demo").assertExists()
+        compose.onNodeWithText("Choose file").assertExists()
+        compose.onNodeWithText("Add audio from device").assertExists()
+    }
+
     @get:Rule
     val compose = createComposeRule()
 

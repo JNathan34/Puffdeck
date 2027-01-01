@@ -86,6 +86,11 @@ class CatalogRepository @Inject constructor(
         CatalogJson.resolved(url, api.resolve(url))
     }
 
+    suspend fun importAudio(link: ResolvedLink, position: Int?, name: String, body: okhttp3.RequestBody) =
+        callServer(sessions, apis, patient = true) { api ->
+            api.importAudio(link.kind.name.lowercase(), link.spotifyId, position, name, body)
+        }
+
     /**
      * The YouTube video to stream [song] from the server's cache: its own
      * when the row carries one, else the first search hit with one. Null
