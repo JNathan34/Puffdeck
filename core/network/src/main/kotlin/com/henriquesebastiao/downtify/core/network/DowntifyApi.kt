@@ -28,6 +28,9 @@ import com.henriquesebastiao.downtify.core.network.dto.ServerInfoDto
 import com.henriquesebastiao.downtify.core.network.dto.SignInRequest
 import com.henriquesebastiao.downtify.core.network.dto.AccountRequest
 import com.henriquesebastiao.downtify.core.network.dto.Approval
+import com.henriquesebastiao.downtify.core.network.dto.ResetRequest
+import com.henriquesebastiao.downtify.core.network.dto.ResetConfirmation
+import com.henriquesebastiao.downtify.core.network.dto.ResetResponse
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistAudience
@@ -54,6 +57,12 @@ interface DowntifyApi {
 
     @GET("api/auth/status")
     suspend fun authStatus(): AuthStatusDto
+
+    @POST("api/auth/password-reset/request")
+    suspend fun requestReset(@Body body: ResetRequest): ResetResponse
+
+    @POST("api/auth/password-reset/confirm")
+    suspend fun confirmReset(@Body body: ResetConfirmation): ResetResponse
 
     @POST("api/auth/signup")
     suspend fun signup(@Body body: AccountRequest): Approval

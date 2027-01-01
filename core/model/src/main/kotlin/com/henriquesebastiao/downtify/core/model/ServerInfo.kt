@@ -39,6 +39,7 @@ data class Capabilities(
     /** The app may sign in with a username and password (`POST /api/auth/token`); else it pairs with a code. */
     val passwordSignIn: Boolean = false,
     val accountRequests: Boolean = false,
+    val passwordReset: Boolean = false,
 )
 
 data class Transcoding(

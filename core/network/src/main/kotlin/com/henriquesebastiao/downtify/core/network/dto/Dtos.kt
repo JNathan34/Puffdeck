@@ -50,6 +50,7 @@ data class ServerInfoDto(
                     librarySync = c.librarySync,
                     passwordSignIn = c.passwordSignIn,
                     accountRequests = c.accountRequests,
+                    passwordReset = c.passwordReset,
                 )
             },
         )
@@ -70,6 +71,7 @@ data class CapabilitiesDto(
     @SerialName("account_requests") val accountRequests: Boolean = false,
     /** Only queried on an error. Older servers and standalone companions omit this flag. */
     val social: Boolean? = null,
+    @SerialName("password_reset") val passwordReset: Boolean = false,
 ) {
     fun toModel() = Capabilities(
         transcoding.toModel(),
@@ -81,6 +83,7 @@ data class CapabilitiesDto(
         librarySync,
         passwordSignIn,
         accountRequests,
+        passwordReset,
     )
 }
 
@@ -107,6 +110,13 @@ data class AccountRequest(
 )
 @Serializable
 data class Approval(val pending: Boolean)
+
+@Serializable
+data class ResetRequest(val email: String)
+@Serializable
+data class ResetConfirmation(val email: String, val code: String, val password: String)
+@Serializable
+data class ResetResponse(val accepted: Boolean = false, val reset: Boolean = false)
 
 @Serializable
 data class SignInResponse(

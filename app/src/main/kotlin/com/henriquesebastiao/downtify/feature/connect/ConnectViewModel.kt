@@ -47,10 +47,13 @@ sealed interface ConnectError {
     data class TooManyAttempts(val secondsLeft: Int) : ConnectError
 }
 
-enum class AccountPage { Login, Signup, Pending }
+enum class AccountPage { Login, Signup, Pending, Forgot, Verify, Changed }
 
 data class ConnectUiState(
     val page: AccountPage = AccountPage.Login,
+    val resetCode: String = "",
+    val confirmPassword: String = "",
+    val resendSeconds: Int = 0,
     val email: String = "",
     val message: String? = null,
     val step: ConnectStep = ConnectStep.Address,
@@ -67,8 +70,10 @@ data class ConnectUiState(
     /** KeyChain alias of the client certificate for mutual TLS (mTLS), when selected. */
     val clientCertificate: String? = null,
 ) {
+    val canReset: Boolean get() = !busy && validEmail && !cleartextWarning &&
+        resetCode.matches(Regex("[0-9]{6}")) && password.length in 8..256 && password == confirmPassword
     val canConnect: Boolean get() = address.isNotBlank() && !busy
-    private val validEmail: Boolean get() = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val validEmail: Boolean get() = android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val canSignIn: Boolean get() = validEmail && password.isNotEmpty() && !busy &&
         error !is ConnectError.TooManyAttempts
     val canRequest: Boolean get() = canSignIn && !cleartextWarning &&
@@ -97,6 +102,11 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     // Only in memory, and only until it's sent: the token is what the phone keeps.
     var password by mutableStateOf("")
         private set
+    var resetCode by mutableStateOf("")
+        private set
+    var confirmPassword by mutableStateOf("")
+        private set
+    private var resendTimer: Job? = null
     private var countdown: Job? = null
 
     val uiState: StateFlow<ConnectUiState> = combine(
@@ -122,6 +132,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
                 username = ""
                 password = ""
                 email = ""
+                clearReset()
                 form.value = ConnectUiState()
             }
         }
@@ -188,10 +199,71 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun changePage(page: AccountPage) {
         if (form.value.busy) return
-        email = ""
+        if (page == AccountPage.Signup || form.value.page == AccountPage.Signup) email = ""
         password = ""
         username = ""
-        form.update { it.copy(page = page, error = null, message = null) }
+        clearReset()
+        form.update { it.copy(page = page, error = null, message = null, resendSeconds = 0) }
+    }
+
+    private fun clearReset() {
+        resetCode = ""
+        confirmPassword = ""
+        resendTimer?.cancel()
+    }
+
+    fun onResetCode(value: String) {
+        resetCode = value.filter { it in '0'..'9' }.take(6)
+        clearCredentialError()
+    }
+
+    fun onConfirmPassword(value: String) {
+        confirmPassword = value
+        clearCredentialError()
+    }
+
+    fun resetPassword(resend: Boolean) {
+        val fields = form.value.copy(email = email, password = password, resetCode = resetCode, confirmPassword = confirmPassword)
+        val step = fields.step as? ConnectStep.SignIn ?: return
+        if (!step.info.capabilities.passwordReset || fields.cleartextWarning || fields.busy || !fields.validEmail) return
+        val sending = fields.page == AccountPage.Forgot || resend
+        if (fields.page != AccountPage.Forgot && fields.page != AccountPage.Verify) return
+        if (sending && fields.resendSeconds > 0 || !sending && !fields.canReset) return
+        form.update { it.copy(busy = true, error = null, message = null) }
+        viewModelScope.launch {
+            try {
+                if (sending) {
+                    check(server.requestReset(step.baseUrl, fields.email))
+                    resetCode = ""
+                    form.update { it.copy(page = AccountPage.Verify, resendSeconds = 60) }
+                    resendTimer?.cancel()
+                    resendTimer = viewModelScope.launch {
+                        for (seconds in 59 downTo 0) {
+                            delay(1000)
+                            form.update { it.copy(resendSeconds = seconds) }
+                        }
+                    }
+                } else {
+                    check(server.confirmReset(step.baseUrl, fields.email, fields.resetCode, fields.password))
+                    password = ""
+                    clearReset()
+                    form.update { it.copy(page = AccountPage.Changed, resendSeconds = 0) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val hint = when (e.httpStatus) {
+                    400 -> "Invalid or expired code. Check your email or request a new one."
+                    422 -> "Check your details and try again."
+                    429 -> "Too many attempts. Try again in 15 minutes."
+                    403, 404, 503 -> "Email recovery is unavailable. Contact the server owner."
+                    else -> "Couldn’t reach the server. Check your connection and try again."
+                }
+                form.update { it.copy(message = hint) }
+            } finally {
+                form.update { it.copy(busy = false) }
+            }
+        }
     }
 
     fun onEmailChange(value: String) {
@@ -234,6 +306,7 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
     fun backToAddress() {
         if (form.value.busy) return
         changePage(AccountPage.Login)
+        email = ""
         form.update { it.copy(step = ConnectStep.Address, error = null) }
     }
 

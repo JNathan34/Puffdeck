@@ -51,6 +51,21 @@ class SignInClientTest {
     }
 
     @Test
+    fun resetUsesEmailThenCodeAndNewPassword() = runTest {
+        val api = ApiFactory(OkHttpClient()).create(base())
+        server.enqueue(MockResponse.Builder().code(202).body("""{"accepted":true}""").build())
+        assertTrue(api.requestReset(com.henriquesebastiao.downtify.core.network.dto.ResetRequest("lee@example.com")).accepted)
+        assertEquals("/api/auth/password-reset/request", server.takeRequest().url.encodedPath)
+        server.enqueue(MockResponse.Builder().body("""{"reset":true}""").build())
+        assertTrue(api.confirmReset(com.henriquesebastiao.downtify.core.network.dto.ResetConfirmation(
+            "lee@example.com", "001234", "example password",
+        )).reset)
+        val request = server.takeRequest()
+        assertEquals("/api/auth/password-reset/confirm", request.url.encodedPath)
+        assertEquals("""{"email":"lee@example.com","code":"001234","password":"example password"}""", request.body?.utf8())
+    }
+
+    @Test
     fun `an access request returns only pending status`() = runTest {
         server.enqueue(MockResponse.Builder().code(202).body("""{"pending":true}""").build())
         val api = ApiFactory(OkHttpClient()).create(base())

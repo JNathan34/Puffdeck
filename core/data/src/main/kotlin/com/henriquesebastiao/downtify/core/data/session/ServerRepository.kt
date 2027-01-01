@@ -89,6 +89,14 @@ class ServerRepository @Inject constructor(
     suspend fun signIn(baseUrl: String, info: ServerInfo, email: String, password: String): SignInClient.Result =
         adopt(info, auth.signIn(baseUrl, email, password, deviceName()))
 
+    suspend fun requestReset(url: String, email: String) =
+        apis.create(url).requestReset(com.henriquesebastiao.downtify.core.network.dto.ResetRequest(email.trim())).accepted
+
+    suspend fun confirmReset(url: String, email: String, code: String, password: String) =
+        apis.create(url).confirmReset(
+            com.henriquesebastiao.downtify.core.network.dto.ResetConfirmation(email.trim(), code, password),
+        ).reset
+
     suspend fun requestAccess(url: String, username: String, email: String, password: String) =
         apis.create(url).signup(com.henriquesebastiao.downtify.core.network.dto.AccountRequest(username.trim(), email.trim(), password)).pending
 

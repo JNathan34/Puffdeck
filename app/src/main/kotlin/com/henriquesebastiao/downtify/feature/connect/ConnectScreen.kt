@@ -57,6 +57,8 @@ fun ConnectRoute(
         username = viewModel.username,
         password = viewModel.password,
         email = viewModel.email,
+        resetCode = viewModel.resetCode,
+        confirmPassword = viewModel.confirmPassword,
     )
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("connection", android.content.Context.MODE_PRIVATE) }
@@ -94,6 +96,9 @@ fun ConnectRoute(
         state = state,
         onPage = viewModel::changePage,
         onRequest = viewModel::request,
+        onReset = viewModel::resetPassword,
+        onResetCode = viewModel::onResetCode,
+        onConfirmPassword = viewModel::onConfirmPassword,
         onEmail = viewModel::onEmailChange,
         localNetworkDenied = localNetworkDenied,
         onAddressChange = viewModel::onAddressChange,
@@ -136,6 +141,9 @@ fun ConnectScreen(
     onPage: (AccountPage) -> Unit = {},
     onEmail: (String) -> Unit = {},
     onRequest: () -> Unit = {},
+    onReset: (Boolean) -> Unit = {},
+    onResetCode: (String) -> Unit = {},
+    onConfirmPassword: (String) -> Unit = {},
 ) {
     val page = state.page
     val step = state.step
@@ -198,6 +206,43 @@ fun ConnectScreen(
                             val signup = page == AccountPage.Signup
                             val canRequest = capabilities.accountRequests && !state.cleartextWarning
                             when (page) {
+                                AccountPage.Forgot -> {
+                                    Headline("Reset password")
+                                    Hint("Enter the email linked to your Simply Sound account.")
+                                    Entry(state.email, onEmail, "Email address", KeyboardType.Email, !busy,
+                                        autofill = ContentType.EmailAddress,
+                                        submit = { if (state.validEmail) onReset(false) })
+                                    Feedback(state)
+                                    MainAction("Send code", state.validEmail && !busy, busy) { onReset(false) }
+                                }
+                                AccountPage.Verify -> {
+                                    Headline("Check your email")
+                                    Hint("If ${state.email.trim()} is linked to an account, a code is on its way. It expires in 10 minutes.")
+                                    CompositionLocalProvider(LocalAutofillHighlightBrush provides SolidColor(Color.Transparent)) {
+                                        Entry(state.resetCode, onResetCode, "Six-digit code", KeyboardType.Number, !busy,
+                                            autofill = ContentType.SmsOtpCode)
+                                        Entry(state.password, onPasswordChange, "New password", KeyboardType.Password, !busy,
+                                            autofill = ContentType.NewPassword)
+                                        Entry(state.confirmPassword, onConfirmPassword, "Confirm password", KeyboardType.Password,
+                                            !busy, autofill = ContentType.NewPassword, submit = { if (state.canReset) onReset(false) })
+                                    }
+                                    if (state.password.length !in 8..256) Hint("Use 8 to 256 characters.")
+                                    else if (state.confirmPassword.isNotEmpty() && state.confirmPassword != state.password) {
+                                        Hint("Passwords do not match.", true)
+                                    }
+                                    Feedback(state)
+                                    MainAction("Reset password", state.canReset, busy) { onReset(false) }
+                                    TextButton({ onReset(true) }, enabled = !busy && state.resendSeconds == 0) {
+                                        Text(if (state.resendSeconds > 0) "Resend code in ${state.resendSeconds}s" else "Resend code")
+                                    }
+                                    TextButton({ onPage(AccountPage.Forgot) }, enabled = !busy) { Text("Change email") }
+                                }
+                                AccountPage.Changed -> {
+                                    Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.size(56.dp), tint = scheme.primary)
+                                    Headline("Password updated")
+                                    Hint("Log in with your new password on each of your devices.")
+                                    MainAction("Back to login", true, false) { onPage(AccountPage.Login) }
+                                }
                                 AccountPage.Pending -> {
                                     Icon(painterResource(DowntifyIcons.CheckCircle), null, Modifier.size(56.dp), tint = scheme.primary)
                                     Headline("Request sent")
@@ -232,6 +277,9 @@ fun ConnectScreen(
                                     Feedback(state)
                                     MainAction(if (signup) "Request approval" else "Log in",
                                         valid, busy, submit, if (signup) "Request approval" else stringResource(R.string.sign_in_action))
+                                    if (!signup && capabilities.passwordReset && !state.cleartextWarning) {
+                                        TextButton({ onPage(AccountPage.Forgot) }, enabled = !busy) { Text("Forgot password?") }
+                                    }
                                     if (!signup && canRequest) {
                                         OutlinedButton(
                                             onClick = { onPage(AccountPage.Signup) },

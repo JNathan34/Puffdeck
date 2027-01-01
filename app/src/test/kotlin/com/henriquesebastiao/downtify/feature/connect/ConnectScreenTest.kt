@@ -1,5 +1,8 @@
 package com.henriquesebastiao.downtify.feature.connect
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -32,6 +35,35 @@ import org.robolectric.annotation.GraphicsMode
 class ConnectScreenTest {
     @get:Rule
     val compose = createComposeRule()
+
+    private val resetServer = ConnectStep.SignIn("https://music.example.com", ServerInfo(
+        "example", "example", "Simply Sound", "3.16.1", 1, true,
+        Capabilities(passwordSignIn = true, passwordReset = true, accountRequests = true),
+    ))
+
+    @Test fun forgotPasswordOpensFromLogin() {
+        var next: AccountPage? = null
+        show(ConnectUiState(step = resetServer), onPage = { next = it })
+        compose.onNodeWithText("Forgot password?").assertIsDisplayed().performClick()
+        assertEquals(AccountPage.Forgot, next)
+    }
+
+    @Test fun newPasswordsMustMatchAndCodePreservesLeadingZeros() {
+        val fields = ConnectUiState(step = resetServer, page = AccountPage.Verify, email = "lee@example.com",
+            resetCode = "001234", password = "a password", confirmPassword = "a password", resendSeconds = 53)
+        assertTrue(fields.canReset)
+        assertTrue(!fields.copy(confirmPassword = "wrong password").canReset)
+        assertTrue(!fields.copy(resetCode = "1234").canReset)
+        show(fields)
+        compose.onNodeWithText("Reset password").assertIsEnabled().assertIsDisplayed()
+        compose.onNodeWithText("Resend code in 53s").assertIsNotEnabled()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "reset-code.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
 
     private val base = "http://192.168.1.20:8000"
 
