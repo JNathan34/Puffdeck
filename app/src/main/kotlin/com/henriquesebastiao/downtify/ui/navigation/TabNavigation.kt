@@ -6,12 +6,24 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.currentBackStackEntryAsState
 
 private const val HOME_VISIT = "homeVisit"
+
+// During the exit animation the old Back button can still receive taps aimed
+// at the avatar underneath. Only let it dismiss its own visit, never the root.
+@Composable
+internal fun NavController.backFrom(entry: NavBackStackEntry): () -> Unit = remember(this, entry) {
+    {
+        if (currentBackStackEntry === entry && previousBackStackEntry != null) {
+            popBackStack()
+        }
+    }
+}
 
 // Keep Home and its loaded feed as the Back destination. Each other tab starts
 // with a fresh entry, never the old search, library filter or a nested page.

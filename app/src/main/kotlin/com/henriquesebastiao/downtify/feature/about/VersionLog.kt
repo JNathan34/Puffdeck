@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.43", "Back to Home",
+        improved = "Fixed a blank screen when you tap your profile picture quickly after leaving AI DJ or another page.",
+    ),
+    VersionEntry(
         "0.11.42", "App icons",
         improved = "Choose a new app icon and drawer name in Appearance, or crop your own picture and name a home screen shortcut.",
     ),

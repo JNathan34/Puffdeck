@@ -131,6 +131,7 @@ import com.henriquesebastiao.downtify.feature.dj.DjScreen
 import com.henriquesebastiao.downtify.feature.dj.DjPlaybackBar
 import com.henriquesebastiao.downtify.feature.dj.DjViewModel
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
+import com.henriquesebastiao.downtify.ui.navigation.backFrom
 import com.henriquesebastiao.downtify.ui.navigation.navigateTopLevel
 import com.henriquesebastiao.downtify.ui.navigation.homePage
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
@@ -351,30 +352,35 @@ private fun AppNavHost(
             onSimilar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
             onOpenLink = { navController.navigate(SearchQueryRoute(it)) },
             onCatalogArtist = { navController.navigate(CatalogArtistRoute(it.id, it.name, it.coverUrl)) },
-            onBack = { navController.popBackStack() },
         )
-        coverPage<SearchDestination> { SearchRoute(searchNavigation, searchActions()) }
-        coverPage<SearchQueryRoute> { SearchRoute(searchNavigation, searchActions()) }
+        coverPage<SearchDestination> {
+            SearchRoute(searchNavigation.copy(onBack = navController.backFrom(it)), searchActions())
+        }
+        coverPage<SearchQueryRoute> {
+            SearchRoute(searchNavigation.copy(onBack = navController.backFrom(it)), searchActions())
+        }
         val artistNavigation = searchNavigation.copy(
             onArtist = { navController.navigate(ArtistDestination(it, savedOnly = true)) },
         )
-        composable<CatalogArtistRoute> { SearchRoute(artistNavigation, searchActions(), showArtist = true) }
+        composable<CatalogArtistRoute> {
+            SearchRoute(artistNavigation.copy(onBack = navController.backFrom(it)), searchActions(), showArtist = true)
+        }
         composable<SimilarRoute> {
-            SimilarScreenRoute(onBack = navController::popBackStack)
+            SimilarScreenRoute(onBack = navController.backFrom(it))
         }
         composable<DiscoverDestination> {
             DiscoverRoute(
-                onBack = navController::popBackStack,
+                onBack = navController.backFrom(it),
                 onOpenInSearch = { navController.navigate(SearchQueryRoute(it)) },
             )
         }
         coverPage<PodcastsDestination> {
             PodcastsRoute(
-                onBack = navController::popBackStack,
+                onBack = navController.backFrom(it),
                 onShow = { navController.navigate(ShowDestination(it)) },
             )
         }
-        coverPage<ShowDestination> { ShowRoute(onBack = navController::popBackStack) }
+        coverPage<ShowDestination> { ShowRoute(onBack = navController.backFrom(it)) }
         coverPage<LibraryDestination> {
             LibraryRoute(
                 LibraryNavigation(
@@ -388,22 +394,22 @@ private fun AppNavHost(
                 ),
             )
         }
-        composable<FriendsRoute> {
+        composable<FriendsRoute> { entry ->
             CompositionLocalProvider(
                 com.henriquesebastiao.downtify.feature.social.LocalChatCovered provides expansion.showing,
                 LocalOpenCollection provides { item ->
                 if (item.playlist) toPlaylist(item.id) else toAlbum(item.id)
             }) {
-                SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
+                SocialScreen(DrawerDestination.Friends, social, navController.backFrom(entry),
                     openProfile = { navController.navigate(ProfileRoute(it)) },
                     openRoom = { navController.navigate(RoomsRoute) { launchSingleTop = true } })
             }
         }
         composable<ProfileRoute> {
-            ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController::popBackStack)
+            ProfileScreen(it.toRoute<ProfileRoute>().peer, social, navController.backFrom(it))
         }
         composable<RoomsRoute> {
-            RoomsScreen(social, player, navController::popBackStack, onOpenPlayer,
+            RoomsScreen(social, player, navController.backFrom(it), onOpenPlayer,
                 artist = { credit ->
                     navController.navigate(CatalogArtistRoute(
                         id = credit.catalogId, name = credit.name, libraryId = credit.libraryId,
@@ -413,9 +419,9 @@ private fun AppNavHost(
                 similar = { artist, title -> navController.navigate(SimilarRoute(artist, title)) },
             )
         }
-        composable<DjRoute> {
+        composable<DjRoute> { entry ->
             currentDj.value?.let { model ->
-                DjScreen(model, navController::popBackStack, toPlaylist, social, voiceAllowed = !expansion.showing) {
+                DjScreen(model, navController.backFrom(entry), toPlaylist, social, voiceAllowed = !expansion.showing) {
                     val playback by player.state.collectAsStateWithLifecycle()
                     DjPlaybackBar(playback, expansion, onOpen = {
                         if (social.room != null) navController.navigate(RoomsRoute) { launchSingleTop = true }
@@ -426,20 +432,20 @@ private fun AppNavHost(
             }
         }
         composable<StatsRoute> {
-            ListeningStatsRoute(social, navController::popBackStack) { name, track ->
+            ListeningStatsRoute(social, navController.backFrom(it)) { name, track ->
                 navController.navigate(CatalogArtistRoute(
                     name = name, libraryId = track?.artistId.orEmpty(), songTitle = track?.displayTitle.orEmpty(),
                 ))
             }
         }
         coverPage<RecentsRoute> {
-            SocialScreen(DrawerDestination.Recents, social, navController::popBackStack) {
+            SocialScreen(DrawerDestination.Recents, social, navController.backFrom(it)) {
                 navController.navigate(routeFor(it))
             }
         }
         coverPage<DownloadsDestination> {
             DownloadsRoute(
-                onBack = navController::popBackStack,
+                onBack = navController.backFrom(it),
                 onPlay = social::play,
                 onAlbum = toAlbum,
                 onArtist = toArtist,
@@ -452,10 +458,10 @@ private fun AppNavHost(
                 },
             )
         }
-        composable<TrashDestination> { TrashScreenRoute(onBack = navController::popBackStack) }
+        composable<TrashDestination> { TrashScreenRoute(onBack = navController.backFrom(it)) }
         composable<SettingsDestination> {
             SettingsRoute(
-                onBack = navController::popBackStack,
+                onBack = navController.backFrom(it),
                 onBrowserScan = onBrowserScan,
                 onTogglePlayback = player::togglePlayPause,
                 hasMedia = player.hasMedia.collectAsStateWithLifecycle().value,
@@ -474,17 +480,17 @@ private fun AppNavHost(
         }
         composable<AboutDestination> {
             AboutRoute(
-                onBack = navController::popBackStack,
+                onBack = navController.backFrom(it),
                 onOpenLicense = { navController.navigate(LicenseDestination) },
             )
         }
-        composable<LicenseDestination> { LicenseRoute(onBack = navController::popBackStack) }
+        composable<LicenseDestination> { LicenseRoute(onBack = navController.backFrom(it)) }
         coverPage<AlbumRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(onBack = navController.backFrom(it), onArtist = toArtist, onAlbum = toAlbum)
         }
         coverPage<PlaylistRoute> {
             CollectionRoute(
-                onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum,
+                onBack = navController.backFrom(it), onArtist = toArtist, onAlbum = toAlbum,
                 inJam = social.room != null,
                 onJam = {
                     if (social.room == null) social.startRoom()
@@ -493,13 +499,13 @@ private fun AppNavHost(
             )
         }
         coverPage<LikedRoute> {
-            CollectionRoute(onBack = navController::popBackStack, onArtist = toArtist, onAlbum = toAlbum)
+            CollectionRoute(onBack = navController.backFrom(it), onArtist = toArtist, onAlbum = toAlbum)
         }
         coverPage<ArtistDestination> {
             if (it.toRoute<ArtistDestination>().savedOnly) {
-                ArtistRoute(onBack = navController::popBackStack, onAlbum = toAlbum)
+                ArtistRoute(onBack = navController.backFrom(it), onAlbum = toAlbum)
             } else {
-                SearchRoute(artistNavigation, searchActions(), showArtist = true)
+                SearchRoute(artistNavigation.copy(onBack = navController.backFrom(it)), searchActions(), showArtist = true)
             }
         }
     }
