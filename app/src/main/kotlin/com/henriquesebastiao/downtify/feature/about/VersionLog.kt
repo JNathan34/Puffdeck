@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.55", "Download preferences",
+        improved = "Manage automatic downloads for Liked songs and set an offline download speed limit in Settings → Downloads.",
+    ),
+    VersionEntry(
         "0.11.54", "Home",
         improved = "Removed the extra Your shows shortcut below Similar tracks. Podcasts is still available at the top of Home.",
     ),

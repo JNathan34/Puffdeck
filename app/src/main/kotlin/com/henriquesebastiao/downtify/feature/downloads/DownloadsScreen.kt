@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -28,7 +27,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
@@ -100,7 +98,6 @@ fun DownloadsRoute(
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     DownloadsScreen(
         state = state,
-        onKeepLiked = viewModel::setKeepLiked,
         onOpen = onOpen,
         onRemove = viewModel::remove,
         onTab = viewModel::selectTab,
@@ -123,7 +120,6 @@ fun DownloadsRoute(
 @Composable
 fun DownloadsScreen(
     state: DownloadsUiState,
-    onKeepLiked: (Boolean) -> Unit,
     onOpen: (DownloadItem) -> Unit,
     onRemove: (DownloadItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -162,33 +158,6 @@ fun DownloadsScreen(
                 return@LazyColumn
             }
             item(key = "storage") { StorageCard(state, Modifier.padding(horizontal = Spacing.screen)) }
-            item(key = "liked") {
-                val body = if (state.wifiOnly) {
-                    R.string.downloads_keep_liked_body_wifi
-                } else {
-                    R.string.downloads_keep_liked_body
-                }
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Row(
-                        Modifier.toggleable(state.keepLiked, role = Role.Switch, onValueChange = onKeepLiked)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconAvatar(DowntifyIcons.Favorite, size = 36.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.downloads_keep_liked), style = MaterialTheme.typography.titleSmall)
-                            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = state.keepLiked, onCheckedChange = null)
-                    }
-                }
-            }
             val collections = state.items
             if (collections.isEmpty()) {
                 item(key = "empty") {
@@ -552,7 +521,6 @@ private val previewState = DownloadsUiState(
     limitBytes = com.henriquesebastiao.downtify.core.data.settings.UserSettings.DEFAULT_OFFLINE_LIMIT,
     freeBytes = 7_600_000_000,
     songCount = 212,
-    keepLiked = true,
     activity = DownloadActivity.WaitingForNetwork,
     items = listOf(
         DownloadItem(PlaybackContextType.Liked, "", "", null, OfflineProgress(118, 118, 1_100_000_000, 0)),
@@ -565,7 +533,7 @@ private val previewState = DownloadsUiState(
 @Composable
 private fun DownloadsPreview() {
     DowntifyTheme {
-        DownloadsScreen(state = previewState, onKeepLiked = {}, onOpen = {}, onRemove = {})
+        DownloadsScreen(state = previewState, onOpen = {}, onRemove = {})
     }
 }
 
@@ -584,7 +552,6 @@ private fun DownloadsServerPreview() {
                 serverJobs = jobs,
                 serverSummary = ServerQueueSummary.of(jobs),
             ),
-            onKeepLiked = {},
             onOpen = {},
             onRemove = {},
         )
@@ -597,7 +564,6 @@ private fun DownloadsEmptyPreview() {
     DowntifyTheme {
         DownloadsScreen(
             state = DownloadsUiState(loading = false, limitBytes = com.henriquesebastiao.downtify.core.data.settings.UserSettings.DEFAULT_OFFLINE_LIMIT, freeBytes = 50_000_000_000),
-            onKeepLiked = {},
             onOpen = {},
             onRemove = {},
         )

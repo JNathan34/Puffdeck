@@ -130,6 +130,8 @@ fun SettingsRoute(
             onAppScale = viewModel::setAppScale,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
+            onDownloadSpeed = viewModel::setDownloadSpeed,
+            onKeepLiked = viewModel::setKeepLiked,
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
             onOfflineLimit = viewModel::setOfflineLimit,
             onChooseOfflineDirectory = { folderPicker.launch(null) },
@@ -177,6 +179,8 @@ data class SettingsActions(
     val onAppScale: (Int) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
+    val onDownloadSpeed: (Int) -> Unit = {},
+    val onKeepLiked: (Boolean) -> Unit = {},
     val onDownloadWifiOnly: (Boolean) -> Unit = {},
     val onOfflineLimit: (Long) -> Unit = {},
     val onChooseOfflineDirectory: () -> Unit = {},
@@ -200,6 +204,7 @@ private enum class SettingsDialog {
     WifiQuality,
     MobileQuality,
     Font,
+    DownloadSpeed,
     OfflineLimit,
     ReadAhead,
     StreamCache,
@@ -360,6 +365,14 @@ fun SettingsScreen(
             onDismiss = { dialog = null },
         )
 
+        SettingsDialog.DownloadSpeed -> ChoiceDialog(
+            title = stringResource(R.string.settings_download_speed),
+            options = UserSettings.DOWNLOAD_SPEEDS,
+            selected = state.settings.downloadSpeedKiB,
+            label = { downloadSpeedLabel(it) },
+            onSelect = actions.onDownloadSpeed,
+            onDismiss = { dialog = null },
+        )
         SettingsDialog.OfflineLimit -> ChoiceDialog(
             title = stringResource(R.string.settings_offline_limit),
             options = UserSettings.OFFLINE_LIMITS,
@@ -600,6 +613,13 @@ private fun playbackRows(
 )
 
 @Composable
+private fun downloadSpeedLabel(speed: Int): String = when {
+    speed == 0 -> stringResource(R.string.settings_offline_limit_none)
+    speed < 1024 -> "$speed KB/s"
+    else -> (speed / 1024).toString() + " MB/s"
+}
+
+@Composable
 private fun downloadRows(
     state: SettingsUiState,
     actions: SettingsActions,
@@ -617,6 +637,20 @@ private fun downloadRows(
             summary = stringResource(R.string.settings_download_wifi_only_body),
             icon = DowntifyIcons.Downloads,
             action = RowAction.Toggle(state.settings.downloadWifiOnly, actions.onDownloadWifiOnly),
+        ),
+        GroupedRow(
+            title = stringResource(R.string.downloads_keep_liked),
+            summary = stringResource(if (state.settings.downloadWifiOnly)
+                R.string.downloads_keep_liked_body_wifi else R.string.downloads_keep_liked_body),
+            icon = DowntifyIcons.Favorite,
+            enabled = state.keepLiked != null,
+            action = RowAction.Toggle(state.keepLiked == true, actions.onKeepLiked),
+        ),
+        GroupedRow(
+            title = stringResource(R.string.settings_download_speed),
+            summary = stringResource(R.string.settings_download_speed_summary, downloadSpeedLabel(state.settings.downloadSpeedKiB)),
+            icon = DowntifyIcons.Graphic,
+            action = RowAction.Click({ open(SettingsDialog.DownloadSpeed) }, DowntifyIcons.ChevronRight),
         ),
         GroupedRow(
             title = stringResource(R.string.settings_offline_directory),

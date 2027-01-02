@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.settings
 
+import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
@@ -36,6 +37,7 @@ data class SettingsUiState(
     val transcoding: Transcoding = Transcoding(),
     val settings: UserSettings = UserSettings(),
     val qualityOptions: List<StreamQuality> = listOf(StreamQuality.Original),
+    val keepLiked: Boolean? = null,
     val offlineUsedBytes: Long = 0,
     val offlineDirectory: String = "",
     val locationChange: OfflineLocationChange = OfflineLocationChange.Idle,
@@ -68,6 +70,7 @@ class SettingsViewModel @Inject constructor(
             transcoding = transcoding,
             settings = prefs,
             qualityOptions = qualityOptions(transcoding),
+            keepLiked = offlineState?.isKept(PlaybackContextType.Liked, ""),
             offlineUsedBytes = offlineState?.usedBytes ?: 0,
             offlineDirectory = offline.locationLabel(),
             locationChange = locationChange,
@@ -93,6 +96,8 @@ class SettingsViewModel @Inject constructor(
     fun setBottomBar(value: String) = launch { settings.setBottomBar(value) }
     fun setLibraryStart(value: LibraryTab) = launch { settings.setLibraryStart(value) }
     fun setAppScale(value: Int) = launch { settings.setAppScale(value) }
+    fun setKeepLiked(value: Boolean) = launch { offline.setKept(PlaybackContextType.Liked, "", value) }
+    fun setDownloadSpeed(value: Int) = launch { settings.setDownloadSpeed(value) }
     fun setDownloadWifiOnly(value: Boolean) = launch { settings.setDownloadWifiOnly(value) }
     fun setOfflineLimit(bytes: Long) = launch { settings.setOfflineLimit(bytes) }
     fun setOfflineDirectory(uri: String?) = launch { offline.setDirectory(uri) }

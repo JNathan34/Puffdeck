@@ -106,10 +106,9 @@ class OfflineRepository @Inject constructor(
     private val storage: OfflineStorage,
     private val sessions: SessionStore,
     private val loudness: LoudnessProfiles,
-    @StreamingClient client: OkHttpClient,
+    @StreamingClient private val client: OkHttpClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
-    private val downloader = TrackDownloader(client)
     private val dao = db.offline()
     private val locationMutex = Mutex()
 
@@ -266,7 +265,7 @@ class OfflineRepository @Inject constructor(
         val url = ServerUrls.stream(session.baseUrl, track.id, StreamQuality.Original)
         mutableProgress.value = DownloadProgress(track.id, part.length(), track.size)
         val result = try {
-            downloader.download(url, part) { bytes ->
+            TrackDownloader(client, settings.settings.first().downloadSpeedKiB).download(url, part) { bytes ->
                 mutableProgress.value = DownloadProgress(track.id, bytes, track.size)
             }
         } finally {

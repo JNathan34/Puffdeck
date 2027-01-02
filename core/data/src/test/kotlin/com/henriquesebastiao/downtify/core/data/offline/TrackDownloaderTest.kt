@@ -34,6 +34,17 @@ class TrackDownloaderTest {
     private fun url() = server.url("/api/v1/tracks/t1/stream").toString()
 
     @Test
+    fun offlineLimitPacesTransferredBytes() = runTest {
+        val body = "x".repeat(128 * 1024)
+        server.enqueue(MockResponse.Builder().code(200).body(body).build())
+        val limited = TrackDownloader(OkHttpClient(), speedKiB = 256)
+        val start = System.nanoTime()
+        assertEquals(TrackDownloader.Result.Complete(body.length.toLong()), limited.download(url(), part))
+        assertTrue(System.nanoTime() - start >= 490_000_000L)
+        assertEquals(body, part.readText())
+    }
+
+    @Test
     fun downloadsAWholeFile() = runTest {
         server.enqueue(MockResponse.Builder().code(200).body("0123456789").build())
 

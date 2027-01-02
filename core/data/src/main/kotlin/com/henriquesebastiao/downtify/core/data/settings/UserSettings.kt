@@ -54,6 +54,7 @@ data class UserSettings(
     /** Z to A, oldest first: the reverse of the sort's own order is up to the user. */
     val librarySortDescending: Boolean = librarySort.descendingByDefault,
     /** Offline copies wait for an unmetered network. */
+    val downloadSpeedKiB: Int = 0,
     val downloadWifiOnly: Boolean = true,
     /** Most bytes offline copies may take; [OfflinePlanner.UNLIMITED] for no limit. */
     val offlineLimitBytes: Long = DEFAULT_OFFLINE_LIMIT,
@@ -69,6 +70,7 @@ data class UserSettings(
         const val DEFAULT_OFFLINE_LIMIT = 10_000_000_000L
 
         /** The choices Settings offers, in bytes (decimal GB, like the system's storage screen). */
+        val DOWNLOAD_SPEEDS = listOf(0, 256, 512, 1024, 2048, 5120, 10240)
         val OFFLINE_LIMITS = listOf(1L, 2L, 4L, 8L, 10L, 16L, 32L, 64L).map { it * 1_000_000_000L } +
             OfflinePlanner.UNLIMITED
     }

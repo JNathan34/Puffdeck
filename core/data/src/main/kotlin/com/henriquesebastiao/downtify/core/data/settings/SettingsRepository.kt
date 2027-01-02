@@ -95,6 +95,7 @@ class SettingsRepository @Inject constructor(
             librarySort = sort,
             // Saved only once the user flips it; until then each sort keeps its own order.
             librarySortDescending = prefs[LIBRARY_SORT_DESCENDING] ?: sort.descendingByDefault,
+            downloadSpeedKiB = prefs[DOWNLOAD_SPEED]?.takeIf { it in UserSettings.DOWNLOAD_SPEEDS } ?: 0,
             downloadWifiOnly = prefs[DOWNLOAD_WIFI_ONLY] ?: defaults.downloadWifiOnly,
             offlineLimitBytes = prefs[OFFLINE_LIMIT] ?: defaults.offlineLimitBytes,
             offlineDirectoryUri = prefs[OFFLINE_DIRECTORY_URI],
@@ -198,6 +199,11 @@ class SettingsRepository @Inject constructor(
         change { it[LIBRARY_SORT_DESCENDING] = value }
     }
 
+    suspend fun setDownloadSpeed(value: Int) {
+        require(value in UserSettings.DOWNLOAD_SPEEDS)
+        store.edit { it[DOWNLOAD_SPEED] = value }
+    }
+
     suspend fun setDownloadWifiOnly(value: Boolean) {
         store.edit { it[DOWNLOAD_WIFI_ONLY] = value }
     }
@@ -258,6 +264,7 @@ class SettingsRepository @Inject constructor(
         val LIBRARY_SORT = stringPreferencesKey("library_sort")
         val LIBRARY_SORT_DESCENDING = booleanPreferencesKey("library_sort_descending")
         val CLIENT_ID = stringPreferencesKey("client_id")
+        val DOWNLOAD_SPEED = intPreferencesKey("download_speed_kib")
         val DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("download_wifi_only")
         val OFFLINE_LIMIT = longPreferencesKey("offline_limit_bytes")
         val OFFLINE_DIRECTORY_URI = stringPreferencesKey("offline_directory_uri")

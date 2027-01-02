@@ -44,7 +44,6 @@ data class DownloadsUiState(
     val limitBytes: Long = 0,
     val freeBytes: Long = 0,
     val songCount: Int = 0,
-    val keepLiked: Boolean = false,
     val wifiOnly: Boolean = true,
     val activity: DownloadActivity = DownloadActivity.Idle,
     val items: List<DownloadItem> = emptyList(),
@@ -83,7 +82,6 @@ class DownloadsViewModel @Inject constructor(
             limitBytes = state.limitBytes,
             freeBytes = offline.freeBytes(),
             songCount = state.files.size,
-            keepLiked = state.isKept(PlaybackContextType.Liked, ""),
             wifiOnly = state.wifiOnly,
             activity = activity,
             // Newest first, like the design; downloads still go oldest first.
@@ -101,10 +99,6 @@ class DownloadsViewModel @Inject constructor(
 
     fun selectTab(value: DownloadsTab) {
         savedState[KEY_TAB] = value.name
-    }
-
-    fun setKeepLiked(keep: Boolean) {
-        viewModelScope.launch { offline.setKept(PlaybackContextType.Liked, "", keep) }
     }
 
     fun remove(item: DownloadItem) {

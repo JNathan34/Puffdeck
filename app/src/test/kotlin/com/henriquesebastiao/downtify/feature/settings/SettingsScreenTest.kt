@@ -358,6 +358,19 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun offlineControlsUseTheCurrentLikedStateAndChooseASpeed() {
+        var liked = true
+        var speed = 0
+        show(SettingsUiState(keepLiked = true), SettingsActions(onKeepLiked = { liked = it }, onDownloadSpeed = { speed = it }))
+        compose.onNodeWithText("Downloads").performScrollTo().performClick()
+        compose.onNodeWithText("Keep Liked songs offline").performScrollTo().assertIsOn().performClick()
+        assertEquals(false, liked)
+        compose.onNodeWithText("Download speed limit").performScrollTo().performClick()
+        compose.onNodeWithText("2 MB/s").performScrollTo().performClick()
+        assertEquals(2048, speed)
+    }
+
+    @Test
     fun signingOutAsksFirst() {
         var unpaired = false
         show(actions = SettingsActions(onUnpair = { unpaired = true }))

@@ -21,8 +21,6 @@ import org.junit.Assert.assertTrue
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import org.robolectric.shadows.ShadowDialog
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -69,14 +67,13 @@ class DownloadsScreenTest {
         OfflineProgress(total = 6, downloaded = 4, bytes = 0, overLimit = 0),
     )
 
-    private fun state(keepLiked: Boolean = false, items: List<DownloadItem> = listOf(playlist, album)) =
+    private fun state(items: List<DownloadItem> = listOf(playlist, album)) =
         DownloadsUiState(
             loading = false,
             usedBytes = 2_400_000_000,
             limitBytes = 8_000_000_000,
             freeBytes = 5_600_000_000,
             songCount = 14,
-            keepLiked = keepLiked,
             activity = DownloadActivity.WaitingForNetwork,
             items = items,
         )
@@ -89,7 +86,7 @@ class DownloadsScreenTest {
         compose.setContent {
             SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
                 CompositionLocalProvider(LocalLook provides look.value) {
-                    DownloadsScreen(state(), {}, {}, {}, onTab = {})
+                    DownloadsScreen(state(), {}, {}, onTab = {})
                 }
             }
         }
@@ -108,7 +105,7 @@ class DownloadsScreenTest {
     @Test
     fun showsStorageAndEachCollectionsStatus() {
         compose.setContent {
-            DowntifyTheme { DownloadsScreen(state(), onKeepLiked = {}, onOpen = {}, onRemove = {}) }
+            DowntifyTheme { DownloadsScreen(state(), onOpen = {}, onRemove = {}) }
         }
         compose.onNodeWithText("2.4\u00A0GB used").assertExists()
         compose.onNodeWithText("of 8.0\u00A0GB limit").assertExists()
@@ -117,21 +114,18 @@ class DownloadsScreenTest {
     }
 
     @Test
-    fun togglesLikedSongsAndRemovesACollection() {
-        var keep: Boolean? = null
+    fun removesACollection() {
         var removed: DownloadItem? = null
         compose.setContent {
             DowntifyTheme {
                 DownloadsScreen(
-                    state(keepLiked = false, items = listOf(album)),
-                    onKeepLiked = { keep = it },
+                    state(items = listOf(album)),
                     onOpen = {},
                     onRemove = { removed = it },
                 )
             }
         }
-        compose.onNodeWithText("Keep Liked songs offline").assertIsOff().performClick()
-        assertEquals(true, keep)
+        compose.onNodeWithText("Keep Liked songs offline").assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Options for Glass Harbor").performClick()
         compose.onNodeWithText("Remove from this phone").performClick()
@@ -142,12 +136,11 @@ class DownloadsScreenTest {
     fun anEmptyPhoneExplainsHowToDownload() {
         compose.setContent {
             DowntifyTheme {
-                DownloadsScreen(state(keepLiked = true, items = emptyList()), onKeepLiked = {
-                }, onOpen = {}, onRemove = {})
+                DownloadsScreen(state(items = emptyList()), onOpen = {}, onRemove = {})
             }
         }
         compose.onNodeWithText("Nothing on this phone yet").assertExists()
-        compose.onNodeWithText("Keep Liked songs offline").assertIsOn()
+        compose.onNodeWithText("Keep Liked songs offline").assertDoesNotExist()
     }
 
     @Test
@@ -165,7 +158,6 @@ class DownloadsScreenTest {
                         serverJobs = jobs,
                         serverSummary = ServerQueueSummary.of(jobs),
                     ),
-                    onKeepLiked = {},
                     onOpen = {},
                     onRemove = {},
                     onTab = { tab = it },
@@ -190,7 +182,7 @@ class DownloadsScreenTest {
         val screen = mutableStateOf(empty)
         compose.setContent {
             SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
-                DownloadsScreen(screen.value, {}, {}, {}, onTab = { screen.value = screen.value.copy(tab = it) })
+                DownloadsScreen(screen.value, {}, {}, onTab = { screen.value = screen.value.copy(tab = it) })
             }
         }
         fun capture(name: String) {
@@ -228,12 +220,12 @@ class DownloadsScreenTest {
         compose.setContent {
             SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
                 CompositionLocalProvider(LocalDensity provides Density(1f, fontScale = 1.35f)) {
-                    DownloadsScreen(screen.value, { screen.value = screen.value.copy(keepLiked = it) }, {}, {})
+                    DownloadsScreen(screen.value, {}, {})
                 }
             }
         }
         compose.onNodeWithText("of 160\u00A0GB limit").assertIsDisplayed()
-        compose.onNodeWithText("Keep Liked songs offline").performClick().assertIsOn()
+        compose.onNodeWithText("Keep Liked songs offline").assertDoesNotExist()
         System.getenv("SOUND_PREVIEWS")?.let { dir ->
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
             File(dir, "phone-large-text.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -259,7 +251,7 @@ class DownloadsScreenTest {
             DowntifyTheme(groove = true, darkTheme = true) {
                 DownloadsScreen(
                     state().copy(tab = DownloadsTab.Server, serverJobs = completed),
-                    onKeepLiked = {}, onOpen = {}, onRemove = {}, library = library,
+                    onOpen = {}, onRemove = {}, library = library,
                     onPlay = { played = it.id }, onAlbum = { destination = it }, onArtist = { destination = it },
                 )
             }
@@ -303,7 +295,7 @@ class DownloadsScreenTest {
             DowntifyTheme {
                 DownloadsScreen(
                     state().copy(tab = DownloadsTab.Server, serverJobs = jobs.value),
-                    onKeepLiked = {}, onOpen = {}, onRemove = {}, library = snapshot.value,
+                    onOpen = {}, onRemove = {}, library = snapshot.value,
                     onPlay = { played = it.id }, onRefresh = { snapshot.value = LibrarySnapshot(songs) },
                 )
             }
@@ -334,7 +326,7 @@ class DownloadsScreenTest {
         var back = 0
         compose.setContent {
             DowntifyTheme {
-                DownloadsScreen(state(), onKeepLiked = {}, onOpen = {}, onRemove = {}, onBack = { back++ })
+                DownloadsScreen(state(), onOpen = {}, onRemove = {}, onBack = { back++ })
             }
         }
         compose.onNodeWithContentDescription("Back").performClick()

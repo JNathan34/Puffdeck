@@ -326,6 +326,8 @@
     <string name="settings_downloads">Downloads</string>
     <string name="settings_server_version" translatable="false">Simply Sound %1$s</string>
     <string name="settings_signed_in_as">Signed in as %1$s</string>
+    <string name="settings_download_speed">Download speed limit</string>
+    <string name="settings_download_speed_summary">%1$s · Applies from the next offline track</string>
     <string name="settings_download_wifi_only">Download on Wi-Fi only</string>
     <string name="settings_download_wifi_only_body">Offline copies wait for Wi-Fi</string>
     <string name="settings_offline_limit">Offline storage limit</string>

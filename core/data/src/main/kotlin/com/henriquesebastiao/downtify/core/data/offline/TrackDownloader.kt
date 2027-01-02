@@ -9,6 +9,7 @@ import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -16,7 +17,7 @@ import okhttp3.Request
 import okhttp3.Response
 
 /** Downloads one file, resuming its partial target with an HTTP Range request. */
-class TrackDownloader(private val client: OkHttpClient) {
+class TrackDownloader(private val client: OkHttpClient, private val speedKiB: Int = 0) {
 
     sealed interface Result {
         data class Complete(val bytes: Long, val etag: String? = null) : Result
@@ -90,11 +91,18 @@ class TrackDownloader(private val client: OkHttpClient) {
     private suspend fun copy(input: InputStream, out: OutputStream, from: Long, onProgress: (Long) -> Unit): Long {
         val buffer = ByteArray(BUFFER_BYTES)
         var written = from
+        val started = System.nanoTime()
         var read = input.read(buffer)
         while (read >= 0) {
             currentCoroutineContext().ensureActive()
             out.write(buffer, 0, read)
             written += read
+            if (speedKiB > 0) {
+                // Pace only the bytes transferred in this request, excluding any resumed prefix.
+                val targetMs = (written - from) * 1000L / (speedKiB * 1024L)
+                val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+                if (targetMs > elapsedMs) delay(targetMs - elapsedMs)
+            }
             onProgress(written)
             read = input.read(buffer)
         }
