@@ -73,8 +73,8 @@ fun PageHeader(
         },
         expandedHeight = HEADER_HEIGHT,
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
         ),
         scrollBehavior = scrollBehavior,
         modifier = modifier,

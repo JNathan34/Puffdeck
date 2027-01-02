@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.50", "Edge-to-edge backgrounds",
+        improved = "Your wallpaper now continues behind the title and status bar on AI DJ, Downloads and other pages, even as you scroll.",
+    ),
+    VersionEntry(
         "0.11.49", "Match local music",
         improved = "Open a Spotify playlist link and tap Find on this phone. Review matching local songs together and import them in playlist order.",
     ),

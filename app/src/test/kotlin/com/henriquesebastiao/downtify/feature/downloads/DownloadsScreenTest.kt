@@ -14,6 +14,10 @@ import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
 import com.henriquesebastiao.downtify.feature.settings.SoundTheme
 import androidx.compose.runtime.mutableStateOf
+import com.henriquesebastiao.downtify.core.data.settings.Backdrop
+import com.henriquesebastiao.downtify.core.data.settings.Look
+import com.henriquesebastiao.downtify.feature.settings.LocalLook
+import org.junit.Assert.assertTrue
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import org.robolectric.shadows.ShadowDialog
@@ -76,6 +80,30 @@ class DownloadsScreenTest {
             activity = DownloadActivity.WaitingForNetwork,
             items = items,
         )
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun wallpaperShowsThroughTheHeader() {
+        val look = mutableStateOf(Look(backdrop = Backdrop.Solid))
+        compose.setContent {
+            SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
+                CompositionLocalProvider(LocalLook provides look.value) {
+                    DownloadsScreen(state(), {}, {}, {}, onTab = {})
+                }
+            }
+        }
+        val before = compose.onRoot().captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        compose.runOnIdle {
+            look.value = Look(backdrop = Backdrop.Stars, secondary = 0x9966ff, strength = 100, speed = 0)
+        }
+        val after = compose.onRoot().captureToImage().asAndroidBitmap()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            File(dir, "downloads-stars.png").outputStream().use { after.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        // Sample the empty end of the header, above the tabs and away from title text.
+        assertTrue((300..345).count { before.getPixel(it, 32) != after.getPixel(it, 32) } > 30)
+    }
 
     @Test
     fun showsStorageAndEachCollectionsStatus() {
