@@ -370,7 +370,9 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_library_start">Library opens on</string>
     <string name="settings_scale">App scale</string>
-    <string name="settings_app">App</string>
+    <string name="settings_personal">Personal</string>
+    <string name="settings_listening">Listening</string>
+    <string name="settings_app_server">App &amp; server</string>
     <string name="settings_updates">Updates</string>
     <string name="settings_advanced">Advanced</string>
     <string name="settings_theme">Theme</string>

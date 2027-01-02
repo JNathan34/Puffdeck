@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -510,26 +511,43 @@ private fun SettingsIndex(state: SettingsUiState, onOpenAbout: () -> Unit, open:
         action = RowAction.Click({ open(label) }, DowntifyIcons.ChevronRight),
     )
 
+    @Composable
+    fun section(title: Int) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = Spacing.screen + Spacing.md, top = Spacing.sm)
+                .semantics { heading() },
+        )
+    }
+
+    section(R.string.settings_personal)
     GroupedList(
         listOf(
             page(
                 R.string.settings_account, DowntifyIcons.Person,
                 state.username.asHandle().ifBlank { stringResource(R.string.settings_account_summary) },
             ),
-            page(R.string.settings_devices, R.drawable.output_glasses, stringResource(R.string.settings_devices_summary)),
             page(R.string.settings_appearance, DowntifyIcons.Palette, stringResource(R.string.settings_appearance_summary)),
-            page(R.string.settings_playback, DowntifyIcons.Graphic, stringResource(R.string.settings_playback_summary)),
             page(R.string.settings_ai, R.drawable.ic_dj, stringResource(R.string.settings_ai_summary)),
+        ),
+    )
+    section(R.string.settings_listening)
+    GroupedList(
+        listOf(
+            page(R.string.settings_playback, DowntifyIcons.Graphic, stringResource(R.string.settings_playback_summary)),
+            page(R.string.settings_devices, R.drawable.output_glasses, stringResource(R.string.settings_devices_summary)),
             page(R.string.settings_downloads, DowntifyIcons.Downloads, stringResource(R.string.settings_downloads_summary)),
+        ),
+    )
+    section(R.string.settings_app_server)
+    GroupedList(
+        listOf(
             page(
                 R.string.settings_server, DowntifyIcons.Server,
                 state.serverName.ifBlank { state.address }.ifBlank { stringResource(R.string.settings_server_summary) },
             ),
-        ),
-    )
-    GroupTitle(stringResource(R.string.settings_app))
-    GroupedList(
-        listOf(
             page(R.string.settings_updates, DowntifyIcons.Refresh, stringResource(R.string.settings_updates_summary)),
             GroupedRow(
                 title = stringResource(R.string.settings_about_entry),

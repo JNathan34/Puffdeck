@@ -91,7 +91,12 @@ class SettingsScreenTest {
     @Test
     fun everySettingsPageHasASummaryBeforeAccountDetailsLoad() {
         show()
-        compose.onNodeWithText("App").assertExists()
+        val order = listOf(
+            "Personal", "Account", "Appearance", "AI",
+            "Listening", "Playback", "Devices", "Downloads",
+            "App & server", "Server", "Updates", "About Simply Sound",
+        ).map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
+        org.junit.Assert.assertTrue(order.zipWithNext().all { (a, b) -> a < b })
         listOf(
             "Account" to "Profile and sign-in",
             "Devices" to "Glasses, audio and PC sign-in",

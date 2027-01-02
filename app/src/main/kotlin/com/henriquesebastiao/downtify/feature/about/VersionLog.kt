@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.66", "A tidier Settings page",
+        improved = "Find preferences in three groups: Personal, Listening, and App & server.",
+    ),
+    VersionEntry(
         "0.11.65", "Arrange your bottom bar",
         improved = "Drag shortcuts between your bar and available buttons, reorder them and save a layout with one to five buttons.",
     ),
