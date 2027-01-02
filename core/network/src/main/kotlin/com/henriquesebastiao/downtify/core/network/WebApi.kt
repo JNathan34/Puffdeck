@@ -99,8 +99,17 @@ interface WebApi {
     @POST("api/download/batch")
     suspend fun downloadBatch(@Body body: JsonObject): Response<Unit>
 
+    @GET("api/me/storage")
+    suspend fun accountStorage(): AccountStorage
+
+    @POST("api/download/batch")
+    suspend fun retryBatch(
+        @retrofit2.http.Tag session: com.henriquesebastiao.downtify.core.network.session.Session,
+        @Body body: JsonObject,
+    ): Response<Unit>
+
     @GET("api/queue")
-    suspend fun queue(): JsonArray
+    suspend fun queue(@Query("mine") mine: Boolean = true): JsonArray
 
     @GET("api/podcasts/shows")
     suspend fun podcastShows(): List<PodcastShowDto>
@@ -137,4 +146,13 @@ data class PlaylistStats(
     val fans: Long? = null,
     val duration: Long? = null,
     @kotlinx.serialization.SerialName("nb_tracks") val songs: Int? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class AccountStorage(
+    val used: Long,
+    val limit: Long?,
+    val unlimited: Boolean,
+    val source: String,
+    val exceeded: Boolean,
 )

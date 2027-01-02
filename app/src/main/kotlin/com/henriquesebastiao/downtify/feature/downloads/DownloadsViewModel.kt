@@ -17,6 +17,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import com.henriquesebastiao.downtify.core.network.AccountStorage
+import com.henriquesebastiao.downtify.core.data.ServerResult
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -37,7 +41,15 @@ data class DownloadItem(
 
 enum class DownloadsTab { Phone, Server }
 
+data class ServerPanel(
+    val storage: AccountStorage? = null,
+    val loading: Boolean = true,
+    val retrying: Set<String> = emptySet(),
+    val notice: String = "",
+)
+
 data class DownloadsUiState(
+    val panel: ServerPanel = ServerPanel(),
     val loading: Boolean = true,
     val tab: DownloadsTab = DownloadsTab.Phone,
     val usedBytes: Long = 0,
@@ -65,6 +77,37 @@ class DownloadsViewModel @Inject constructor(
 
     fun refreshLibrary() = sync.requestSync(refresh = true)
 
+    private val panel = MutableStateFlow(ServerPanel())
+
+    suspend fun loadStorage() {
+        panel.update { it.copy(loading = true) }
+        val usage = queue.storage()
+        panel.update { it.copy(storage = usage, loading = false) }
+    }
+
+    fun retry(ids: Set<String>) {
+        if (ids.isEmpty() || panel.value.retrying.isNotEmpty()) return
+        panel.update { it.copy(retrying = ids, notice = "") }
+        viewModelScope.launch {
+            try {
+                val message = when (val result = queue.retry(ids)) {
+                    is ServerResult.Ok -> when (result.value) {
+                        0 -> "These downloads are no longer waiting for a retry."
+                        1 -> "Retry requested for one download."
+                        else -> "Retry requested for " + result.value + " downloads."
+                    }
+                    is ServerResult.Failed -> if (result.status == 507) "The server reported a storage limit. Check available space."
+                        else "The server couldn’t restart these downloads."
+                    ServerResult.Unreachable -> "Can’t reach the server. Try again when connected."
+                }
+                panel.update { it.copy(notice = message) }
+                loadStorage()
+            } finally {
+                panel.update { it.copy(retrying = emptySet()) }
+            }
+        }
+    }
+
     private val tab = savedState.getStateFlow(KEY_TAB, DownloadsTab.Phone.name)
 
     val uiState: StateFlow<DownloadsUiState> = combine(
@@ -72,8 +115,10 @@ class DownloadsViewModel @Inject constructor(
         offline.activity.onStart { emit(DownloadActivity.Idle) },
         queue.jobs,
         tab,
-    ) { state, activity, jobs, tab ->
+        panel,
+    ) { state, activity, jobs, tab, panel ->
         DownloadsUiState(
+            panel = panel,
             loading = false,
             tab = DownloadsTab.entries.firstOrNull { it.name == tab } ?: DownloadsTab.Phone,
             serverJobs = jobs.values.sortedBy { STATUS_ORDER.indexOf(it.status) },

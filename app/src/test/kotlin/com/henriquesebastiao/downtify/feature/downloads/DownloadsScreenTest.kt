@@ -179,10 +179,11 @@ class DownloadsScreenTest {
     @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
     fun phoneAndServerAtPhoneWidth() {
         val empty = state(items = emptyList()).copy(usedBytes = 0, songCount = 0, limitBytes = UserSettings.DEFAULT_OFFLINE_LIMIT)
+        var retried = emptySet<String>()
         val screen = mutableStateOf(empty)
         compose.setContent {
             SoundTheme(UserSettings(theme = ThemeMode.Dark)) {
-                DownloadsScreen(screen.value, {}, {}, onTab = { screen.value = screen.value.copy(tab = it) })
+                DownloadsScreen(screen.value, {}, {}, onRetry = { retried = it }, onTab = { screen.value = screen.value.copy(tab = it) })
             }
         }
         fun capture(name: String) {
@@ -201,9 +202,23 @@ class DownloadsScreenTest {
             ServerJob("3", "The Long Way Home", "Mira Lane", "", "", ServerJobStatus.Error, 0f, "No match", null),
         ) + completed
         screen.value = state().copy(tab = DownloadsTab.Server, limitBytes = empty.limitBytes,
+            panel = ServerPanel(com.henriquesebastiao.downtify.core.network.AccountStorage(
+                7L * 1024 * 1024 * 1024, null, true, "admin", false), loading = false),
             serverJobs = jobs, serverSummary = ServerQueueSummary.of(jobs))
         compose.onNodeWithText("Harbor Song").assertIsDisplayed()
         compose.onNodeWithText(songs.last().title).assertIsDisplayed()
+        compose.onNodeWithText("Administrator · Unlimited server storage").assertIsDisplayed()
+        compose.onNodeWithText("7.0\u00A0GB used").assertIsDisplayed()
+        compose.onNodeWithText("Retry").performClick()
+        assertEquals(setOf("3"), retried)
+        retried = emptySet()
+        compose.onNodeWithText("Retry failed").performClick()
+        assertEquals(setOf("3"), retried)
+        capture("server-admin")
+        screen.value = screen.value.copy(panel = ServerPanel(
+            com.henriquesebastiao.downtify.core.network.AccountStorage(
+                2L * 1024 * 1024 * 1024, 5L * 1024 * 1024 * 1024, false, "default", false), loading = false))
+        compose.onNodeWithText("of 5.0\u00A0GB limit").assertIsDisplayed()
         capture("queue")
         compose.onNodeWithText("On this phone").performClick().assertIsSelected()
         compose.onNodeWithText("Offline collections").assertIsDisplayed()

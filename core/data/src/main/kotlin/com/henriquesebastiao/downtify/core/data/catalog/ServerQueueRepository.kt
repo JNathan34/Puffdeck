@@ -1,6 +1,13 @@
 package com.henriquesebastiao.downtify.core.data.catalog
 
 import android.util.Log
+import com.henriquesebastiao.downtify.core.data.ServerResult
+import com.henriquesebastiao.downtify.core.data.callServer
+import com.henriquesebastiao.downtify.core.network.AccountStorage
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import com.henriquesebastiao.downtify.core.model.ServerJob
 import com.henriquesebastiao.downtify.core.model.ServerJobStatus
 import com.henriquesebastiao.downtify.core.model.ServerQueueSummary
@@ -19,8 +26,7 @@ import retrofit2.HttpException
 
 /**
  * The server's download queue (`GET /api/queue`), kept fresh by the
- * WebSocket's progress messages while the app is open. Read-only: a device
- * may queue downloads but not clear or cancel them.
+ * WebSocket's progress messages. Only retry the signed-in account's failures.
  */
 @Singleton
 class ServerQueueRepository @Inject constructor(private val sessions: SessionStore, private val apis: ApiFactory) {
@@ -34,13 +40,44 @@ class ServerQueueRepository @Inject constructor(private val sessions: SessionSto
     suspend fun refresh() {
         val session = sessions.current ?: return
         try {
-            val rows = CatalogJson.jobs(apis.createWeb(session.baseUrl).queue())
-            state.value = rows.associateBy { it.songId }
+            val rows = personal(apis.createWeb(session.baseUrl).queue(), session.accountId)
+            if (sessions.current == session) state.value = CatalogJson.jobs(rows).associateBy { it.songId }
         } catch (e: IOException) {
             Log.d(TAG, "Queue not refreshed", e)
         } catch (e: HttpException) {
             Log.d(TAG, "Queue refused: ${e.code()}")
         }
+    }
+
+    // Older servers return every user's queue to administrators.
+    internal fun personal(rows: JsonArray, accountId: Long) = JsonArray(rows.filter { row ->
+        val users = (row as? JsonObject)?.get("user_ids") as? JsonArray
+        users == null || users.any { (it as? JsonPrimitive)?.longOrNull == accountId }
+    })
+
+    suspend fun storage(): AccountStorage? {
+        val session = sessions.current ?: return null
+        val result = callServer(sessions, apis) { it.accountStorage() }
+        return (result as? ServerResult.Ok)?.value?.takeIf { sessions.current == session }
+    }
+
+    suspend fun retry(ids: Set<String>): ServerResult<Int> {
+        val session = sessions.current ?: return ServerResult.Unreachable
+        val result = callServer(sessions, apis) { api ->
+            val rows = personal(api.queue(), session.accountId)
+            val songs = rows.mapNotNull { element ->
+                val row = element as? JsonObject ?: return@mapNotNull null
+                val job = CatalogJson.job(row) ?: return@mapNotNull null
+                if (job.songId !in ids || job.status != ServerJobStatus.Error) return@mapNotNull null
+                (row["song"] as? JsonObject)?.let(CatalogJson::song)
+            }.distinctBy { it.id }
+            if (songs.isEmpty() || sessions.current != session) return@callServer 0
+            val response = api.retryBatch(session, CatalogJson.batch(songs, null))
+            if (!response.isSuccessful) throw HttpException(response)
+            songs.size
+        }
+        if (sessions.current == session) refresh()
+        return result
     }
 
     /** Applies a WebSocket message; true when the whole queue should be fetched again. */
@@ -50,15 +87,17 @@ class ServerQueueRepository @Inject constructor(private val sessions: SessionSto
             state.update { jobs ->
                 val previous = jobs[event.job.songId]
                 known = previous != null
+                // Admin sockets also receive other users’ events. Verify new jobs via GET first.
+                if (previous == null) return@update jobs
                 // Keep the queue row's details; the message carries status and progress.
-                val merged = previous?.copy(
+                val merged = previous.copy(
                     status = event.job.status,
                     progress = event.job.progress,
                     message = event.job.message,
                     filename = event.job.filename.ifBlank {
                         if (event.job.status == ServerJobStatus.Done) previous.filename else ""
                     },
-                ) ?: event.job
+                )
                 jobs + (event.job.songId to merged)
             }
             !known

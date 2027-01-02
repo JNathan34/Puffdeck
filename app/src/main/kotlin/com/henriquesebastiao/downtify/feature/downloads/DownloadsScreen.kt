@@ -28,6 +28,8 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
@@ -95,6 +97,11 @@ fun DownloadsRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
+    if (state.tab == DownloadsTab.Server) {
+        LaunchedEffect(state.serverJobs.count { it.status == ServerJobStatus.Done }) {
+            viewModel.loadStorage()
+        }
+    }
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     DownloadsScreen(
         state = state,
@@ -104,6 +111,7 @@ fun DownloadsRoute(
         library = library,
         syncStatus = syncStatus,
         onRefresh = viewModel::refreshLibrary,
+        onRetry = viewModel::retry,
         onPlay = onPlay,
         onArtist = onArtist,
         onAlbum = onAlbum,
@@ -130,6 +138,7 @@ fun DownloadsScreen(
     onAlbum: (String) -> Unit = {},
     onArtist: (String) -> Unit = {},
     onTab: (DownloadsTab) -> Unit = {},
+    onRetry: (Set<String>) -> Unit = {},
     onBack: () -> Unit = {},
 ) {
     var selectedId by rememberSaveable(state.tab) { mutableStateOf<String?>(null) }
@@ -154,7 +163,7 @@ fun DownloadsScreen(
         ) {
             item(key = "tabs") { Tabs(state.tab, onTab) }
             if (state.tab == DownloadsTab.Server) {
-                serverTab(state) { selectedId = it.songId }
+                serverTab(state, onRetry) { selectedId = it.songId }
                 return@LazyColumn
             }
             item(key = "storage") { StorageCard(state, Modifier.padding(horizontal = Spacing.screen)) }
@@ -239,7 +248,33 @@ private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
     )
 }
 
-private fun LazyListScope.serverTab(state: DownloadsUiState, open: (ServerJob) -> Unit) {
+private fun LazyListScope.serverTab(state: DownloadsUiState, retry: (Set<String>) -> Unit, open: (ServerJob) -> Unit) {
+    val failed = state.serverJobs.filter { it.status == ServerJobStatus.Error }.map { it.songId }.toSet()
+    val panel = state.panel
+    item(key = "account-storage") {
+        val usage = panel.storage
+        val inset = Modifier.padding(horizontal = Spacing.screen)
+        if (usage != null) {
+            StorageCard(state.copy(usedBytes = usage.used, limitBytes = usage.limit ?: OfflinePlanner.UNLIMITED,
+                freeBytes = ((usage.limit ?: 0L) - usage.used).coerceAtLeast(0L)), inset, server = true)
+        } else if (panel.loading) {
+            LinearProgressIndicator(modifier = inset.fillMaxWidth())
+        } else {
+            Text("Server usage unavailable", modifier = inset.padding(vertical = 10.dp))
+        }
+    }
+    if (failed.isNotEmpty()) item(key = "retry-errors") {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Failed (" + failed.size + ")", style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = { retry(failed) }, enabled = panel.retrying.isEmpty()) {
+                Text(if (panel.retrying.isEmpty()) "Retry failed" else "Retrying…")
+            }
+        }
+    }
+    if (panel.notice.isNotBlank()) item(key = "retry-result") {
+        Text(panel.notice, Modifier.padding(horizontal = Spacing.screen), style = MaterialTheme.typography.bodySmall)
+    }
     if (state.serverJobs.isEmpty()) {
         item(key = "server-empty") {
             EmptyState(
@@ -261,13 +296,15 @@ private fun LazyListScope.serverTab(state: DownloadsUiState, open: (ServerJob) -
             )
         }
     }
-    items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) { open(job) } }
+    items(state.serverJobs, key = { "job:${it.songId}" }) { job ->
+        ServerJobRow(job, panel.retrying.isEmpty(), { retry(setOf(job.songId)) }) { open(job) }
+    }
 }
 
 /** A song the server is fetching: its progress as a wavy bar (a long wait), its place in line. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ServerJobRow(job: ServerJob, open: () -> Unit) {
+private fun ServerJobRow(job: ServerJob, enabled: Boolean, retry: () -> Unit, open: () -> Unit) {
     MediaListItem(
         title = job.title,
         subtitle = listOf(job.artist, jobStatus(job)).filter { it.isNotBlank() }.joinToString(" · "),
@@ -301,6 +338,9 @@ private fun ServerJobRow(job: ServerJob, open: () -> Unit) {
             null
         },
         trailing = when {
+            job.status == ServerJobStatus.Error -> {
+                { TextButton(onClick = retry, enabled = enabled) { Text("Retry") } }
+            }
             job.status == ServerJobStatus.Done -> {
                 {
                     Icon(
@@ -337,16 +377,30 @@ internal fun jobStatus(job: ServerJob): String = when (job.status) {
     }
 }
 
+// Match the server’s binary quota units. Phone storage uses decimal units.
+private fun serverBytes(bytes: Long): String {
+    val units = listOf("B", "KB", "MB", "GB", "TB", "PB")
+    var value = bytes.coerceAtLeast(0L).toDouble()
+    var index = 0
+    while (value >= 1024 && index < units.lastIndex) {
+        value /= 1024
+        index++
+    }
+    val digits = if (index == 0 || value >= 100) "%.0f" else "%.1f"
+    return String.format(java.util.Locale.ROOT, digits, value) + "\u00a0" + units[index]
+}
+
 /** Keep usage and limit together, wrapping the limit as a unit at larger text sizes. */
 @Composable
-private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) {
+private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier, server: Boolean = false) {
     val unlimited = state.limitBytes == OfflinePlanner.UNLIMITED
     val capacity = if (unlimited) state.usedBytes + state.freeBytes else state.limitBytes
     val fraction = if (capacity > 0) (state.usedBytes.toFloat() / capacity).coerceIn(0f, 1f) else 0f
-    val a11y = stringResource(R.string.downloads_storage_a11y)
-    val used = formatBytes(state.usedBytes)
-    val limit = formatBytes(state.limitBytes)
-    val free = formatBytes(state.freeBytes)
+    val a11y = if (server) "Server storage used" else stringResource(R.string.downloads_storage_a11y)
+    fun bytes(value: Long) = if (server) serverBytes(value) else formatBytes(value)
+    val used = bytes(state.usedBytes)
+    val limit = bytes(state.limitBytes)
+    val free = bytes(state.freeBytes)
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -362,13 +416,14 @@ private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) 
                     modifier = Modifier.alignByBaseline(),
                 )
                 Text(
-                    if (unlimited) AnnotatedString(stringResource(R.string.downloads_no_limit))
+                    if (server && unlimited) AnnotatedString("")
+                    else if (unlimited) AnnotatedString(stringResource(R.string.downloads_no_limit))
                     else withDataValues(stringResource(R.string.downloads_of_limit, limit), limit),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.alignByBaseline().alpha(MUTED_ALPHA),
                 )
             }
-            LinearProgressIndicator(
+            if (!server || !unlimited) LinearProgressIndicator(
                 progress = { fraction },
                 color = scheme.primary,
                 trackColor = scheme.onPrimaryContainer.copy(alpha = TRACK_ALPHA),
@@ -377,7 +432,11 @@ private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier) 
                 modifier = Modifier.fillMaxWidth().height(6.dp).semantics { contentDescription = a11y },
             )
             Text(
-                withDataValues(
+                if (server) AnnotatedString(when {
+                    state.panel.storage?.source == "admin" -> "Administrator · Unlimited server storage"
+                    unlimited -> "Unlimited server storage"
+                    else -> "$free remaining on your account"
+                }) else withDataValues(
                     pluralStringResource(R.plurals.downloads_storage_body, state.songCount, state.songCount, free),
                     free,
                 ),
