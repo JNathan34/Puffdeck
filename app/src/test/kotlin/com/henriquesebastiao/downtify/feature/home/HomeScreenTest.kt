@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.home
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
@@ -114,6 +116,44 @@ class HomeScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w320dp-h640dp")
     fun compactHeaderFitsAllFourLabels() = checkHeader(4)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w674dp-h842dp-mdpi")
+    fun weeklyColumnsFitFold() = checkWeekly(true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun weeklyColumnsScrollOnPhone() = checkWeekly(false)
+
+    private fun checkWeekly(wide: Boolean) {
+        val title = "A very long title that must stop before the next column begins"
+        val songs = PreviewData.tracks.take(6).toMutableList()
+        songs[0] = songs.first().copy(title = title)
+        show(state.copy(jumpBackIn = emptyList(), recentlyAdded = emptyList(), weekly = songs))
+        val first = compose.onNodeWithText("01").assertIsDisplayed().getBoundsInRoot()
+        val label = compose.onNodeWithText(title).getBoundsInRoot()
+        val width = compose.onRoot().getBoundsInRoot().right
+        assertTrue(first.left >= 15.dp)
+        assertTrue(label.right < width)
+        if (wide) {
+            val fourth = compose.onNodeWithText("04").assertIsDisplayed().getBoundsInRoot()
+            assertTrue(label.right < fourth.left)
+            assertEquals(first.top, fourth.top)
+            compose.onNodeWithText("06").assertIsDisplayed()
+        } else {
+            compose.onNodeWithText(title).performTouchInput { swipeLeft() }
+            compose.waitForIdle()
+            compose.onNodeWithText("06").assertIsDisplayed()
+        }
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val file = java.io.File(dir, if (wide) "fold.png" else "phone.png")
+            file.parentFile?.mkdirs()
+            file.outputStream().use {
+                compose.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
 
     private fun checkHeader(gap: Int = 8) {
         show(state.copy(showPodcasts = true))

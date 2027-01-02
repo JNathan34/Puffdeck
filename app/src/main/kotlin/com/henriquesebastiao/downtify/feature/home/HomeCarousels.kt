@@ -142,23 +142,33 @@ internal fun LazyListScope.homeShelves(
     }
     if (state.weekly.isNotEmpty()) item(key = "week") {
         val covers = LocalCoverUrls.current
-        HomeCarousel(stringResource(R.string.home_week)) {
-            val rows = if (state.weekly.size == 4) 2 else 3
-            itemsIndexed(state.weekly.chunked(rows)) { group, songs ->
-                Column(Modifier.widthIn(max = 340.dp).fillParentMaxWidth(.81f)) {
-                    songs.forEachIndexed { index, song ->
-                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
-                            .clickable(role = Role.Button) { weekly(song) }.padding(vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text((group * rows + index + 1).toString().padStart(2, '0'),
-                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                            Artwork(covers.track(song.id), null, Modifier.size(54.dp), shape = DowntifyShape.ArtworkThumb,
-                                placeholderIcon = DowntifyIcons.Song)
-                            Column(Modifier.weight(1f)) {
-                                Text(song.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium)
-                                Text(song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Measure against the shelf viewport. A lazy item's forced parent fraction
+            // can exceed a widthIn cap and draw outside the space the row reserves.
+            val available = maxWidth - Spacing.screen * 2
+            val columnWidth = when {
+                state.weekly.size <= 3 -> available
+                available >= 560.dp -> (available - Spacing.sm) / 2
+                else -> available * .81f
+            }
+            HomeCarousel(stringResource(R.string.home_week)) {
+                val rows = if (state.weekly.size == 4) 2 else 3
+                itemsIndexed(state.weekly.chunked(rows)) { group, songs ->
+                    Column(Modifier.width(columnWidth)) {
+                        songs.forEachIndexed { index, song ->
+                            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+                                .clickable(role = Role.Button) { weekly(song) }.padding(vertical = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text((group * rows + index + 1).toString().padStart(2, '0'),
+                                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                Artwork(covers.track(song.id), null, Modifier.size(54.dp), shape = DowntifyShape.ArtworkThumb,
+                                    placeholderIcon = DowntifyIcons.Song)
+                                Column(Modifier.weight(1f)) {
+                                    Text(song.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.titleMedium)
+                                    Text(song.displayArtist, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                     }

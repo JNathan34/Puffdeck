@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.38", "Weekly charts",
+        improved = "Your top songs this week fits two columns on wider screens. Long song titles and artist names stay inside their own column.",
+    ),
+    VersionEntry(
         "0.11.37", "Keep music playing",
         improved = "Turn on Keep music playing in Settings → Playback to listen while recording voice notes. This also lets audio from other apps play alongside your music.",
     ),
