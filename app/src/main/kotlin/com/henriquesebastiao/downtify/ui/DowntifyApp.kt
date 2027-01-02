@@ -42,9 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
 import androidx.navigation.compose.NavHost
@@ -87,6 +85,7 @@ import com.henriquesebastiao.downtify.feature.podcasts.PodcastsRoute
 import com.henriquesebastiao.downtify.feature.podcasts.ShowRoute
 import com.henriquesebastiao.downtify.feature.search.SearchNavigation
 import com.henriquesebastiao.downtify.feature.search.SearchRoute
+import com.henriquesebastiao.downtify.feature.search.SearchActionsViewModel
 import com.henriquesebastiao.downtify.feature.settings.SettingsRoute
 import com.henriquesebastiao.downtify.feature.similar.SimilarRoute as SimilarScreenRoute
 import com.henriquesebastiao.downtify.feature.trash.MoveToTrashHost
@@ -131,6 +130,8 @@ import com.henriquesebastiao.downtify.ui.navigation.DjRoute
 import com.henriquesebastiao.downtify.feature.dj.DjScreen
 import com.henriquesebastiao.downtify.feature.dj.DjViewModel
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
+import com.henriquesebastiao.downtify.ui.navigation.navigateTopLevel
+import com.henriquesebastiao.downtify.ui.navigation.homePage
 import com.henriquesebastiao.downtify.ui.navigation.TrashRoute as TrashDestination
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -187,9 +188,7 @@ private fun MainShell(main: MainViewModel) {
 
     val openTab: (TopLevelDestination) -> Unit = { tab ->
         currentTab = tab
-        if (!navController.popBackStack(tab.route, inclusive = false)) {
-            navController.navigateTopLevel(tab)
-        }
+        navController.navigateTopLevel(tab)
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
@@ -321,11 +320,14 @@ private fun AppNavHost(
 ) {
     val currentDj = androidx.compose.runtime.rememberUpdatedState(dj)
     val social: SocialViewModel = hiltViewModel()
+    val searchActions: @Composable () -> SearchActionsViewModel = {
+        hiltViewModel(remember(navController) { navController.getBackStackEntry<HomeDestination>() })
+    }
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
     val toPlaylist: (String) -> Unit = { navController.navigate(PlaylistRoute(it)) }
     NavHost(navController = navController, startDestination = HomeDestination) {
-        coverPage<HomeDestination> {
+        homePage(navController) {
             HomeRoute(
                 onOpenMenu = onOpenMenu,
                 onOpenRecent = { navController.navigate(routeFor(it)) },
@@ -349,12 +351,12 @@ private fun AppNavHost(
             onCatalogArtist = { navController.navigate(CatalogArtistRoute(it.id, it.name, it.coverUrl)) },
             onBack = { navController.popBackStack() },
         )
-        coverPage<SearchDestination> { SearchRoute(searchNavigation) }
-        coverPage<SearchQueryRoute> { SearchRoute(searchNavigation) }
+        coverPage<SearchDestination> { SearchRoute(searchNavigation, searchActions()) }
+        coverPage<SearchQueryRoute> { SearchRoute(searchNavigation, searchActions()) }
         val artistNavigation = searchNavigation.copy(
             onArtist = { navController.navigate(ArtistDestination(it, savedOnly = true)) },
         )
-        composable<CatalogArtistRoute> { SearchRoute(artistNavigation, showArtist = true) }
+        composable<CatalogArtistRoute> { SearchRoute(artistNavigation, searchActions(), showArtist = true) }
         composable<SimilarRoute> {
             SimilarScreenRoute(onBack = navController::popBackStack)
         }
@@ -484,7 +486,7 @@ private fun AppNavHost(
             if (it.toRoute<ArtistDestination>().savedOnly) {
                 ArtistRoute(onBack = navController::popBackStack, onAlbum = toAlbum)
             } else {
-                SearchRoute(artistNavigation, showArtist = true)
+                SearchRoute(artistNavigation, searchActions(), showArtist = true)
             }
         }
     }
@@ -694,14 +696,6 @@ private fun RequestNotificationPermission() {
             asked = true
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-    }
-}
-
-private fun NavController.navigateTopLevel(tab: TopLevelDestination) {
-    navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
     }
 }
 

@@ -97,16 +97,19 @@ data class SearchNavigation(
 @Composable
 fun SearchRoute(
     navigation: SearchNavigation,
+    actions: SearchActionsViewModel,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
     showArtist: Boolean = false,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val results by viewModel.uiState.collectAsStateWithLifecycle()
+    val pending by actions.submitting.collectAsStateWithLifecycle()
+    val state = if (pending.isEmpty()) results else results.copy(submittingReleases = pending)
     val query by viewModel.queryText.collectAsStateWithLifecycle()
     val snackbar = rememberAppSnackbar()
     val resources = LocalContext.current.resources
-    LaunchedEffect(viewModel) {
-        viewModel.messages.collect { message ->
+    LaunchedEffect(actions) {
+        actions.messages.collect { message ->
             snackbar.showSnackbar(
                 when (message) {
                     is SearchMessage.Queued -> if (message.count > 1) {
@@ -130,16 +133,16 @@ fun SearchRoute(
         }
     }
     val remote = RemoteActions(
-        importState = viewModel.audioImport.collectAsStateWithLifecycle().value,
-        onImport = viewModel::importAudio,
+        importState = actions.audioImport.collectAsStateWithLifecycle().value,
+        onImport = actions::importAudio,
         onRetry = viewModel::retry,
-        onPlay = viewModel::playRemote,
-        onDownload = viewModel::download,
-        onDownloadAlbum = viewModel::downloadAlbum,
-        onDownloadTracks = viewModel::downloadRelease,
-        onDownloadLink = viewModel::downloadLink,
-        onPlayLink = viewModel::playLink,
-        onToggleLike = viewModel::toggleLike,
+        onPlay = actions::playRemote,
+        onDownload = actions::download,
+        onDownloadAlbum = actions::downloadAlbum,
+        onDownloadTracks = actions::downloadRelease,
+        onDownloadLink = actions::downloadLink,
+        onPlayLink = actions::playLink,
+        onToggleLike = actions::toggleLike,
         onShowLyrics = viewModel::showLyrics,
     )
     if (showArtist) {

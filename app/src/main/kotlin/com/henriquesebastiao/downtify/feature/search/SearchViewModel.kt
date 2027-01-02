@@ -139,19 +139,6 @@ class SearchViewModel @Inject constructor(
     private val query = savedState.getStateFlow(KEY_QUERY, "")
     private val filter = savedState.getStateFlow(KEY_FILTER, SearchFilter.All.name)
     private val retries = MutableStateFlow(0)
-    private val messageChannel = Channel<SearchMessage>(Channel.BUFFERED)
-
-    val messages: Flow<SearchMessage> = messageChannel.receiveAsFlow()
-    val audioImport = MutableStateFlow(AudioImportState())
-
-    fun importAudio(selection: AudioSelection) {
-        if (audioImport.value.busy) return
-        viewModelScope.launch {
-            importSelection(selection, catalog, audioImport)
-            library.sync(refresh = true)
-        }
-    }
-
     private val terms = combine(query.map { it.trim() }.distinctUntilChanged(), retries) { q, _ -> q }
 
     private val server = terms.flatMapLatest { q -> serverResults(q).map { q to it } }
@@ -207,10 +194,8 @@ class SearchViewModel @Inject constructor(
         )
     }.flowOn(Dispatchers.Default)
 
-    private val submitting = MutableStateFlow<Set<String>>(emptySet())
-    val uiState: StateFlow<SearchUiState> = combine(matches, remote, submitting) { matches, r, pending ->
+    val uiState: StateFlow<SearchUiState> = combine(matches, remote) { matches, r ->
         matches.copy(
-            submittingReleases = pending,
             jobs = r.jobs,
             requestedAlbums = r.albums,
             playingStreamId = r.playing,
@@ -252,49 +237,6 @@ class SearchViewModel @Inject constructor(
         player.play(uiState.value.results.songs, index, PlaybackContext(PlaybackContextType.Songs, "", ""))
     }
 
-    /**
-     * Plays [song] in full from the server, with the rest of [songs] queued
-     * behind it; pauses when its stream is the one playing. The tapped song
-     * starts at once, the rows after it resolve in the background.
-     */
-    fun playRemote(song: RemoteSong, songs: List<RemoteSong>) {
-        val playing = uiState.value.playingStreamId
-        if (playing != null && StreamVideo.videoIdOf(song) == playing && player.state.value.isPlaying) {
-            player.pause()
-            return
-        }
-        val at = songs.indexOf(song).coerceAtLeast(0)
-        viewModelScope.launch {
-            val played = remotePlayback.play(songs, at, PlaybackContext(PlaybackContextType.Songs, "", ""))
-            if (!played) messageChannel.send(SearchMessage.NoStream)
-        }
-    }
-
-    fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
-
-    fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) { catalog.downloadAlbum(album) }
-
-    fun downloadRelease(album: RemoteAlbum, missing: List<RemoteSong>) {
-        if (album.id in submitting.value || missing.isEmpty()) return
-        submitting.value += album.id
-        request(album.title, missing.size) {
-            try {
-                catalog.download(missing)
-            } finally {
-                submitting.value -= album.id
-            }
-        }
-    }
-
-    /** Everything a pasted link points at; a playlist stays a playlist on the server. */
-    fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
-        catalog.download(link.tracks, playlistUrl = link.url.takeIf { link.kind == LinkKind.Playlist })
-    }
-
-    fun toggleLike(track: Track) {
-        viewModelScope.launch { library.setLiked(track.id, track.id !in uiState.value.likedIds) }
-    }
-
     private val lyricsSheet = MutableStateFlow<LyricsState?>(null)
     val lyricsFor: StateFlow<LyricsState?> = lyricsSheet
 
@@ -306,27 +248,6 @@ class SearchViewModel @Inject constructor(
 
     fun hideLyrics() {
         lyricsSheet.value = null
-    }
-
-    /** Everything a pasted link points at, in full first: listen before downloading. */
-    fun playLink(link: ResolvedLink) {
-        val tracks = link.tracks
-        if (tracks.isEmpty()) return
-        viewModelScope.launch {
-            val played = remotePlayback.play(tracks, 0, PlaybackContext(PlaybackContextType.Songs, "", ""))
-            if (!played) messageChannel.send(SearchMessage.NoStream)
-        }
-    }
-
-    private fun request(title: String, count: Int, block: suspend () -> ServerResult<Unit>) {
-        viewModelScope.launch {
-            val message = when (val result = block()) {
-                is ServerResult.Ok -> SearchMessage.Queued(title, count)
-                ServerResult.Unreachable -> SearchMessage.Unreachable
-                is ServerResult.Failed -> SearchMessage.RequestFailed
-            }
-            messageChannel.send(message)
-        }
     }
 
     private fun serverResults(q: String): Flow<ServerResults> = flow {
@@ -385,5 +306,92 @@ class SearchViewModel @Inject constructor(
         const val ALL_SECTION = 3
         const val ALL_SONGS = 5
         const val MAX_RESULTS = 200
+    }
+}
+
+// Keep playback requests and transfers alive when a fresh tab discards the search query.
+// The Home entry owns this model for the lifetime of the signed-in graph.
+@HiltViewModel
+class SearchActionsViewModel @Inject constructor(
+    private val player: PlayerController,
+    private val remotePlayback: RemotePlayback,
+    private val library: LibraryRepository,
+    private val catalog: CatalogRepository,
+) : ViewModel() {
+    private val messageChannel = Channel<SearchMessage>(Channel.BUFFERED)
+    val messages = messageChannel.receiveAsFlow()
+    val submitting = MutableStateFlow<Set<String>>(emptySet())
+    val audioImport = MutableStateFlow(AudioImportState())
+
+    /**
+     * Plays [song] in full from the server, with the rest of [songs] queued
+     * behind it; pauses when its stream is the one playing. The tapped song
+     * starts at once, the rows after it resolve in the background.
+     */
+    fun playRemote(song: RemoteSong, songs: List<RemoteSong>) {
+        val playing = player.nowPlaying.value.streamVideoId
+        if (playing != null && StreamVideo.videoIdOf(song) == playing && player.state.value.isPlaying) {
+            player.pause()
+            return
+        }
+        val at = songs.indexOf(song).coerceAtLeast(0)
+        viewModelScope.launch {
+            val played = remotePlayback.play(songs, at, PlaybackContext(PlaybackContextType.Songs, "", ""))
+            if (!played) messageChannel.send(SearchMessage.NoStream)
+        }
+    }
+
+    fun toggleLike(track: Track) {
+        viewModelScope.launch { library.setLiked(track.id, track.id !in library.likedIds.value) }
+    }
+
+    /** Everything a pasted link points at, in full first: listen before downloading. */
+    fun playLink(link: ResolvedLink) {
+        val tracks = link.tracks
+        if (tracks.isEmpty()) return
+        viewModelScope.launch {
+            val played = remotePlayback.play(tracks, 0, PlaybackContext(PlaybackContextType.Songs, "", ""))
+            if (!played) messageChannel.send(SearchMessage.NoStream)
+        }
+    }
+
+    fun importAudio(selection: AudioSelection) {
+        if (audioImport.value.busy) return
+        viewModelScope.launch {
+            importSelection(selection, catalog, audioImport)
+            library.sync(refresh = true)
+        }
+    }
+
+    fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
+
+    fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) { catalog.downloadAlbum(album) }
+
+    fun downloadRelease(album: RemoteAlbum, missing: List<RemoteSong>) {
+        if (album.id in submitting.value || missing.isEmpty()) return
+        submitting.value += album.id
+        request(album.title, missing.size) {
+            try {
+                catalog.download(missing)
+            } finally {
+                submitting.value -= album.id
+            }
+        }
+    }
+
+    /** Everything a pasted link points at; a playlist stays a playlist on the server. */
+    fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
+        catalog.download(link.tracks, playlistUrl = link.url.takeIf { link.kind == LinkKind.Playlist })
+    }
+
+    private fun request(title: String, count: Int, block: suspend () -> ServerResult<Unit>) {
+        viewModelScope.launch {
+            val message = when (val result = block()) {
+                is ServerResult.Ok -> SearchMessage.Queued(title, count)
+                ServerResult.Unreachable -> SearchMessage.Unreachable
+                is ServerResult.Failed -> SearchMessage.RequestFailed
+            }
+            messageChannel.send(message)
+        }
     }
 }

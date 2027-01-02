@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.32", "A fresh start on each tab",
+        improved = "Switch between Home, Search and Library to start at the top again. Back from a playlist or album still returns you to your place.",
+    ),
+    VersionEntry(
         "0.11.31", "Covers in motion",
         improved = "Tap a playlist, album or podcast show to see its cover grow into the page. Go back and it settles into the tile you opened.",
     ),
