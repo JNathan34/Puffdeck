@@ -72,6 +72,38 @@ class CollectionScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun offlineRingFollowsSavedSongsAndClearsAtCompletion() {
+        val count = androidx.compose.runtime.mutableIntStateOf(0)
+        val songs = List(10) { album.tracks[it % album.tracks.size].copy(id = "offline-$it") }
+        val list = Playlist("Night Mix", false, "", songs.map { it.id })
+        compose.setContent {
+            DowntifyTheme {
+                CollectionScreen(
+                    state.copy(kind = CollectionKind.Playlist, title = list.name, playlist = list, tracks = songs,
+                        offline = CollectionOffline(true, count.intValue, 10)),
+                    onBack = {}, onArtist = {}, onPlay = {}, onPlayOrPause = {}, onCycleMode = {},
+                )
+            }
+        }
+        for (n in listOf(0, 6, 10)) {
+            compose.runOnIdle { count.intValue = n }
+            compose.waitForIdle()
+            val label = if (n == 10) "On this phone" else "Downloading $n of 10"
+            compose.onNodeWithContentDescription(label).assertIsDisplayed()
+            if (n < 10) compose.onNodeWithText("$n/10").assertIsDisplayed()
+            else compose.onNodeWithText("10/10").assertDoesNotExist()
+            System.getenv("SOUND_PREVIEWS")?.let { dir ->
+                val image = compose.onRoot().captureToImage().asAndroidBitmap()
+                java.io.File(dir, "ring-$n.png").outputStream().use {
+                    image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun playlistShowsProgressAndSeparatesDismissFromRefresh() {
         var closes = 0
         var pulls = 0

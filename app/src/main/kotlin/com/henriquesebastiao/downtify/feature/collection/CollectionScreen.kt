@@ -426,8 +426,30 @@ private fun Actions(
         if (local) IconButton(onClick = onToggleOffline) {
             Icon(painterResource(DowntifyIcons.Add), "Manage local files")
         } else IconButton(onClick = onToggleOffline, enabled = state.tracks.isNotEmpty() || offline.kept) {
-            Icon(painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
-                description, modifier = Modifier.size(22.dp), tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer)
+            Box(contentAlignment = Alignment.Center) {
+                val pending = offline.kept && !offline.isComplete
+                if (pending) {
+                    val progress = androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = (offline.downloaded.toFloat() / offline.total.coerceAtLeast(1)).coerceIn(0f, 1f),
+                        animationSpec = androidx.compose.animation.core.tween(280),
+                        label = "Offline collection progress",
+                    )
+                    androidx.compose.material3.CircularProgressIndicator(
+                        progress = { progress.value },
+                        modifier = Modifier.size(36.dp),
+                        color = scheme.primary,
+                        trackColor = scheme.primary.copy(alpha = 0.25f),
+                        strokeWidth = 3.dp,
+                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        gapSize = 0.dp,
+                    )
+                }
+                Icon(
+                    painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
+                    description, modifier = Modifier.size(if (pending) 20.dp else 22.dp),
+                    tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer,
+                )
+            }
         }
         if (offline.kept && !offline.isComplete) {
             Text(

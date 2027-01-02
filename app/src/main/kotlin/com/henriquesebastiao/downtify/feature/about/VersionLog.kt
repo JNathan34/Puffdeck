@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.61", "Download progress",
+        improved = "A ring around the download icon fills as songs are saved on your phone.",
+    ),
+    VersionEntry(
         "0.11.60", "Server downloads",
         improved = "See your account’s server storage, retry individual failures or retry them together. Admin accounts show unlimited usage and their own queue.",
     ),
