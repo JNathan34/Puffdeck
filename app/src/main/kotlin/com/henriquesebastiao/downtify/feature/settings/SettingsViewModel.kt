@@ -6,6 +6,7 @@ import com.henriquesebastiao.downtify.core.data.offline.OfflineLocationChange
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.data.settings.LookBook
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
@@ -89,6 +90,7 @@ class SettingsViewModel @Inject constructor(
     fun setTheme(value: ThemeMode) = launch { settings.setTheme(value) }
     fun setAmoled(value: Boolean) = launch { settings.setAmoled(value) }
     fun setFont(value: AppFont) = launch { settings.setFont(value) }
+    fun setLibraryStart(value: LibraryTab) = launch { settings.setLibraryStart(value) }
     fun setAppScale(value: Int) = launch { settings.setAppScale(value) }
     fun setDownloadWifiOnly(value: Boolean) = launch { settings.setDownloadWifiOnly(value) }
     fun setOfflineLimit(bytes: Long) = launch { settings.setOfflineLimit(bytes) }

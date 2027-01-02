@@ -8,6 +8,7 @@ import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
 import com.henriquesebastiao.downtify.core.data.settings.LibraryLayout
 import com.henriquesebastiao.downtify.core.data.settings.LibrarySort
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.model.Album
@@ -29,13 +30,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { Songs, Albums, Artists, Playlists, Liked }
-
 data class PlaylistItem(val playlist: Playlist, val coverTrackId: String?, val tiles: List<String> = emptyList())
 
 data class LibraryUiState(
     val loading: Boolean = true,
     val tab: LibraryTab = LibraryTab.Songs,
+    val tabReady: Boolean = true,
     val layout: LibraryLayout = LibraryLayout.List,
     val sort: LibrarySort = LibrarySort.RecentlyAdded,
     val sortDescending: Boolean = sort.descendingByDefault,
@@ -64,7 +64,9 @@ class LibraryViewModel @Inject constructor(
         sync.requestSync(refresh = false)
     }
 
-    private val tab = savedState.getStateFlow(KEY_TAB, LibraryTab.Songs.name)
+    // A selection belongs to this visit. A fresh navigation entry uses the
+    // account preference, but Back from a detail page keeps the current tab.
+    private val tab = savedState.getStateFlow<String?>(KEY_TAB, null)
 
     /** Only the catalog and sort order can change these sorted lists. */
     private val sorted = combine(
@@ -85,9 +87,10 @@ class LibraryViewModel @Inject constructor(
         sorted,
         library.playlists,
         library.likedIds,
-        settings.settings.map { it.libraryLayout }.distinctUntilChanged(),
-    ) { (snapshot, lists), playlists, liked, layout ->
+        settings.settings.map { it.libraryLayout to it.libraryStart }.distinctUntilChanged(),
+    ) { (snapshot, lists), playlists, liked, (layout, start) ->
         lists.copy(
+            tab = start,
             layout = layout,
             playlists = playlistItems(snapshot, playlists),
             likedSongs = snapshot?.tracks(liked).orEmpty(),
@@ -102,13 +105,13 @@ class LibraryViewModel @Inject constructor(
         player.nowPlaying,
     ) { content, tabName, syncStatus, playing ->
         content.copy(
-            tab = LibraryTab.entries.firstOrNull { it.name == tabName } ?: LibraryTab.Songs,
+            tab = LibraryTab.entries.firstOrNull { it.name == tabName } ?: content.tab,
             refreshing = syncStatus == SyncStatus.Syncing,
             currentTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
         )
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState(tabReady = false))
 
     fun selectTab(value: LibraryTab) {
         savedState[KEY_TAB] = value.name

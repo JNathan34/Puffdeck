@@ -23,6 +23,8 @@ data class NotificationControls(
 
 enum class ThemeMode { System, Dark, Light }
 
+enum class LibraryTab { Songs, Albums, Artists, Playlists, Liked }
+
 enum class LibraryLayout { Grid, List }
 
 enum class LibrarySort {
@@ -45,6 +47,7 @@ data class UserSettings(
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,
     val normalizationLevel: NormalizationLevel = NormalizationLevel.Normal,
+    val libraryStart: LibraryTab = LibraryTab.Songs,
     val libraryLayout: LibraryLayout = LibraryLayout.List,
     val librarySort: LibrarySort = LibrarySort.RecentlyAdded,
     /** Z to A, oldest first: the reverse of the sort's own order is up to the user. */

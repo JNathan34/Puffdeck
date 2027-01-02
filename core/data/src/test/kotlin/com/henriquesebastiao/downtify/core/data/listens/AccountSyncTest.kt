@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.db.DowntifyDatabase
@@ -139,6 +140,8 @@ class AccountSyncTest {
             settings.setTheme(ThemeMode.Dark)
             assertFalse(settings.settings.first().swipeToQueue)
             assertFalse(settings.settings.first().mixAudio)
+            assertEquals(LibraryTab.Songs, settings.settings.first().libraryStart)
+            settings.setLibraryStart(LibraryTab.Artists)
             settings.setMixAudio(true)
             settings.setSwipeToQueue(true)
             assertTrue(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))
@@ -147,6 +150,7 @@ class AccountSyncTest {
             account.edit(owner, "playback") { """{"index":2}""" }
             paired.value = other
             assertEquals(ThemeMode.System, settings.settings.first().theme)
+            assertEquals(LibraryTab.Songs, settings.settings.first().libraryStart)
             assertFalse(settings.settings.first().swipeToQueue)
             assertEquals("content://local-folder", settings.settings.first().offlineDirectoryUri)
             assertTrue(account.read(other, "playback").isEmpty())
@@ -156,6 +160,7 @@ class AccountSyncTest {
             assertEquals(ThemeMode.Dark, settings.settings.first().theme)
             assertTrue(SettingsRepository(device, account).settings.first().swipeToQueue)
             assertTrue(SettingsRepository(device, account).settings.first().mixAudio)
+            assertEquals(LibraryTab.Artists, SettingsRepository(device, account).settings.first().libraryStart)
             settings.setMixAudio(false)
             assertFalse(settings.settings.first().mixAudio)
             settings.setSwipeToQueue(false)

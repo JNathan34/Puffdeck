@@ -31,7 +31,7 @@ class SettingsRepository @Inject constructor(
     // Only hardware/storage settings belong to the installation. Never copy an unowned
     // phone theme or library preference into the first person who signs in after an update.
     private val personal = listOf(LOOKS, NOTIFICATION_LEFT, NOTIFICATION_RIGHT, THEME, FONT, APP_SCALE,
-        WIFI_QUALITY, MOBILE_QUALITY, NORMALIZATION_LEVEL, LIBRARY_LAYOUT, LIBRARY_SORT)
+        WIFI_QUALITY, MOBILE_QUALITY, NORMALIZATION_LEVEL, LIBRARY_START, LIBRARY_LAYOUT, LIBRARY_SORT)
     private val flags = listOf(NOTIFICATION_EXTRAS, DYNAMIC_COLOR, AMOLED, GROOVE, NORMALIZE_VOLUME, SWIPE_TO_QUEUE, MIX_AUDIO,
         LIBRARY_SORT_DESCENDING)
 
@@ -89,6 +89,7 @@ class SettingsRepository @Inject constructor(
             mixAudio = prefs[MIX_AUDIO] ?: defaults.mixAudio,
             normalizeVolume = prefs[NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
             normalizationLevel = enumOr(prefs[NORMALIZATION_LEVEL], defaults.normalizationLevel),
+            libraryStart = enumOr(prefs[LIBRARY_START], defaults.libraryStart),
             libraryLayout = enumOr(prefs[LIBRARY_LAYOUT], defaults.libraryLayout),
             librarySort = sort,
             // Saved only once the user flips it; until then each sort keeps its own order.
@@ -172,6 +173,10 @@ class SettingsRepository @Inject constructor(
         change { it[NORMALIZATION_LEVEL] = value.name }
     }
 
+    suspend fun setLibraryStart(value: LibraryTab) {
+        change { it[LIBRARY_START] = value.name }
+    }
+
     suspend fun setLibraryLayout(value: LibraryLayout) {
         change { it[LIBRARY_LAYOUT] = value.name }
     }
@@ -242,6 +247,7 @@ class SettingsRepository @Inject constructor(
         val SWIPE_TO_QUEUE = booleanPreferencesKey("swipe_to_queue")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")
         val NORMALIZATION_LEVEL = stringPreferencesKey("normalization_level")
+        val LIBRARY_START = stringPreferencesKey("library_start")
         val LIBRARY_LAYOUT = stringPreferencesKey("library_layout")
         val LIBRARY_SORT = stringPreferencesKey("library_sort")
         val LIBRARY_SORT_DESCENDING = booleanPreferencesKey("library_sort_descending")

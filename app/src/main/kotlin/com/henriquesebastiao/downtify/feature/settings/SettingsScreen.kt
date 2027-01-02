@@ -25,6 +25,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
+import com.henriquesebastiao.downtify.feature.library.label
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -123,6 +125,7 @@ fun SettingsRoute(
             onTheme = viewModel::setTheme,
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
+            onLibraryStart = viewModel::setLibraryStart,
             onAppScale = viewModel::setAppScale,
             onOpenAbout = onOpenAbout,
             onOpenLanguage = { openAppLanguageSettings(context) },
@@ -168,6 +171,7 @@ data class SettingsActions(
     val onTheme: (ThemeMode) -> Unit = {},
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
+    val onLibraryStart: (LibraryTab) -> Unit = {},
     val onAppScale: (Int) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
@@ -189,6 +193,7 @@ private enum class SettingsDialog {
     VersionLog,
     NotificationControls,
     Launcher,
+    LibraryStart,
     WifiQuality,
     MobileQuality,
     Font,
@@ -329,6 +334,15 @@ fun SettingsScreen(
             label = { qualityLabel(it) },
             values = { qualityValues(it) },
             onSelect = actions.onMobileQuality,
+            onDismiss = { dialog = null },
+        )
+
+        SettingsDialog.LibraryStart -> ChoiceDialog(
+            title = stringResource(R.string.settings_library_start),
+            options = LibraryTab.entries,
+            selected = state.settings.libraryStart,
+            label = { stringResource(it.label) },
+            onSelect = actions.onLibraryStart,
             onDismiss = { dialog = null },
         )
 
@@ -743,6 +757,14 @@ private fun appearanceRows(
                 else stringResource(launcher.label) + " · " + launcher.art.name,
             icon = DowntifyIcons.GridView,
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_library_start),
+            summary = stringResource(state.settings.libraryStart.label),
+            icon = DowntifyIcons.Library,
+            action = RowAction.Click({ open(SettingsDialog.LibraryStart) }, DowntifyIcons.ChevronRight),
         ),
     )
     if (!fixedCanvas) {

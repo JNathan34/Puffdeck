@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.library
 
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 import androidx.compose.animation.AnimatedContent
@@ -156,7 +157,7 @@ fun LibraryScreen(
         topBar = {
             Column {
                 Header(navigation, onCreatePlaylist)
-                LibraryTabs(state.tab, onSelectTab)
+                if (state.tabReady) LibraryTabs(state.tab, onSelectTab)
             }
         },
     ) { padding ->
@@ -205,7 +206,9 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Keep the heart visible when a translation or a large font makes the labels scroll.
-        val tabs = rememberLazyListState()
+        val tabs = rememberLazyListState(
+            initialFirstVisibleItemIndex = if (selected == LibraryTab.Liked) 0 else selected.ordinal,
+        )
         LazyRow(
             Modifier.weight(1f, fill = false).drawerSwipe(row = tabs),
             state = tabs,
@@ -507,7 +510,7 @@ private fun Empty(title: Int) {
     }
 }
 
-private val LibraryTab.label: Int
+internal val LibraryTab.label: Int
     get() = when (this) {
         LibraryTab.Albums -> R.string.library_albums
         LibraryTab.Artists -> R.string.library_artists

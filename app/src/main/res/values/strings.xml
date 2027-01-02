@@ -360,6 +360,7 @@
     <string name="settings_devices">Devices</string>
     <string name="settings_ai">AI</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_library_start">Library opens on</string>
     <string name="settings_scale">App scale</string>
     <string name="settings_app">App</string>
     <string name="settings_updates">Updates</string>

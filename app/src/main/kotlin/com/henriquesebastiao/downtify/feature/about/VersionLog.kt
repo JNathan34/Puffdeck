@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.45", "Your Library",
+        improved = "Choose Songs, Albums, Artists, Playlists or Liked songs as your starting tab in Settings → Appearance → Library opens on.",
+    ),
+    VersionEntry(
         "0.11.44", "Automatic lyric timing",
         improved = "Lyrics follow the playback clock more closely when you open the player or seek. Updated servers can correct timing against the recording automatically.",
     ),

@@ -30,7 +30,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.Runs
 import io.mockk.verify
-import com.henriquesebastiao.downtify.feature.library.LibraryTab
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import io.mockk.mockk
@@ -85,6 +85,30 @@ class DerivedLibraryStateTest {
     fun tearDown() {
         viewModels.clear()
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun libraryUsesAccountDefaultForNewVisitsAndRestoresExplicitSelections() = runTest(dispatcher) {
+        fun visit(key: String, saved: SavedStateHandle) =
+            LibraryViewModel(repository, settings, mockk<SyncCoordinator>(), player, saved)
+                .also { viewModels.put(key, it) }
+        val saved = SavedStateHandle()
+        preferences.value = preferences.value.copy(libraryStart = LibraryTab.Playlists)
+        val first = visit("first", saved)
+        first.uiState.test {
+            assertEquals(LibraryTab.Playlists, matching { !it.loading }.tab)
+            first.selectTab(LibraryTab.Artists)
+            matching { it.tab == LibraryTab.Artists }
+            cancelAndIgnoreRemainingEvents()
+        }
+        visit("restored", saved).uiState.test {
+            assertEquals(LibraryTab.Artists, matching { !it.loading }.tab)
+            cancelAndIgnoreRemainingEvents()
+        }
+        visit("fresh", SavedStateHandle()).uiState.test {
+            assertEquals(LibraryTab.Playlists, matching { !it.loading }.tab)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

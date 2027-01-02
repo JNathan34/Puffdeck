@@ -20,7 +20,7 @@ import com.henriquesebastiao.downtify.feature.home.HomeScreen
 import com.henriquesebastiao.downtify.feature.home.HomeUiState
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryScreen
-import com.henriquesebastiao.downtify.feature.library.LibraryTab
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.feature.library.LibraryUiState
 import com.henriquesebastiao.downtify.feature.search.SearchActionsViewModel
 import com.henriquesebastiao.downtify.feature.search.SearchNavigation

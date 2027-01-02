@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.data.settings.NotificationControls
 import com.henriquesebastiao.downtify.core.data.settings.NotificationAction
 import androidx.compose.ui.test.assertIsNotSelected
@@ -304,6 +305,23 @@ class SettingsScreenTest {
         compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Font").assertExists()
         compose.onNodeWithText("Floating navigation bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun libraryOpeningChoiceListsEveryTabAndSavesOne() {
+        var choice: LibraryTab? = null
+        show(
+            state = SettingsUiState(settings = UserSettings(libraryStart = LibraryTab.Artists)),
+            actions = SettingsActions(onLibraryStart = { choice = it }),
+        )
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
+        compose.onNodeWithText("Artists").performScrollTo().assertExists()
+        compose.onNodeWithText("Library opens on").performScrollTo().performClick()
+        listOf("Songs", "Albums", "Playlists", "Liked songs").forEach {
+            compose.onNodeWithText(it).assertExists()
+        }
+        compose.onNodeWithText("Playlists").performClick()
+        assertEquals(LibraryTab.Playlists, choice)
     }
 
     @Test
