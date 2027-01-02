@@ -185,11 +185,15 @@ class DjVoiceTest {
         compose.onNodeWithText("some of my favourites").assertIsDisplayed()
         capture("listening")
         compose.onNodeWithContentDescription("Stop voice typing").performClick()
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle {
             assertEquals(VoicePhase.Finishing, voice.phase)
             listener.onResults(speech("some of my favourites too"))
             listener.onResults(speech("duplicate"))
         }
+        compose.mainClock.advanceTimeBy(32)
+        compose.onNodeWithText("Listening…").assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
         field.assertTextEquals("Include some of my favourites too")
         capture("voice-draft")
         assertEquals("", sent)

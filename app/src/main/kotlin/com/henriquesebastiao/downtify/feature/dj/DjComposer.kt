@@ -1,6 +1,10 @@
 package com.henriquesebastiao.downtify.feature.dj
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -47,8 +51,11 @@ internal fun DjComposer(
         .padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // Only change content when dictation starts or stops. A keystroke must never
         // replace the editor, change the available line width or restart the IME.
-        Crossfade(active, Modifier.weight(1f).animateContentSize(tween(ComposerMotionMillis), Alignment.BottomStart),
-            animationSpec = tween(ComposerMotionMillis), label = "Dictation") { speaking ->
+        AnimatedContent(active, Modifier.weight(1f).animateContentSize(tween(ComposerMotionMillis), Alignment.BottomStart),
+            transitionSpec = {
+                // Fade out the transcript before the editable draft appears.
+                (fadeIn(tween(105, delayMillis = 75)) togetherWith fadeOut(tween(75))).using(null)
+            }, label = "Dictation") { speaking ->
             if (speaking) VoiceBar(voice)
             else TextField(
                 input, onChange, Modifier.fillMaxWidth(), maxLines = 4, enabled = linked && !active,

@@ -218,12 +218,19 @@ internal fun VoiceBar(voice: DjVoice) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 18.dp, end = 6.dp),
         verticalArrangement = Arrangement.Center) {
-        val finishing = voice.phase == VoicePhase.Finishing
-        Text(voice.partial.ifBlank { when (voice.phase) {
-            VoicePhase.Starting -> "Starting…"
-            VoicePhase.Finishing -> "Finishing…"
-            else -> "Listening…"
-        } }, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+        // The recognizer clears its state immediately. Retain just the last rendered
+        // caption until this outgoing layer finishes fading, including on cancellation.
+        var lastCaption by remember { mutableStateOf("") }
+        val caption = if (!voice.active) lastCaption else voice.partial.ifBlank {
+            when (voice.phase) {
+                VoicePhase.Starting -> "Starting…"
+                VoicePhase.Finishing -> "Finishing…"
+                else -> "Listening…"
+            }
+        }
+        SideEffect { lastCaption = caption }
+        val finishing = !voice.active || voice.phase == VoicePhase.Finishing
+        Text(caption, style = MaterialTheme.typography.labelMedium, maxLines = 1,
             overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
         val pulse = rememberInfiniteTransition(label = "Speech")
         val time by pulse.animateFloat(0f, 6.283185f,
