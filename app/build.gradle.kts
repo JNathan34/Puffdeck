@@ -10,8 +10,8 @@ android {
 
     defaultConfig {
         applicationId = "uk.plexpoint.puffdeck"
-        versionCode = 106
-        versionName = "0.11.38"
+        versionCode = 107
+        versionName = "0.11.39"
         // A test channel must match the installed package and signing certificate.
         val metaId = providers.gradleProperty("mwdat_application_id").orNull?.ifBlank { null } ?: "0"
         val metaToken = providers.gradleProperty("mwdat_client_token").orNull?.ifBlank { null } ?: "0"
@@ -70,6 +70,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.player)
 
+    implementation("androidx.browser:browser:1.10.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)

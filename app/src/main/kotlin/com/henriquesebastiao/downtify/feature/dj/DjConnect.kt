@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.feature.dj
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.browser.customtabs.CustomTabsIntent
 import android.os.Build
 import android.os.PersistableBundle
 import androidx.compose.foundation.background
@@ -46,18 +47,25 @@ internal class LoginActions(val copied: Boolean, val failed: Boolean, val copy: 
 
 @Composable
 internal fun rememberHandoff(code: String, takeHandoff: () -> Boolean): LoginActions {
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     val uri = LocalUriHandler.current
     var copied by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
+    val compact = code.filter { it.isLetterOrDigit() }
     fun copy(): Boolean {
-        if (code.isBlank()) return false
-        val ok = clipboard != null && copyCode(clipboard, code)
-        copied = if (ok) code else ""
+        if (compact.isBlank()) return false
+        val ok = clipboard != null && copyCode(clipboard, compact)
+        copied = if (ok) compact else ""
         return ok
     }
     fun open() {
-        failed = runCatching { uri.openUri(deviceLogin) }.isFailure
+        failed = runCatching {
+            val height = context.resources.displayMetrics.heightPixels
+            CustomTabsIntent.Builder()
+                .setInitialActivityHeightPx((height * .58f).toInt())
+                .build().launchUrl(context, android.net.Uri.parse(deviceLogin))
+        }.recoverCatching { uri.openUri(deviceLogin) }.isFailure
     }
     // One explicit Connect gesture. Never launch on a status poll, rotation or return from Chrome.
     LifecycleResumeEffect(code) {
@@ -68,7 +76,7 @@ internal fun rememberHandoff(code: String, takeHandoff: () -> Boolean): LoginAct
         }
         onPauseOrDispose { }
     }
-    return LoginActions(copied == code, failed, ::copy, ::open)
+    return LoginActions(copied == compact, failed, ::copy, ::open)
 }
 
 @Composable
@@ -82,7 +90,7 @@ internal fun DjLogin(state: DjState, login: LoginActions, action: (String) -> Un
                 c.surfaceContainerHigh)), RoundedCornerShape(32.dp)).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.size(74.dp).background(c.onSurface, CircleShape), contentAlignment = Alignment.Center) {
+            if (code.isEmpty()) Box(Modifier.size(74.dp).background(c.onSurface, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_chatgpt), "ChatGPT", Modifier.size(46.dp), tint = c.surface)
             }
             if (code.isEmpty()) {
@@ -96,11 +104,11 @@ internal fun DjLogin(state: DjState, login: LoginActions, action: (String) -> Un
                 }
             } else {
                 Text(if (login.copied) "Code copied" else "Your sign-in code", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Paste this code on OpenAI’s sign-in page, approve it and come back here.",
-                    style = type.bodyMedium, textAlign = TextAlign.Center)
                 SelectionContainer {
                     Text(code, style = type.headlineMedium, color = c.primary, fontWeight = FontWeight.Bold)
                 }
+                Text("Press and hold the first box on OpenAI’s page and choose Paste. If only one letter appears, type the code shown above.",
+                    style = type.bodyMedium, textAlign = TextAlign.Center)
                 Button({ login.copy(); login.open() }, Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("Copy and open OpenAI") }
                 TextButton({ login.copy() }) { Text("Copy code") }
                 if (login.failed) Text("Open auth.openai.com/codex/device in your browser.", color = c.error)
@@ -110,7 +118,7 @@ internal fun DjLogin(state: DjState, login: LoginActions, action: (String) -> Un
             Text("How sign-in works", Modifier.fillMaxWidth().padding(start = 6.dp, top = 24.dp), style = type.titleMedium)
             Text("Enable device code login in ChatGPT security settings. We’ll copy a one-time code and open OpenAI. Paste it there to finish.",
                 Modifier.padding(6.dp, 10.dp), style = type.bodyMedium, color = c.onSurfaceVariant)
-            Text("Use a trusted server. It stores this phone’s login and your chats. Messages use your Codex allowance.",
+            Text("Use a trusted server. It stores your chats and connects ChatGPT across all devices signed in to this account. Messages use your Codex allowance.",
                 Modifier.padding(6.dp, 4.dp), style = type.bodySmall, color = c.onSurfaceVariant)
         } else Text("Never share this code. Only approve your own sign-in.", Modifier.padding(12.dp),
             style = type.bodySmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)

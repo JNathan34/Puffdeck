@@ -50,7 +50,7 @@ internal fun DjSettings(state: DjState, action: (String) -> Unit, openDj: () -> 
                 Column(Modifier.weight(1f)) {
                     Text("ChatGPT", style = type.titleLarge)
                     Text(when {
-                        state.linked -> state.email.ifBlank { "Connected on this phone" }
+                        state.linked -> state.email.ifBlank { "Connected across devices" }
                         state.busy.isNotEmpty() -> "Sign-in in progress"
                         else -> "Not connected"
                     }, style = type.bodyMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -94,7 +94,7 @@ internal fun DjSettings(state: DjState, action: (String) -> Unit, openDj: () -> 
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Disconnect ChatGPT?") },
-        text = { Text("This removes this phone’s login from the server. Saved chats stay in your Simply Sound account.") },
+        text = { Text("This disconnects ChatGPT on every device signed in to your Simply Sound account. Saved chats stay in your Simply Sound account.") },
         confirmButton = { TextButton({ confirm = false; action("disconnect") }) { Text("Disconnect", color = c.error) } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
 }
