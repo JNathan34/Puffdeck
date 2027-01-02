@@ -3,14 +3,8 @@ package com.henriquesebastiao.downtify.feature.library
 import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -35,6 +29,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -48,14 +44,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,7 +60,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -94,6 +90,8 @@ import com.henriquesebastiao.downtify.ui.common.artistSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
 import com.henriquesebastiao.downtify.ui.common.playlistCount
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 
 /** Where the library can navigate to. */
 data class LibraryNavigation(
@@ -152,7 +150,7 @@ fun LibraryScreen(
 ) {
     val scrollStates = rememberSaveableStateHolder()
     SoundScaffold(
-        modifier = modifier.drawerSwipe(),
+        modifier = modifier.drawerSwipe(edgeOnly = state.tab != LibraryTab.Songs),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
@@ -166,28 +164,42 @@ fun LibraryScreen(
             onRefresh = onRefresh,
             modifier = Modifier.fillMaxSize().padding(padding).padding(top = Spacing.xs),
         ) {
-            if (state.loading) {
+            if (!state.tabReady || state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else {
-                val travel = with(LocalDensity.current) { 16.dp.roundToPx() }
-                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                AnimatedContent(
-                    targetState = state.tab,
+                val pager = rememberPagerState(initialPage = state.tab.ordinal) { LibraryTab.entries.size }
+                val selected by rememberUpdatedState(state.tab)
+                val select by rememberUpdatedState(onSelectTab)
+                // Taps and external selections (e.g. a newly created playlist) drive the pager.
+                LaunchedEffect(state.tab) {
+                    if (pager.currentPage != state.tab.ordinal || pager.isScrollInProgress) {
+                        pager.animateScrollToPage(state.tab.ordinal, animationSpec = tween(260))
+                    }
+                }
+                // Commit only after settling. Crossing a page during a drag isn't a selection.
+                LaunchedEffect(pager) {
+                    snapshotFlow { if (pager.isScrollInProgress) null else pager.currentPage }
+                        .drop(1).filterNotNull().collect { index ->
+                            val tab = LibraryTab.entries[index]
+                            if (tab != selected) select(tab)
+                        }
+                }
+                HorizontalPager(
+                    state = pager,
                     modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        val distance = if ((targetState > initialState) != rtl) travel else -travel
-                        (fadeIn(tween(170, delayMillis = 40)) + slideInHorizontally(tween(210)) { distance })
-                            .togetherWith(fadeOut(tween(100)) + slideOutHorizontally(tween(140)) { -distance })
-                    },
-                    label = "Library section",
-                ) { tab ->
-                    scrollStates.SaveableStateProvider(tab.name) {
-                        when (tab) {
-                            LibraryTab.Albums -> Albums(state, navigation)
-                            LibraryTab.Artists -> Artists(state, navigation)
-                            LibraryTab.Playlists -> Playlists(state, navigation)
-                            LibraryTab.Songs, LibraryTab.Liked ->
-                                Songs(state, tab, { onPlaySong(tab, it) }, trackActions)
+                    key = { LibraryTab.entries[it].name },
+                ) { index ->
+                    val tab = LibraryTab.entries[index]
+                    // Inside the pager so a start-edge swipe reaches the drawer before paging.
+                    Box(Modifier.fillMaxSize().drawerSwipe(edgeOnly = tab != LibraryTab.Songs)) {
+                        scrollStates.SaveableStateProvider(tab.name) {
+                            when (tab) {
+                                LibraryTab.Albums -> Albums(state, navigation)
+                                LibraryTab.Artists -> Artists(state, navigation)
+                                LibraryTab.Playlists -> Playlists(state, navigation)
+                                LibraryTab.Songs, LibraryTab.Liked ->
+                                    Songs(state, tab, { onPlaySong(tab, it) }, trackActions)
+                            }
                         }
                     }
                 }
@@ -209,6 +221,14 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         val tabs = rememberLazyListState(
             initialFirstVisibleItemIndex = if (selected == LibraryTab.Liked) 0 else selected.ordinal,
         )
+        LaunchedEffect(selected) {
+            if (selected == LibraryTab.Liked) return@LaunchedEffect
+            val layout = tabs.layoutInfo
+            val item = layout.visibleItemsInfo.firstOrNull { it.index == selected.ordinal }
+            if (item == null || item.offset < layout.viewportStartOffset ||
+                item.offset + item.size > layout.viewportEndOffset
+            ) tabs.animateScrollToItem(selected.ordinal)
+        }
         LazyRow(
             Modifier.weight(1f, fill = false).drawerSwipe(row = tabs),
             state = tabs,

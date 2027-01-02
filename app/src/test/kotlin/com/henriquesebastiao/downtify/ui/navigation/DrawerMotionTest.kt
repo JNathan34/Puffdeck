@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.feature.home.HomeScreen
 import com.henriquesebastiao.downtify.feature.home.HomeUiState
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryScreen
 import com.henriquesebastiao.downtify.feature.library.LibraryUiState
@@ -195,6 +196,43 @@ class DrawerMotionTest {
 
     @Test fun libraryOpensFromTheMiddleOfASongWithoutPlayingIt() = swipeSong(queueEnabled = false)
     @Test fun explicitSwipeToQueueWinsOnSongs() = swipeSong(queueEnabled = true)
+
+    @Test fun swipeLeftOnSongCanPageWithQueueGestureEnabled() {
+        val selected = mutableStateOf(LibraryTab.Songs)
+        compose.setContent {
+            DowntifyTheme {
+                CompositionLocalProvider(LocalSwipeToQueueEnabled provides true) {
+                    LibraryScreen(LibraryUiState(loading = false, tab = selected.value, songs = PreviewData.tracks),
+                        LibraryNavigation(), { selected.value = it }, {}, { _, _ -> error("Unexpected play") },
+                        trackActions = TrackActions(onAddToQueue = { error("Unexpected queue") }))
+                }
+            }
+        }
+        val y = compose.onNodeWithText(PreviewData.tracks.first().displayTitle).fetchSemanticsNode().boundsInRoot.center.y
+        compose.onRoot().performTouchInput { swipe(Offset(299f, y), Offset(60f, y)) }
+        compose.onNodeWithText("Albums").assertIsSelected()
+    }
+
+    @Test fun libraryPagesFromTheMiddleAndOpensTheDrawerFromTheEdge() {
+        val selected = mutableStateOf(LibraryTab.Artists)
+        compose.setContent {
+            DowntifyTheme {
+                drawer = rememberDrawerState(DrawerValue.Closed)
+                AppDrawer(drawer, null, {}) {
+                    LibraryScreen(LibraryUiState(loading = false, tab = selected.value),
+                        LibraryNavigation(), { selected.value = it }, {}, { _, _ -> })
+                }
+            }
+        }
+        swipeAcross(x = 95f)
+        compose.onNodeWithText("Albums").assertIsSelected()
+        compose.runOnIdle { assertTrue(drawer.isClosed) }
+        swipeAcross(x = 26f)
+        compose.runOnIdle {
+            assertTrue(drawer.isOpen)
+            assertEquals(LibraryTab.Albums, selected.value)
+        }
+    }
 
     @Test fun previousHomePageTakesPriorityUntilAll() {
         home()

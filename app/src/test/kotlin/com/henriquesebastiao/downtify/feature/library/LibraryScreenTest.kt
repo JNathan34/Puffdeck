@@ -15,6 +15,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
@@ -24,6 +26,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
@@ -68,6 +74,77 @@ class LibraryScreenTest {
         tab = LibraryTab.Songs,
         songs = PreviewData.tracks,
     )
+
+    private fun swipePage(forward: Boolean) {
+        compose.onRoot().performTouchInput {
+            val start = Offset(width * .23f, center.y)
+            val end = Offset(width * .83f, center.y)
+            if (forward) swipe(end, start) else swipe(start, end)
+        }
+    }
+
+    @Test
+    fun swipeThroughAllSectionsAndBackWithoutPlayingOrQueuing() {
+        var state by mutableStateOf(songsState().copy(likedSongs = PreviewData.tracks))
+        val selected = mutableListOf<LibraryTab>()
+        compose.setContent {
+            DowntifyTheme {
+                LibraryScreen(state, LibraryNavigation(), {
+                    selected += it
+                    state = state.copy(tab = it)
+                }, { error("Unexpected refresh") }, { _, _ -> error("Unexpected play") },
+                    trackActions = TrackActions(onAddToQueue = { error("Unexpected queue") }))
+            }
+        }
+        for (tab in LibraryTab.entries.drop(1)) {
+            swipePage(true)
+            if (tab == LibraryTab.Liked) compose.onNodeWithContentDescription("Liked songs").assertIsSelected()
+            else compose.onNodeWithText(tab.name).assertIsSelected()
+        }
+        swipePage(true)
+        for (tab in LibraryTab.entries.dropLast(1).reversed()) {
+            swipePage(false)
+            compose.onNodeWithText(tab.name).assertIsSelected()
+        }
+        compose.runOnIdle { assertEquals(LibraryTab.entries.drop(1) + LibraryTab.entries.dropLast(1).reversed(), selected) }
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun preferredTabAndExternalSelectionsStayInStepWithSwipes() {
+        var state by mutableStateOf(songsState().copy(tab = LibraryTab.Artists))
+        compose.setContent {
+            DowntifyTheme {
+                LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {}, { _, _ -> })
+            }
+        }
+        compose.onNodeWithText("Artists").assertIsSelected()
+        swipePage(true)
+        compose.onNodeWithText("Playlists").assertIsSelected().assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(tab = LibraryTab.Songs) }
+        compose.onNodeWithText("Low Tide").assertIsDisplayed()
+        swipePage(true)
+        compose.onNodeWithText("Albums").assertIsSelected().assertIsDisplayed()
+    }
+
+    @Test
+    fun verticalScrollingAndCancelledDragsKeepTheCurrentSection() {
+        val tracks = List(45) { PreviewData.tracks.first().copy(id = it.toString(), title = "Track " + it) }
+        compose.setContent {
+            DowntifyTheme {
+                LibraryScreen(songsState().copy(songs = tracks), LibraryNavigation(),
+                    { error("Unexpected tab change") }, {}, { _, _ -> error("Unexpected play") })
+            }
+        }
+        compose.onRoot().performTouchInput {
+            swipe(Offset(width * .74f, height * .83f), Offset(width * .69f, height * .25f))
+        }
+        compose.onNodeWithText("Songs").assertIsSelected()
+        compose.onRoot().performTouchInput {
+            swipe(center, Offset(center.x - width * .13f, center.y), durationMillis = 580)
+        }
+        compose.onNodeWithText("Songs").assertIsSelected()
+    }
 
     @Test
     fun heartIsASelectableTabWithItsOwnTracks() {
@@ -120,7 +197,9 @@ class LibraryScreenTest {
         compose.setContent {
             DowntifyTheme { LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) }, {}, { _, _ -> }) }
         }
-        compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Song 0"))).performScrollToIndex(20)
+        val verticalList = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        compose.onNode(verticalList and hasScrollToIndexAction() and hasAnyDescendant(hasText("Song 0")))
+            .performScrollToIndex(20)
         val position = compose.onNodeWithText("Song 20").assertIsDisplayed().getBoundsInRoot().top
         compose.onNodeWithContentDescription("Liked songs").performClick()
         compose.onNodeWithText("Song 0").assertIsDisplayed()
