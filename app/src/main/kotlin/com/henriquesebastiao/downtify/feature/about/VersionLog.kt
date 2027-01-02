@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.57", "Swipe down to close playlists",
+        improved = "Pull down on the playlist header or from the top of the song list to close. Refresh is beside the menu.",
+    ),
+    VersionEntry(
         "0.11.56", "Friends leaderboard",
         improved = "Compare plays and listening time with friends from the new Leaderboard in Listening stats.",
     ),

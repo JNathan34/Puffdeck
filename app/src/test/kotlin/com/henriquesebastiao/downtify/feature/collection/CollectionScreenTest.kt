@@ -11,6 +11,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.geometry.Offset
 import com.henriquesebastiao.downtify.core.model.PlaylistImport
 import org.robolectric.annotation.GraphicsMode
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -47,12 +50,13 @@ class CollectionScreenTest {
         onToggleOffline: () -> Unit = {},
         onOptions: () -> Unit = {},
         onRefresh: () -> Unit = {},
+        onBack: () -> Unit = {},
     ) {
         compose.setContent {
             DowntifyTheme {
                 CollectionScreen(
                     state = state,
-                    onBack = {},
+                    onBack = onBack,
                     onArtist = {},
                     onPlay = onPlay,
                     onPlayOrPause = onPlayOrPause,
@@ -68,13 +72,14 @@ class CollectionScreenTest {
     @Test
     @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun playlistShowsServerProgressAndSupportsPullToRefresh() {
+    fun playlistShowsProgressAndSeparatesDismissFromRefresh() {
+        var closes = 0
         var pulls = 0
         val tracks = List(382) { album.tracks[it % album.tracks.size].copy(id = "track-$it") }
         val list = Playlist("Night Mix", false, "", tracks.map { it.id },
             importProgress = PlaylistImport(382, 871, true))
         show(CollectionUiState(loading = false, kind = CollectionKind.Playlist, title = list.name,
-            playlist = list, tracks = tracks), onRefresh = { pulls++ })
+            playlist = list, tracks = tracks), onRefresh = { pulls++ }, onBack = { closes++ })
         compose.onNodeWithText("382 of 871 downloaded").assertIsDisplayed()
         compose.onNodeWithText("Downloading").assertDoesNotExist()
         System.getenv("SOUND_PREVIEWS")?.let { dir ->
@@ -83,9 +88,32 @@ class CollectionScreenTest {
                 image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
         }
+        compose.onNodeWithContentDescription("Refresh playlist").performClick()
+        compose.onNodeWithContentDescription("Close playlist").performClick()
+        assertEquals(1, closes)
         compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        compose.runOnIdle { assertEquals(2, closes) }
         compose.waitForIdle()
         assertEquals(1, pulls)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun shortPullAndScrollingDoNotCloseButTheHeaderAlwaysWorks() {
+        val tracks = List(60) { album.tracks.first().copy(id = "song-$it") }
+        val playlist = Playlist("Mix", false, "", tracks.map { it.id })
+        var closes = 0
+        show(CollectionUiState(loading = false, kind = CollectionKind.Playlist, title = playlist.name,
+            playlist = playlist, tracks = tracks), onBack = { closes++ })
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performTouchInput { swipe(center, center + Offset(0f, 48f), 500) }
+        compose.waitForIdle()
+        assertEquals(0, closes)
+        list.performScrollToIndex(35).performTouchInput { swipeDown() }
+        compose.waitForIdle()
+        assertEquals(0, closes)
+        compose.onRoot().performTouchInput { swipe(Offset(180f, 32f), Offset(180f, 400f), 400) }
+        compose.runOnIdle { assertEquals(1, closes) }
     }
 
     @Test fun completedImportHasNoProgressOrCompletionBadge() {

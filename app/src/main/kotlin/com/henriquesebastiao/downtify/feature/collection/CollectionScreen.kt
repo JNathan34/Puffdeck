@@ -37,7 +37,8 @@ import com.henriquesebastiao.downtify.ui.common.mosaicIds
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
-import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
 import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
 import androidx.compose.material3.MaterialTheme
@@ -172,22 +173,31 @@ fun CollectionScreen(
     // Captured outside the cover's theme: the header fades into the app's surface, not the cover's.
     val appSurface = MaterialTheme.colorScheme.surface
     val list = rememberLazyListState()
+    val playlist = state.kind == CollectionKind.Playlist
+    var headerHeight by remember { mutableIntStateOf(0) }
     SoundScaffold(
-        modifier = modifier,
+        modifier = if (playlist) modifier.playlistDismiss(list, { headerHeight }, onBack) else modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
             CoverTheme(seedUrl) {
                 val scheme = MaterialTheme.colorScheme
                 Row(
-                    Modifier.fillMaxWidth().background(scheme.primaryContainer).statusBarsPadding()
+                    Modifier.fillMaxWidth().onSizeChanged { headerHeight = it.height }.background(scheme.primaryContainer).statusBarsPadding()
                         .height(52.dp).padding(horizontal = Spacing.sm),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HeaderButton(DowntifyIcons.Back, stringResource(R.string.action_back), onBack)
-                    if (state.playlist != null) {
-                        HeaderButton(DowntifyIcons.MoreVert, "Playlist options", onOptions)
-                    }
+                    if (playlist) {
+                        HeaderButton(DowntifyIcons.Collapse, "Close playlist", onBack)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (refreshing) {
+                                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                }
+                            } else HeaderButton(DowntifyIcons.Refresh, "Refresh playlist", onRefresh)
+                            if (state.playlist != null) HeaderButton(DowntifyIcons.MoreVert, "Playlist options", onOptions)
+                        }
+                    } else HeaderButton(DowntifyIcons.Back, stringResource(R.string.action_back), onBack)
                 }
             }
         },
@@ -257,9 +267,7 @@ fun CollectionScreen(
                     Scrollbar(list)
                 }
                 val body = Modifier.fillMaxSize().padding(padding)
-                if (state.kind == CollectionKind.Playlist) {
-                    LibraryRefresh(refreshing, onRefresh, body, content)
-                } else Box(body, content = content)
+                Box(body, content = content)
             }
         }
     }
