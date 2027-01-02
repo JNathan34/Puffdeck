@@ -38,6 +38,20 @@ class HomeFeedTest {
         }
     }
 
+    @Test fun noShowsShortcutBelowSimilarTracks() {
+        val state = HomeUiState(loading = false, recentlyAdded = PreviewData.albums,
+            showPodcasts = true, seeds = PreviewData.tracks.take(3))
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) { HomeScreen(state, {}, {}, {}, {}) }
+        }
+        compose.onNode(hasScrollToIndexAction() and
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToKey("similar")
+        compose.onNodeWithText("Similar tracks").assertIsDisplayed()
+        compose.onNodeWithText("Your shows").assertDoesNotExist()
+        compose.onNodeWithText("Podcasts").assertIsDisplayed()
+        capture("home-bottom")
+    }
+
     @Test fun fullHomeOpensChartArtistsShowsAndSongChoices() {
         val tracks = PreviewData.tracks
         val lists = PreviewData.playlists

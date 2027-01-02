@@ -210,12 +210,10 @@ internal fun LazyListScope.homeShelves(
 
     // Keep destinations accessible when a server is offline or has nothing to preview.
     val missingArtists = state.showDiscover && !state.libraryEmpty && chart.artists.isEmpty()
-    val missingShows = state.showPodcasts && state.shows.isEmpty()
-    if (missingArtists || missingShows || state.seeds.isEmpty()) item(key = "browse") {
+    if (missingArtists || state.seeds.isEmpty()) item(key = "browse") {
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             if (missingArtists) BrowseButton(DowntifyIcons.Explore, R.string.home_shortcut_discover, discover)
-            if (missingShows) BrowseButton(DowntifyIcons.Podcasts, R.string.home_shows, podcasts)
             if (state.seeds.isEmpty()) BrowseButton(DowntifyIcons.Graphic, R.string.home_shortcut_similar, similar)
         }
     }

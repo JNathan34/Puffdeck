@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.54", "Home",
+        improved = "Removed the extra Your shows shortcut below Similar tracks. Podcasts is still available at the top of Home.",
+    ),
+    VersionEntry(
         "0.11.53", "Round buttons",
         improved = "Back buttons stay round when you press them, with a soft ripple to show the tap.",
     ),
