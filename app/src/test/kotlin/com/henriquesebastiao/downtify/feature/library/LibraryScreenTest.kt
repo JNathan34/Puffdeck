@@ -84,6 +84,37 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun repeatedSwipesCanInterruptThePreviousSnapInCustomOrder() {
+        val order = listOf(LibraryTab.Playlists, LibraryTab.Liked, LibraryTab.Albums, LibraryTab.Artists, LibraryTab.Songs)
+        var state by mutableStateOf(songsState().copy(tab = order.first(), order = order))
+        compose.setContent {
+            DowntifyTheme {
+                LibraryScreen(state, LibraryNavigation(), { state = state.copy(tab = it) },
+                    { error("Unexpected refresh") }, { _, _ -> error("Unexpected play") })
+            }
+        }
+        compose.onNodeWithText("Playlists").assertIsSelected()
+        fun twice(forward: Boolean) {
+            compose.mainClock.autoAdvance = false
+            try {
+                swipePage(forward)
+                compose.mainClock.advanceTimeBy(48)
+                swipePage(forward)
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
+            compose.waitForIdle()
+        }
+        twice(true)
+        compose.onNodeWithText("Albums").assertIsSelected()
+        assertEquals(LibraryTab.Albums, state.tab)
+        twice(false)
+        compose.onNodeWithText("Playlists").assertIsSelected()
+        swipePage(true)
+        compose.onNodeWithContentDescription("Liked songs").assertIsSelected()
+    }
+
+    @Test
     fun swipeThroughAllSectionsAndBackWithoutPlayingOrQueuing() {
         var state by mutableStateOf(songsState().copy(likedSongs = PreviewData.tracks))
         val selected = mutableListOf<LibraryTab>()

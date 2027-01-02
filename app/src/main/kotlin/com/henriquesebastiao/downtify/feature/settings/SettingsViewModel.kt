@@ -94,6 +94,7 @@ class SettingsViewModel @Inject constructor(
     fun setAmoled(value: Boolean) = launch { settings.setAmoled(value) }
     fun setFont(value: AppFont) = launch { settings.setFont(value) }
     fun setBottomBar(value: String) = launch { settings.setBottomBar(value) }
+    fun setLibraryOrder(value: List<LibraryTab>) = launch { settings.setLibraryOrder(value) }
     fun setLibraryStart(value: LibraryTab) = launch { settings.setLibraryStart(value) }
     fun setAppScale(value: Int) = launch { settings.setAppScale(value) }
     fun setKeepLiked(value: Boolean) = launch { offline.setKept(PlaybackContextType.Liked, "", value) }

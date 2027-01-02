@@ -307,6 +307,31 @@ class SettingsScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
+    fun libraryOrderMovesPlaylistsFirstAndAllowsReset() {
+        var saved = emptyList<LibraryTab>()
+        show(actions = SettingsActions(onLibraryOrder = { saved = it }))
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
+        compose.onNodeWithText("Library tab order").performScrollTo().performClick()
+        repeat(3) { compose.onNodeWithContentDescription("Move Playlists earlier").performClick() }
+        compose.waitForIdle()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "library-order.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle { assertEquals(LibraryTab.Playlists, saved.first()) }
+        compose.onNodeWithText("Library tab order").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Move Liked songs earlier").performClick()
+        compose.onNodeWithText("Reset order").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle { assertEquals(LibraryTab.entries, saved) }
+    }
+
+    @Test
     fun libraryOpeningChoiceListsEveryTabAndSavesOne() {
         var choice: LibraryTab? = null
         show(

@@ -126,6 +126,7 @@ fun SettingsRoute(
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
             onBottomBar = viewModel::setBottomBar,
+            onLibraryOrder = viewModel::setLibraryOrder,
             onLibraryStart = viewModel::setLibraryStart,
             onAppScale = viewModel::setAppScale,
             onOpenAbout = onOpenAbout,
@@ -175,6 +176,7 @@ data class SettingsActions(
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
     val onBottomBar: (String) -> Unit = {},
+    val onLibraryOrder: (List<LibraryTab>) -> Unit = {},
     val onLibraryStart: (LibraryTab) -> Unit = {},
     val onAppScale: (Int) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
@@ -200,6 +202,7 @@ private enum class SettingsDialog {
     NotificationControls,
     Launcher,
     BottomBar,
+    LibraryOrder,
     LibraryStart,
     WifiQuality,
     MobileQuality,
@@ -346,9 +349,12 @@ fun SettingsScreen(
             onDismiss = { dialog = null },
         )
 
+        SettingsDialog.LibraryOrder -> LibraryOrderDialog(state.settings.libraryOrder, actions.onLibraryOrder) {
+            dialog = null
+        }
         SettingsDialog.LibraryStart -> ChoiceDialog(
             title = stringResource(R.string.settings_library_start),
-            options = LibraryTab.entries,
+            options = state.settings.libraryOrder,
             selected = state.settings.libraryStart,
             label = { stringResource(it.label) },
             onSelect = actions.onLibraryStart,
@@ -811,6 +817,14 @@ private fun appearanceRows(
             summary = stringResource(state.settings.libraryStart.label),
             icon = DowntifyIcons.Library,
             action = RowAction.Click({ open(SettingsDialog.LibraryStart) }, DowntifyIcons.ChevronRight),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = "Library tab order",
+            summary = state.settings.libraryOrder.map { stringResource(it.label) }.joinToString(" · "),
+            icon = DowntifyIcons.ArrowUpward,
+            action = RowAction.Click({ open(SettingsDialog.LibraryOrder) }, DowntifyIcons.ChevronRight),
         ),
     )
     if (!fixedCanvas) {

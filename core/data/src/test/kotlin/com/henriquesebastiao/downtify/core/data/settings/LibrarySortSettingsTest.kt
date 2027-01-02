@@ -22,6 +22,15 @@ class LibrarySortSettingsTest {
     private suspend fun settings() = SettingsRepository(store).settings.first()
 
     @Test
+    fun customTabOrderPersistsWithoutChangingOpeningTab() = runTest {
+        val order = LibraryTab.entries.reversed()
+        SettingsRepository(store).setLibraryOrder(order)
+        assertEquals(order, settings().libraryOrder)
+        assertEquals(LibraryTab.Songs, settings().libraryStart)
+        assertEquals(order, LibraryTab.ordered("Liked,Liked,unknown,Playlists,Artists,Albums"))
+    }
+
+    @Test
     fun `a fresh install lists the newest first`() = runTest {
         assertEquals(LibrarySort.RecentlyAdded, settings().librarySort)
         assertTrue(settings().librarySortDescending)

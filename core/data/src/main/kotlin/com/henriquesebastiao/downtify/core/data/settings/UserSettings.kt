@@ -23,7 +23,16 @@ data class NotificationControls(
 
 enum class ThemeMode { System, Dark, Light }
 
-enum class LibraryTab { Songs, Albums, Artists, Playlists, Liked }
+enum class LibraryTab {
+    Songs, Albums, Artists, Playlists, Liked;
+
+    companion object {
+        fun ordered(value: String): List<LibraryTab> {
+            val saved = value.split(',').mapNotNull { name -> entries.find { it.name == name } }
+            return (saved + entries).distinct()
+        }
+    }
+}
 
 enum class LibraryLayout { Grid, List }
 
@@ -49,6 +58,7 @@ data class UserSettings(
     val normalizationLevel: NormalizationLevel = NormalizationLevel.Normal,
     val bottomBar: String = "",
     val libraryStart: LibraryTab = LibraryTab.Songs,
+    val libraryOrder: List<LibraryTab> = LibraryTab.entries,
     val libraryLayout: LibraryLayout = LibraryLayout.List,
     val librarySort: LibrarySort = LibrarySort.RecentlyAdded,
     /** Z to A, oldest first: the reverse of the sort's own order is up to the user. */

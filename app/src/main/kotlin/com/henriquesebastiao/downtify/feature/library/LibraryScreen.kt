@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -92,7 +93,7 @@ import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
 import com.henriquesebastiao.downtify.ui.common.playlistCount
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 
 /** Where the library can navigate to. */
 data class LibraryNavigation(
@@ -154,13 +155,18 @@ fun LibraryScreen(
     onCreatePlaylist: () -> Unit = {},
 ) {
     val scrollStates = rememberSaveableStateHolder()
+    val order = state.order
+    val pager = androidx.compose.runtime.key(order, state.tabReady) {
+        rememberPagerState(initialPage = order.indexOf(state.tab)) { order.size }
+    }
+    val visible = order[pager.currentPage]
     SoundScaffold(
-        modifier = modifier.drawerSwipe(edgeOnly = state.tab != LibraryTab.Songs),
+        modifier = modifier.drawerSwipe(edgeOnly = visible != order.first()),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
                 Header(navigation, onCreatePlaylist)
-                if (state.tabReady) LibraryTabs(state.tab, onSelectTab)
+                if (state.tabReady) LibraryTabs(if (state.loading) state.tab else visible, order, onSelectTab)
             }
         },
     ) { padding ->
@@ -172,31 +178,52 @@ fun LibraryScreen(
             if (!state.tabReady || state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
             } else {
-                val pager = rememberPagerState(initialPage = state.tab.ordinal) { LibraryTab.entries.size }
                 val selected by rememberUpdatedState(state.tab)
                 val select by rememberUpdatedState(onSelectTab)
-                // Taps and external selections (e.g. a newly created playlist) drive the pager.
-                LaunchedEffect(state.tab) {
-                    if (pager.currentPage != state.tab.ordinal || pager.isScrollInProgress) {
-                        pager.animateScrollToPage(state.tab.ordinal, animationSpec = tween(260))
+                // A swipe already moved the pager. Its saved-state echo must never take
+                // control back from a new drag, even when the second swipe started early.
+                var reported by androidx.compose.runtime.remember(pager) {
+                    androidx.compose.runtime.mutableStateOf<LibraryTab?>(null)
+                }
+                var pagingByTouch by androidx.compose.runtime.remember(pager) {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                LaunchedEffect(pager, state.tab) {
+                    val echo = reported == state.tab
+                    reported = null
+                    if (!echo) pagingByTouch = false
+                    if (!echo && (pager.currentPage != order.indexOf(state.tab) ||
+                            pager.currentPageOffsetFraction != 0f || pager.isScrollInProgress)
+                    ) {
+                        pager.animateScrollToPage(order.indexOf(state.tab), animationSpec = tween(210))
                     }
                 }
-                // Commit only after settling. Crossing a page during a drag isn't a selection.
                 LaunchedEffect(pager) {
-                    snapshotFlow { if (pager.isScrollInProgress) null else pager.currentPage }
-                        .drop(1).filterNotNull().collect { index ->
-                            val tab = LibraryTab.entries[index]
-                            if (tab != selected) select(tab)
+                    // Cancelling a tab animation can transiently settle on an intermediate
+                    // page. Only a physical drag may send a new selection back to the model.
+                    launch {
+                        pager.interactionSource.interactions.collect {
+                            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) pagingByTouch = true
                         }
+                    }
+                    snapshotFlow { pager.settledPage }.drop(1).collect { index ->
+                        if (!pagingByTouch) return@collect
+                        val tab = order[index]
+                        if (tab != selected) {
+                            reported = tab
+                            select(tab)
+                        }
+                    }
                 }
                 HorizontalPager(
                     state = pager,
                     modifier = Modifier.fillMaxSize(),
-                    key = { LibraryTab.entries[it].name },
+                    flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = tween(145)),
+                    key = { order[it].name },
                 ) { index ->
-                    val tab = LibraryTab.entries[index]
+                    val tab = order[index]
                     // Inside the pager so a start-edge swipe reaches the drawer before paging.
-                    Box(Modifier.fillMaxSize().drawerSwipe(edgeOnly = tab != LibraryTab.Songs)) {
+                    Box(Modifier.fillMaxSize().drawerSwipe(edgeOnly = tab != order.first())) {
                         scrollStates.SaveableStateProvider(tab.name) {
                             when (tab) {
                                 LibraryTab.Albums -> Albums(state, navigation)
@@ -214,7 +241,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
+private fun LibraryTabs(selected: LibraryTab, order: List<LibraryTab>, onSelect: (LibraryTab) -> Unit) {
     val narrow = LocalConfiguration.current.screenWidthDp < 350
     val gap = if (narrow) Spacing.xs else Spacing.sm
     Row(
@@ -222,17 +249,20 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Keep the heart visible when a translation or a large font makes the labels scroll.
+        // Pin the heart at the end only when it actually belongs there.
+        val pinned = order.last() == LibraryTab.Liked
+        val row = if (pinned) order.dropLast(1) else order
+        val index = row.indexOf(selected)
         val tabs = rememberLazyListState(
-            initialFirstVisibleItemIndex = if (selected == LibraryTab.Liked) 0 else selected.ordinal,
+            initialFirstVisibleItemIndex = index.coerceAtLeast(0),
         )
-        LaunchedEffect(selected) {
-            if (selected == LibraryTab.Liked) return@LaunchedEffect
+        LaunchedEffect(selected, order) {
+            if (index < 0) return@LaunchedEffect
             val layout = tabs.layoutInfo
-            val item = layout.visibleItemsInfo.firstOrNull { it.index == selected.ordinal }
+            val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
             if (item == null || item.offset < layout.viewportStartOffset ||
                 item.offset + item.size > layout.viewportEndOffset
-            ) tabs.animateScrollToItem(selected.ordinal)
+            ) tabs.animateScrollToItem(index)
         }
         LazyRow(
             Modifier.weight(1f, fill = false).drawerSwipe(row = tabs),
@@ -240,11 +270,11 @@ private fun LibraryTabs(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
             userScrollEnabled = tabs.canScrollBackward || tabs.canScrollForward,
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
-            items(LibraryTab.entries.filterNot { it == LibraryTab.Liked }) { tab ->
+            items(row, key = { it.name }) { tab ->
                 LibraryPill(tab, selected == tab, narrow, onSelect)
             }
         }
-        LibraryPill(LibraryTab.Liked, selected == LibraryTab.Liked, narrow, onSelect)
+        if (pinned) LibraryPill(LibraryTab.Liked, selected == LibraryTab.Liked, narrow, onSelect)
     }
 }
 

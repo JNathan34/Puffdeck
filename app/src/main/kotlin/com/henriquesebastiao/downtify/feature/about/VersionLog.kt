@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.63", "Your library order",
+        improved = "Reorder all five Library tabs in Appearance and swipe again while the previous page is still moving.",
+    ),
+    VersionEntry(
         "0.11.62", "App icon studio",
         improved = "Choose a Simply Sound icon from all eight Theme Studio palettes, or colour the background, ring and play symbol yourself.",
     ),

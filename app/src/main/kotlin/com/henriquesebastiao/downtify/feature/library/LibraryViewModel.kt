@@ -36,6 +36,7 @@ data class LibraryUiState(
     val loading: Boolean = true,
     val tab: LibraryTab = LibraryTab.Songs,
     val tabReady: Boolean = true,
+    val order: List<LibraryTab> = LibraryTab.entries,
     val layout: LibraryLayout = LibraryLayout.List,
     val sort: LibrarySort = LibrarySort.RecentlyAdded,
     val sortDescending: Boolean = sort.descendingByDefault,
@@ -87,10 +88,11 @@ class LibraryViewModel @Inject constructor(
         sorted,
         library.playlists,
         library.likedIds,
-        settings.settings.map { it.libraryLayout to it.libraryStart }.distinctUntilChanged(),
-    ) { (snapshot, lists), playlists, liked, (layout, start) ->
+        settings.settings.map { Triple(it.libraryLayout, it.libraryStart, it.libraryOrder) }.distinctUntilChanged(),
+    ) { (snapshot, lists), playlists, liked, (layout, start, order) ->
         lists.copy(
             tab = start,
+            order = order,
             layout = layout,
             playlists = playlistItems(snapshot, playlists),
             likedSongs = snapshot?.tracks(liked).orEmpty(),

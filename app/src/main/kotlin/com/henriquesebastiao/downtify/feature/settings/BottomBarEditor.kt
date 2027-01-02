@@ -21,6 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
+import com.henriquesebastiao.downtify.feature.library.label
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
 import com.henriquesebastiao.downtify.ui.navigation.NavLabel
@@ -160,4 +162,42 @@ private fun RowScope.BarLabel(button: Tab, label: String, compact: Boolean) {
     Spacer(Modifier.width(if (compact) 8.dp else 12.dp))
     Text(label, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
         style = MaterialTheme.typography.titleSmall)
+}
+
+@Composable
+internal fun LibraryOrderDialog(current: List<LibraryTab>, save: (List<LibraryTab>) -> Unit, close: () -> Unit) {
+    var draft by rememberSaveable { mutableStateOf(current.joinToString(",") { it.name }) }
+    val order = remember(draft) { LibraryTab.ordered(draft) }
+    fun move(index: Int, delta: Int) {
+        val copy = order.toMutableList()
+        copy.add(index + delta, copy.removeAt(index))
+        draft = copy.joinToString(",") { it.name }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Library tab order") },
+        text = {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                itemsIndexed(order, key = { _, tab -> tab.name }) { index, tab ->
+                    val label = stringResource(tab.label)
+                    Surface(Modifier.animateItem(), shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            IconButton({ move(index, -1) }, enabled = index > 0) {
+                                Icon(painterResource(DowntifyIcons.ArrowUpward), stringResource(R.string.bar_earlier, label))
+                            }
+                            IconButton({ move(index, 1) }, enabled = index < order.lastIndex) {
+                                Icon(painterResource(DowntifyIcons.ArrowUpward), stringResource(R.string.bar_later, label),
+                                    Modifier.rotate(180f))
+                            }
+                        }
+                    }
+                }
+                item { TextButton({ draft = "" }) { Text("Reset order") } }
+            }
+        },
+        dismissButton = { TextButton(close) { Text("Cancel") } },
+        confirmButton = { Button({ save(order); close() }) { Text("Save") } },
+    )
 }
