@@ -39,6 +39,7 @@ import com.henriquesebastiao.downtify.core.data.loudness.LoudnessProfiles
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.playback.PlaybackRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import com.henriquesebastiao.downtify.core.data.podcasts.PodcastsRepository
@@ -72,7 +73,7 @@ import okhttp3.OkHttpClient
 /**
  * ExoPlayer in a [MediaLibraryService]: the media notification, lock screen,
  * Bluetooth and headset buttons, and other controllers all come from the
- * session. Audio focus is handled by ExoPlayer; unplugging headphones pauses.
+ * session. ExoPlayer handles audio focus unless mixing is enabled; unplugging headphones pauses.
  */
 @UnstableApi
 @AndroidEntryPoint
@@ -169,19 +170,21 @@ class PlaybackService : MediaLibraryService() {
                 .setAudioOffloadSupportProvider { _, _ -> AudioOffloadSupport.DEFAULT_UNSUPPORTED }
                 .build()
         }
+        val musicAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
         val player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(audioDataSource))
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                /* handleAudioFocus = */
-                true,
-            )
+            .setAudioAttributes(musicAttributes, true)
             .setHandleAudioBecomingNoisy(true)
             // For podcast episodes: the buttons in the app and the notification skip by these.
             .setSeekBackIncrementMs(SKIP_BACK_MS)
             .setSeekForwardIncrementMs(SKIP_FORWARD_MS)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // Apply to the running session without restarting playback or overriding a manual pause.
+        settings.settings.map { it.mixAudio }.distinctUntilChanged().onEach { mix ->
+            player.setAudioAttributes(musicAttributes, !mix)
+        }.launchIn(scope)
         AudioOutputs.connect(this, player)
         player.addListener(glassesButtons)
 

@@ -32,7 +32,7 @@ class SettingsRepository @Inject constructor(
     // phone theme or library preference into the first person who signs in after an update.
     private val personal = listOf(LOOKS, NOTIFICATION_LEFT, NOTIFICATION_RIGHT, THEME, FONT, APP_SCALE,
         WIFI_QUALITY, MOBILE_QUALITY, NORMALIZATION_LEVEL, LIBRARY_LAYOUT, LIBRARY_SORT)
-    private val flags = listOf(NOTIFICATION_EXTRAS, DYNAMIC_COLOR, AMOLED, GROOVE, NORMALIZE_VOLUME, SWIPE_TO_QUEUE,
+    private val flags = listOf(NOTIFICATION_EXTRAS, DYNAMIC_COLOR, AMOLED, GROOVE, NORMALIZE_VOLUME, SWIPE_TO_QUEUE, MIX_AUDIO,
         LIBRARY_SORT_DESCENDING)
 
     private fun preferences(base: Preferences, raw: String?): MutablePreferences {
@@ -44,8 +44,8 @@ class SettingsRepository @Inject constructor(
         }
         flags.forEach { key ->
             prefs.remove(key)
-            if (key == SWIPE_TO_QUEUE) {
-                // Only an explicit opt-in may take over horizontal navigation on song rows.
+            if (key == SWIPE_TO_QUEUE || key == MIX_AUDIO) {
+                // Require explicit opt-in for gesture and audio focus overrides.
                 (data.opt(key.name) as? Boolean)?.let { prefs[key] = it }
             } else if (data.has(key.name)) prefs[key] = data.optBoolean(key.name)
         }
@@ -86,6 +86,7 @@ class SettingsRepository @Inject constructor(
             wifiQuality = StreamQuality.decode(prefs[WIFI_QUALITY]) ?: defaults.wifiQuality,
             mobileQuality = StreamQuality.decode(prefs[MOBILE_QUALITY]) ?: defaults.mobileQuality,
             swipeToQueue = prefs[SWIPE_TO_QUEUE] ?: defaults.swipeToQueue,
+            mixAudio = prefs[MIX_AUDIO] ?: defaults.mixAudio,
             normalizeVolume = prefs[NORMALIZE_VOLUME] ?: defaults.normalizeVolume,
             normalizationLevel = enumOr(prefs[NORMALIZATION_LEVEL], defaults.normalizationLevel),
             libraryLayout = enumOr(prefs[LIBRARY_LAYOUT], defaults.libraryLayout),
@@ -156,6 +157,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setMobileQuality(value: StreamQuality) {
         change { it[MOBILE_QUALITY] = value.encode() }
     }
+
+    suspend fun setMixAudio(value: Boolean) = change { it[MIX_AUDIO] = value }
 
     suspend fun setSwipeToQueue(value: Boolean) {
         change { it[SWIPE_TO_QUEUE] = value }
@@ -235,6 +238,7 @@ class SettingsRepository @Inject constructor(
         val GROOVE = booleanPreferencesKey("groove")
         val WIFI_QUALITY = stringPreferencesKey("wifi_quality")
         val MOBILE_QUALITY = stringPreferencesKey("mobile_quality")
+        val MIX_AUDIO = booleanPreferencesKey("mix_audio")
         val SWIPE_TO_QUEUE = booleanPreferencesKey("swipe_to_queue")
         val NORMALIZE_VOLUME = booleanPreferencesKey("normalize_volume")
         val NORMALIZATION_LEVEL = stringPreferencesKey("normalization_level")

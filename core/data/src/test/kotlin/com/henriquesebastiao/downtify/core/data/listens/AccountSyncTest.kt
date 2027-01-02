@@ -138,6 +138,8 @@ class AccountSyncTest {
         try {
             settings.setTheme(ThemeMode.Dark)
             assertFalse(settings.settings.first().swipeToQueue)
+            assertFalse(settings.settings.first().mixAudio)
+            settings.setMixAudio(true)
             settings.setSwipeToQueue(true)
             assertTrue(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))
             settings.setOfflineDirectory("content://local-folder")
@@ -153,6 +155,9 @@ class AccountSyncTest {
             paired.value = owner.copy(token = "reconnected", deviceId = "another")
             assertEquals(ThemeMode.Dark, settings.settings.first().theme)
             assertTrue(SettingsRepository(device, account).settings.first().swipeToQueue)
+            assertTrue(SettingsRepository(device, account).settings.first().mixAudio)
+            settings.setMixAudio(false)
+            assertFalse(settings.settings.first().mixAudio)
             settings.setSwipeToQueue(false)
             assertFalse(settings.settings.first().swipeToQueue)
             assertFalse(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))

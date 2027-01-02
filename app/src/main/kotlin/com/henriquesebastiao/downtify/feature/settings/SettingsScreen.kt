@@ -117,6 +117,7 @@ fun SettingsRoute(
             onLooks = viewModel::setLooks,
             onNotificationControls = viewModel::setNotificationControls,
             onSwipeToQueue = viewModel::setSwipeToQueue,
+            onMixAudio = viewModel::setMixAudio,
             onNormalizeVolume = viewModel::setNormalizeVolume,
             onNormalizationLevel = viewModel::setNormalizationLevel,
             onTheme = viewModel::setTheme,
@@ -161,6 +162,7 @@ data class SettingsActions(
     val onLooks: (LookBook) -> Unit = {},
     val onNotificationControls: (NotificationControls) -> Unit = {},
     val onSwipeToQueue: (Boolean) -> Unit = {},
+    val onMixAudio: (Boolean) -> Unit = {},
     val onNormalizeVolume: (Boolean) -> Unit = {},
     val onNormalizationLevel: (NormalizationLevel) -> Unit = {},
     val onTheme: (ThemeMode) -> Unit = {},
@@ -514,6 +516,12 @@ private fun playbackRows(
         summary = notificationSummary(state.settings.notificationControls),
         icon = DowntifyIcons.Play,
         action = RowAction.Click({ open(SettingsDialog.NotificationControls) }, DowntifyIcons.ChevronRight),
+    ),
+    GroupedRow(
+        title = "Keep music playing",
+        summary = "Keep playing during voice notes, even in other apps. Audio can overlap and may be picked up by the microphone.",
+        icon = R.drawable.ic_dj_mic,
+        action = RowAction.Toggle(state.settings.mixAudio, actions.onMixAudio),
     ),
     GroupedRow(
         title = stringResource(R.string.settings_swipe_to_queue),
