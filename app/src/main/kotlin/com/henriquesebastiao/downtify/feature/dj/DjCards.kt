@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.dj
 
 import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,11 +21,12 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 
 @Composable
-internal fun Message(line: Line, play: (Pick) -> Unit, open: (String) -> Unit, review: (() -> Unit)?, name: String) {
+internal fun Message(line: Line, play: (Pick) -> Unit, open: (String) -> Unit, review: (() -> Unit)?, name: String,
+    modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val mine = line.mine
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+    Column(modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         if (!mine) Row(Modifier.padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_dj), null, Modifier.size(17.dp), tint = c.primary)
             Text(name, Modifier.padding(start = 6.dp), style = type.labelLarge, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)

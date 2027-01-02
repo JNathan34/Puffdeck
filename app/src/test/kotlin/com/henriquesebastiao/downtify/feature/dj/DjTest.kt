@@ -139,11 +139,12 @@ class DjTest {
         compose.onNodeWithText("Done (1/6)").performClick()
         compose.onNodeWithContentDescription("Detach Afterglow").assertExists()
         compose.onNodeWithText("Ask AI DJ…").performTextInput("More like this one")
+        compose.mainClock.advanceTimeBy(500)
         capture("attached")
         compose.onNodeWithText("More like this one").performImeAction()
         assertEquals("More like this one", sent)
         compose.onNodeWithContentDescription("Detach Afterglow").performClick()
-        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Voice typing").assertIsEnabled()
     }
 

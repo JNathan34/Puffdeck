@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -132,122 +131,104 @@ internal fun DjContent(
             }
         }
     }) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().abovePlayerAndKeyboard(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.height(3.dp).widthIn(max = 560.dp).fillMaxWidth()) {
-                if (state.checking && state.error.isEmpty()) LinearProgressIndicator(Modifier.fillMaxSize())
-            }
-            LazyColumn(
-                modifier = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth(),
-                state = scroll, contentPadding = PaddingValues(16.dp, 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (state.checking || state.linked && state.lines.isEmpty()) item { Intro() }
-                if (!showChat && !reading) item { DjLogin(state, login, action) }
-                if (state.linked || reading) itemsIndexed(state.lines) { index, line ->
-                    val current = index == state.draftIndex
-                    val message = if (current) line.copy(cards = state.songs, mix = state.title.ifBlank { "Untitled mix" }) else line
-                    Message(message, play, open, if (current && !busy && state.linked) ({ review = true }) else null, state.displayName)
-                    if (state.linked && index == state.lines.lastIndex && !busy && !state.locked && !state.settingsFailed && state.choices.isNotEmpty() &&
-                        (state.suggestions || state.choices == sources.keys.toList())) {
-                        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.choices.forEach { choice ->
-                                OutlinedButton(onClick = { focus.clearFocus(); send(choice) }, enabled = !voice.active && !state.naming,
-                                    contentPadding = PaddingValues(14.dp, 8.dp)) { Text(choice, color = colors.primary) }
-                            }
-                        }
-                        if (state.choices == sources.keys.toList()) Text(
-                            "You’ll review any downloads before they start.", Modifier.padding(4.dp),
-                            style = type.bodySmall, color = colors.onSurfaceVariant,
-                        )
-                    }
+        Box(Modifier.padding(padding).fillMaxSize().abovePlayerAndKeyboard()) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.height(3.dp).widthIn(max = 560.dp).fillMaxWidth()) {
+                    if (state.checking && state.error.isEmpty()) LinearProgressIndicator(Modifier.fillMaxSize())
                 }
-                if (busy) item {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(state.busy, Modifier.weight(1f).padding(start = 12.dp), style = type.bodyMedium)
-                        if (state.busy != "Saving playlist…") TextButton(onClick = { action("cancel") }) { Text("Cancel") }
-                    }
-                }
-                if (state.error.isNotEmpty()) item {
-                    Text(state.error, Modifier.padding(6.dp), color = colors.error)
-                    if (state.retry.isNotEmpty() && state.retry != "connect") TextButton(onClick = { action(state.retry) }) { Text("Retry") }
-                }
-                if (showChat && !busy && !state.settingsFailed && state.lines.isEmpty() && state.error.isEmpty()) {
-                    item {
-                        Text("Try asking", Modifier.padding(start = 6.dp, top = 12.dp), style = type.titleMedium)
-                    }
-                    items(listOf(if (state.personal) "What have I been playing most?" else "What is dream pop?", "Find songs for a late drive", "Make a party playlist")) {
-                        Suggestion(it, state.linked && !voice.active && !state.naming) { focus.clearFocus(); send(it) }
-                    }
-                }
-            }
-            if (state.linked && (state.settingsFailed || state.saveFailed || state.temporary)) {
-                Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    val message = when {
-                        state.settingsFailed -> "Settings didn’t save."
-                        state.conflict -> "Chat changed on another device."
-                        state.saveFailed -> "Chat hasn’t saved."
-                        else -> "Update your server to keep previous chats."
-                    }
-                    Text(message, Modifier.weight(1f), style = type.bodySmall, color = colors.onSurfaceVariant)
-                    if (!state.temporary) TextButton({
-                        action(if (state.settingsFailed) "options" else "resave")
-                    }, enabled = state.pending == 0 && !busy) { Text(if (state.conflict) "Save copy" else "Retry") }
-                    else TextButton({ startOver = true }) { Text("New chat") }
-                }
-            }
-            if (reading) {
-                Button({ action("connect") }, Modifier.padding(12.dp).widthIn(max = 536.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-                    Icon(painterResource(R.drawable.ic_chatgpt), null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Connect ChatGPT to reply")
-                }
-            }
-            playerBar()
-            if (showChat && !state.locked) {
-                Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp, 8.dp)) {
-                    if (state.attachments.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(state.attachments) { pick ->
-                            InputChip(selected = true, onClick = { detach(pick) },
-                                label = { Text(pick.title, Modifier.widthIn(max = 150.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                avatar = { Artwork(LocalCoverUrls.current.track(pick.id), null, Modifier.size(24.dp)) },
-                                trailingIcon = { Icon(painterResource(DowntifyIcons.Close), "Detach " + pick.title, Modifier.size(16.dp)) })
-                        }
-                    }
-                    if (voice.error.isNotBlank()) Text(voice.error, Modifier.padding(8.dp, 4.dp),
-                        style = type.bodySmall, color = colors.error)
-                    if (voice.active) VoiceBar(voice)
-                    else TextField(input, { voice.error = ""; input = parse(it) }, Modifier.fillMaxWidth(), maxLines = 4, enabled = state.linked,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(onSend = { submit() }),
-                        shape = RoundedCornerShape(28.dp),
-                        colors = TextFieldDefaults.colors(
-                            disabledIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                        ),
-                        placeholder = { Text("Ask " + state.displayName + "…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = {
-                            IconButton({ focus.clearFocus(); picker = true }, enabled = state.linked) {
-                                Icon(painterResource(DowntifyIcons.Song), "Attach songs", tint = colors.primary)
-                            }
-                        },
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton({ focus.clearFocus(); startVoice() }, enabled = voiceEnabled && input.length < 600) {
-                                    Icon(painterResource(R.drawable.ic_dj_mic), "Voice typing")
-                                }
-                                if (input.isNotBlank() || state.attachments.isNotEmpty()) {
-                                    FilledIconButton(::submit, enabled = canSend) {
-                                        Icon(painterResource(DowntifyIcons.ArrowUpward), "Send")
+                // Give the list its own viewport so composer height changes resize it on every frame.
+                Box(Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        state = scroll, contentPadding = PaddingValues(16.dp, 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (state.checking || state.linked && state.lines.isEmpty()) item { Intro() }
+                        if (!showChat && !reading) item { DjLogin(state, login, action) }
+                        if (state.linked || reading) itemsIndexed(state.lines, key = { index, _ -> "line:" + state.chatId + ":" + index }) { index, line ->
+                            val current = index == state.draftIndex
+                            val message = if (current) line.copy(cards = state.songs, mix = state.title.ifBlank { "Untitled mix" }) else line
+                            Message(message, play, open, if (current && !busy && state.linked) ({ review = true }) else null,
+                                state.displayName, Modifier.animateItem(fadeInSpec = tween(180), placementSpec = null, fadeOutSpec = null))
+                            if (state.linked && index == state.lines.lastIndex && !busy && !state.locked && !state.settingsFailed && state.choices.isNotEmpty() &&
+                                (state.suggestions || state.choices == sources.keys.toList())) {
+                                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    state.choices.forEach { choice ->
+                                        OutlinedButton(onClick = { focus.clearFocus(); send(choice) }, enabled = !voice.active && !state.naming,
+                                            contentPadding = PaddingValues(14.dp, 8.dp)) { Text(choice, color = colors.primary) }
                                     }
                                 }
+                                if (state.choices == sources.keys.toList()) Text(
+                                    "You’ll review any downloads before they start.", Modifier.padding(4.dp),
+                                    style = type.bodySmall, color = colors.onSurfaceVariant,
+                                )
                             }
-                        })
+                        }
+                        if (busy) item(key = "busy") {
+                            Row(Modifier.fillMaxWidth().animateItem(placementSpec = null, fadeOutSpec = null).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(state.busy, Modifier.weight(1f).padding(start = 12.dp), style = type.bodyMedium)
+                                if (state.busy != "Saving playlist…") TextButton(onClick = { action("cancel") }) { Text("Cancel") }
+                            }
+                        }
+                        if (state.error.isNotEmpty()) item {
+                            Text(state.error, Modifier.padding(6.dp), color = colors.error)
+                            if (state.retry.isNotEmpty() && state.retry != "connect") TextButton(onClick = { action(state.retry) }) { Text("Retry") }
+                        }
+                        if (showChat && !busy && !state.settingsFailed && state.lines.isEmpty() && state.error.isEmpty()) {
+                            item {
+                                Text("Try asking", Modifier.padding(start = 6.dp, top = 12.dp), style = type.titleMedium)
+                            }
+                            items(listOf(if (state.personal) "What have I been playing most?" else "What is dream pop?", "Find songs for a late drive", "Make a party playlist")) {
+                                Suggestion(it, state.linked && !voice.active && !state.naming) { focus.clearFocus(); send(it) }
+                            }
+                        }
+                    }
+                }
+                if (state.linked && (state.settingsFailed || state.saveFailed || state.temporary)) {
+                    Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        val message = when {
+                            state.settingsFailed -> "Settings didn’t save."
+                            state.conflict -> "Chat changed on another device."
+                            state.saveFailed -> "Chat hasn’t saved."
+                            else -> "Update your server to keep previous chats."
+                        }
+                        Text(message, Modifier.weight(1f), style = type.bodySmall, color = colors.onSurfaceVariant)
+                        if (!state.temporary) TextButton({
+                            action(if (state.settingsFailed) "options" else "resave")
+                        }, enabled = state.pending == 0 && !busy) { Text(if (state.conflict) "Save copy" else "Retry") }
+                        else TextButton({ startOver = true }) { Text("New chat") }
+                    }
+                }
+                if (reading) {
+                    Button({ action("connect") }, Modifier.padding(12.dp).widthIn(max = 536.dp).fillMaxWidth().heightIn(min = 52.dp)) {
+                        Icon(painterResource(R.drawable.ic_chatgpt), null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Connect ChatGPT to reply")
+                    }
+                }
+                Box(Modifier.fillMaxWidth().animateContentSize(tween(180), Alignment.BottomCenter),
+                    contentAlignment = Alignment.BottomCenter) { playerBar() }
+                if (showChat && !state.locked) {
+                    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp, 8.dp)) {
+                        Column(Modifier.fillMaxWidth().animateContentSize(tween(180), Alignment.BottomStart)) {
+                            if (state.attachments.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(state.attachments, key = { it.id ?: it.title }) { pick ->
+                                    InputChip(modifier = Modifier.animateItem(), selected = true, onClick = { detach(pick) },
+                                        label = { Text(pick.title, Modifier.widthIn(max = 150.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        avatar = { Artwork(LocalCoverUrls.current.track(pick.id), null, Modifier.size(24.dp)) },
+                                        trailingIcon = { Icon(painterResource(DowntifyIcons.Close), "Detach " + pick.title, Modifier.size(16.dp)) })
+                                }
+                            }
+                            if (voice.error.isNotBlank()) Text(voice.error, Modifier.padding(8.dp, 4.dp),
+                                style = type.bodySmall, color = colors.error)
+                        }
+                        DjComposer(input, { voice.error = ""; input = parse(it) }, state.displayName, state.linked,
+                            voice, voiceEnabled && input.length < 600, canSend,
+                            attach = { focus.clearFocus(); picker = true },
+                            start = { focus.clearFocus(); startVoice() }, submit = { submit() })
+                    }
                 }
             }
         }

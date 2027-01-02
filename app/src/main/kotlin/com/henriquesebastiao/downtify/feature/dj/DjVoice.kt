@@ -13,26 +13,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -223,38 +216,29 @@ internal fun rememberVoiceStart(voice: DjVoice, enabled: Boolean): () -> Unit {
 @Composable
 internal fun VoiceBar(voice: DjVoice) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().height(56.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(28.dp))
-        .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton({ voice.cancel() }) {
-            Icon(painterResource(DowntifyIcons.Close), "Cancel voice typing")
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-            val finishing = voice.phase == VoicePhase.Finishing
-            Text(voice.partial.ifBlank { when (voice.phase) {
-                VoicePhase.Starting -> "Starting…"
-                VoicePhase.Finishing -> "Finishing…"
-                else -> "Listening…"
-            } }, style = MaterialTheme.typography.labelMedium, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
-            val pulse = rememberInfiniteTransition(label = "Speech")
-            val time by pulse.animateFloat(0f, 6.283185f,
-                infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "Wave")
-            val level by animateFloatAsState(voice.level, tween(90), label = "Volume")
-            Canvas(Modifier.fillMaxWidth().height(21.dp)) {
-                val bars = (size.width / 5.dp.toPx()).toInt().coerceIn(8, 64)
-                val step = size.width / bars
-                repeat(bars) { i ->
-                    val pulseHeight = .5f + .5f * sin(time + i * .69f) * sin(time * 2 + i * .17f)
-                    val h = if (finishing) 0f else size.height * (.04f + pulseHeight * (.13f + level * .25f))
-                    val x = (i + .5f) * step
-                    drawLine(colors.primary, Offset(x, center.y - h), Offset(x, center.y + h), step * .56f, StrokeCap.Round)
-                }
+    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 18.dp, end = 6.dp),
+        verticalArrangement = Arrangement.Center) {
+        val finishing = voice.phase == VoicePhase.Finishing
+        Text(voice.partial.ifBlank { when (voice.phase) {
+            VoicePhase.Starting -> "Starting…"
+            VoicePhase.Finishing -> "Finishing…"
+            else -> "Listening…"
+        } }, style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = colors.onSurfaceVariant)
+        val pulse = rememberInfiniteTransition(label = "Speech")
+        val time by pulse.animateFloat(0f, 6.283185f,
+            infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "Wave")
+        val level by animateFloatAsState(voice.level, tween(90), label = "Volume")
+        val amplitude by animateFloatAsState(if (finishing) 0f else 1f, tween(160), label = "Wave fade")
+        Canvas(Modifier.fillMaxWidth().height(21.dp)) {
+            val bars = (size.width / 5.dp.toPx()).toInt().coerceIn(8, 64)
+            val step = size.width / bars
+            repeat(bars) { i ->
+                val pulseHeight = .5f + .5f * sin(time + i * .69f) * sin(time * 2 + i * .17f)
+                val h = amplitude * size.height * (.04f + pulseHeight * (.13f + level * .25f))
+                val x = (i + .5f) * step
+                drawLine(colors.primary, Offset(x, center.y - h), Offset(x, center.y + h), step * .56f, StrokeCap.Round)
             }
-        }
-        FilledIconButton(onClick = voice::stop, modifier = Modifier.semantics { contentDescription = "Stop voice typing" }, enabled = voice.phase != VoicePhase.Finishing) {
-            if (voice.phase == VoicePhase.Finishing) CircularProgressIndicator(Modifier.size(18.dp),
-                strokeWidth = 2.dp)
-            else Box(Modifier.size(16.dp).background(colors.onPrimary, RoundedCornerShape(4.dp)))
         }
     }
 }

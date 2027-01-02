@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.henriquesebastiao.downtify.core.designsystem.component.*
@@ -42,9 +44,12 @@ internal fun DjPlaybackBar(
             if (artist.isNotBlank()) Text(artist, style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(toggle) {
-            Icon(painterResource(if (state.isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play),
-                if (state.isPlaying) "Pause" else "Play", tint = colors.primary)
+        IconButton(toggle, Modifier.semantics { contentDescription = if (state.isPlaying) "Pause" else "Play" }) {
+            androidx.compose.animation.Crossfade(state.isPlaying, animationSpec = androidx.compose.animation.core.tween(150),
+                label = "DJ playback") { playing ->
+                Icon(painterResource(if (playing) DowntifyIcons.Pause else DowntifyIcons.Play),
+                    null, tint = colors.primary)
+            }
         }
         IconButton(next) {
             Icon(painterResource(if (state.episode == null) DowntifyIcons.Next else DowntifyIcons.SkipForward),
