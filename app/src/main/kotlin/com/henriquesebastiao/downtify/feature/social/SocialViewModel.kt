@@ -214,6 +214,20 @@ class SocialViewModel @Inject constructor(
             else history.reports(owner, days).onStart<Listening?> { emit(null) }
         }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun leaderboard(days: Int) = server.session.flatMapLatest { session ->
+        kotlinx.coroutines.flow.flow<List<com.henriquesebastiao.downtify.core.network.Leader>?> {
+            emit(null)
+            if (session != null) {
+                val offset = java.time.OffsetDateTime.now().offset.totalSeconds / 60
+                val result = factory.puffdeck(session.baseUrl).command(
+                    SocialCommand("leaderboard", days = days, offsetMinutes = offset)
+                )
+                if (session == server.session.value) emit(checkNotNull(result.leaderboard))
+            }
+        }
+    }
+
     internal val chatOwner get() = checkNotNull(server.session.value).accountOwner
     internal fun friendApi() = api
 

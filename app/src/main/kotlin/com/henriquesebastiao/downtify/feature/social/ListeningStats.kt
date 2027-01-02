@@ -46,6 +46,7 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.core.network.Leader
 import java.text.NumberFormat
 import kotlinx.coroutines.flow.catch
 
@@ -64,9 +65,16 @@ internal fun ListeningStatsRoute(
         val flow = remember { model.listeningStats(days).catch { failed = true } }
         flow.collectAsStateWithLifecycle(initialValue = null).value
     }
+    var comparing by rememberSaveable { mutableStateOf(false) }
+    var boardFailed by remember(comparing, days, refresh) { mutableStateOf(false) }
+    val leaders = if (comparing) key(days, refresh) {
+        val board = remember { model.leaderboard(days).catch { boardFailed = true } }
+        board.collectAsStateWithLifecycle(initialValue = null).value
+    } else null
     ListeningStatsScreen(
         days, report, library, failed, back, onPeriod = { days = it },
         onRefresh = { refresh++ }, onPlay = model::playPins, onArtist = onArtist,
+        comparing = comparing, onCompare = { comparing = it }, leaders = leaders, boardFailed = boardFailed,
     )
 }
 
@@ -82,6 +90,10 @@ internal fun ListeningStatsScreen(
     onRefresh: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
     onArtist: (String, Track?) -> Unit,
+    comparing: Boolean = false,
+    onCompare: (Boolean) -> Unit = {},
+    leaders: List<Leader>? = null,
+    boardFailed: Boolean = false,
 ) {
     var songs by rememberSaveable { mutableStateOf(true) }
     val scheme = MaterialTheme.colorScheme
@@ -89,7 +101,7 @@ internal fun ListeningStatsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             PageHeader(stringResource(R.string.listening_stats), onBack = back, backLabel = stringResource(R.string.action_back)) {
-                CircleButton(DowntifyIcons.Refresh, "Refresh listening stats", onRefresh, enabled = report != null || failed)
+                CircleButton(DowntifyIcons.Refresh, "Refresh listening stats", onRefresh, enabled = if (comparing) leaders != null || boardFailed else report != null || failed)
             }
         },
     ) { insets ->
@@ -99,6 +111,19 @@ internal fun ListeningStatsScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp).plusBottomBars(),
         ) {
             item {
+                Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(bottom = 10.dp)
+                    .clip(CircleShape).background(scheme.surfaceContainer).padding(4.dp).selectableGroup()) {
+                    listOf("My stats", "Leaderboard").forEachIndexed { index, title ->
+                        val selected = comparing == (index == 1)
+                        val tint by animateColorAsState(if (selected) scheme.secondaryContainer else scheme.surfaceContainer)
+                        Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).background(tint)
+                            .selectable(selected, role = Role.Tab) { onCompare(index == 1) },
+                            contentAlignment = Alignment.Center) {
+                            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 Row(
                     Modifier.widthIn(max = 600.dp).fillMaxWidth().selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -120,6 +145,23 @@ internal fun ListeningStatsScreen(
                 }
             }
             when {
+                comparing && boardFailed -> item {
+                    Text("Couldn’t load the leaderboard.", Modifier.padding(top = 28.dp))
+                    TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) }
+                }
+                comparing && leaders == null -> item {
+                    CircularProgressIndicator(Modifier.padding(top = 32.dp))
+                }
+                comparing -> {
+                    val board = leaders.orEmpty()
+                    item { FriendRank(board) }
+                    itemsIndexed(board, key = { _, entry -> entry.id }) { _, entry -> LeaderRow(entry) }
+                    item {
+                        Text("Only accepted friends who share listening stats appear here. Listening time uses full song lengths.",
+                            Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(vertical = 16.dp),
+                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    }
+                }
                 failed -> item {
                     Text("Couldn’t read your listening history.", Modifier.padding(top = 32.dp))
                     TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) }
@@ -165,6 +207,51 @@ internal fun ListeningStatsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FriendRank(board: List<Leader>) {
+    val me = board.firstOrNull { it.mine } ?: return
+    val ahead = board.lastOrNull { it.plays > me.plays }
+    val gap = (ahead?.plays ?: me.plays) - me.plays
+    Surface(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(vertical = 14.dp),
+        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Friends · Ranked by plays", style = MaterialTheme.typography.labelLarge)
+            Text(if (board.size < 2) "Just you so far" else "You’re #" + me.rank + " of " + board.size,
+                style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(when {
+                board.size < 2 -> "Friends who share listening stats will appear here."
+                ahead != null -> count(gap) + (if (gap == 1L) " play" else " plays") + " to catch " + ahead.name
+                board.count { it.rank == 1 } > 1 -> "Tied for first place"
+                else -> "You’re leading your friends"
+            }, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun LeaderRow(entry: Leader) {
+    val scheme = MaterialTheme.colorScheme
+    val time = entry.seconds
+    Surface(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(vertical = 3.dp),
+        shape = RoundedCornerShape(18.dp), color = if (entry.mine) scheme.secondaryContainer else scheme.surfaceContainer) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("#" + count(entry.rank.toLong()), fontWeight = FontWeight.Bold,
+                color = if (entry.mine) scheme.onSecondaryContainer else scheme.primary)
+            Avatar(entry.name, entry.avatar, 40.dp)
+            Column(Modifier.weight(1f)) {
+                Text(if (entry.mine) "You" else entry.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(when {
+                    time >= 3600 -> count(time / 3600) + "h " + (time / 60 % 60) + "m"
+                    time >= 60 -> (time / 60).toString() + "m"
+                    else -> time.toString() + "s"
+                }, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(count(entry.plays) + if (entry.plays == 1L) " play" else " plays", fontWeight = FontWeight.SemiBold)
         }
     }
 }

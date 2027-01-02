@@ -62,6 +62,30 @@ class ListeningStatsTest {
         }
     }
 
+    @Test fun friendsLeaderboardWorksWithoutPersonalHistory() {
+        val board = listOf(
+            com.henriquesebastiao.downtify.core.network.Leader(2, "Alex", "", false, 82, 15000, 1),
+            com.henriquesebastiao.downtify.core.network.Leader(1, "Sam", "", true, 65, 12500, 2),
+            com.henriquesebastiao.downtify.core.network.Leader(3, "Jo", "", false, 37, 7630, 3)
+        )
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                val comparing = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                ListeningStatsScreen(7, null, library, false, {}, { period = it }, {}, { _, _ -> }, { _, _ -> },
+                    comparing = comparing.value, onCompare = { comparing.value = it }, leaders = board)
+            }
+        }
+        compose.onNodeWithText("Leaderboard").performClick()
+        compose.onNodeWithText("You’re #2 of 3").assertIsDisplayed()
+        compose.onNodeWithText("17 plays to catch Alex").assertIsDisplayed()
+        compose.onNodeWithText("You").assertIsDisplayed()
+        capture("friends")
+        compose.onNodeWithText("All time").performClick()
+        assertEquals(0, period)
+        compose.onNodeWithText("My stats").performClick()
+        compose.onNodeWithText("You").assertDoesNotExist()
+    }
+
     @Test fun chartAndRankings() {
         render(report)
         compose.onNodeWithText("30 days").assertIsSelected()

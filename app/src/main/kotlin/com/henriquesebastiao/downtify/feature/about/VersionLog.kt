@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.56", "Friends leaderboard",
+        improved = "Compare plays and listening time with friends from the new Leaderboard in Listening stats.",
+    ),
+    VersionEntry(
         "0.11.55", "Download preferences",
         improved = "Manage automatic downloads for Liked songs and set an offline download speed limit in Settings → Downloads.",
     ),

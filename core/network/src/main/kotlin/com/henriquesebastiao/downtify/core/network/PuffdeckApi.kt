@@ -54,6 +54,8 @@ data class SocialCommand(
     val manualRead: Boolean = false,
     val receipts: List<Long> = emptyList(),
     val supportsPlayNow: Boolean = false,
+    val days: Int = 30,
+    val offsetMinutes: Int = 0,
 )
 
 /** Source pixel coordinates, only present while submitting a newly cropped GIF. */
@@ -138,6 +140,12 @@ data class ProfileActivity(
 )
 
 @Serializable
+data class Leader(
+    val id: Int, val name: String, val avatar: String = "", val mine: Boolean,
+    val plays: Long, val seconds: Long, val rank: Int,
+)
+
+@Serializable
 data class SocialState(
     val presence: List<FriendPresence> = emptyList(),
     val profileActivity: ProfileActivity? = null,
@@ -158,4 +166,5 @@ data class SocialState(
     val queue: List<String> = emptyList(),
     val pending: List<SharedSong> = emptyList(),
     val chatStyle: String? = null,
+    val leaderboard: List<Leader>? = null,
 )
