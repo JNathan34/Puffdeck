@@ -90,6 +90,7 @@ class SettingsViewModel @Inject constructor(
     fun setTheme(value: ThemeMode) = launch { settings.setTheme(value) }
     fun setAmoled(value: Boolean) = launch { settings.setAmoled(value) }
     fun setFont(value: AppFont) = launch { settings.setFont(value) }
+    fun setBottomBar(value: String) = launch { settings.setBottomBar(value) }
     fun setLibraryStart(value: LibraryTab) = launch { settings.setLibraryStart(value) }
     fun setAppScale(value: Int) = launch { settings.setAppScale(value) }
     fun setDownloadWifiOnly(value: Boolean) = launch { settings.setDownloadWifiOnly(value) }

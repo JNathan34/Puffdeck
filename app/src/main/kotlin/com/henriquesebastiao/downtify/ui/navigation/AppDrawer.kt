@@ -146,7 +146,7 @@ fun AppDrawer(
     selected: DrawerDestination?,
     onSelect: (DrawerDestination) -> Unit,
     modifier: Modifier = Modifier,
-    destinations: List<DrawerDestination> = DrawerDestination.entries,
+    destinations: List<DrawerDestination> = DrawerDestination.forBar(TopLevelDestination.defaults, trashOn = true),
     username: String = "",
     account: String = "",
     synced: SocialProfile? = null,

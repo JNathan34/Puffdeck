@@ -125,6 +125,7 @@ fun SettingsRoute(
             onTheme = viewModel::setTheme,
             onAmoled = viewModel::setAmoled,
             onFont = viewModel::setFont,
+            onBottomBar = viewModel::setBottomBar,
             onLibraryStart = viewModel::setLibraryStart,
             onAppScale = viewModel::setAppScale,
             onOpenAbout = onOpenAbout,
@@ -171,6 +172,7 @@ data class SettingsActions(
     val onTheme: (ThemeMode) -> Unit = {},
     val onAmoled: (Boolean) -> Unit = {},
     val onFont: (AppFont) -> Unit = {},
+    val onBottomBar: (String) -> Unit = {},
     val onLibraryStart: (LibraryTab) -> Unit = {},
     val onAppScale: (Int) -> Unit = {},
     val onOpenAbout: () -> Unit = {},
@@ -193,6 +195,7 @@ private enum class SettingsDialog {
     VersionLog,
     NotificationControls,
     Launcher,
+    BottomBar,
     LibraryStart,
     WifiQuality,
     MobileQuality,
@@ -218,6 +221,10 @@ fun SettingsScreen(
     val back = { if (section != null) section = null else actions.onBack() }
     BackHandler(enabled = section != null, onBack = back)
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    if (dialog == SettingsDialog.BottomBar) {
+        BottomBarEditor(state.settings.bottomBar, actions.onBottomBar) { dialog = null }
+        return
+    }
     if (dialog == SettingsDialog.Launcher) {
         LauncherStudio(launcher, { launcher = it }) { dialog = null }
         return
@@ -309,7 +316,7 @@ fun SettingsScreen(
     }
 
     when (dialog) {
-        SettingsDialog.Studio -> Unit
+        SettingsDialog.Studio, SettingsDialog.BottomBar -> Unit
         SettingsDialog.VersionLog -> com.henriquesebastiao.downtify.feature.about.VersionLogSheet { dialog = null }
         SettingsDialog.NotificationControls -> NotificationControlsSheet(
             current = state.settings.notificationControls,
@@ -757,6 +764,14 @@ private fun appearanceRows(
                 else stringResource(launcher.label) + " · " + launcher.art.name,
             icon = DowntifyIcons.GridView,
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
+        ),
+    )
+    add(
+        GroupedRow(
+            title = stringResource(R.string.settings_bottom_bar),
+            summary = barSummary(state.settings.bottomBar),
+            icon = R.drawable.ic_bottom_bar,
+            action = RowAction.Click({ open(SettingsDialog.BottomBar) }, DowntifyIcons.ChevronRight),
         ),
     )
     add(

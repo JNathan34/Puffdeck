@@ -104,13 +104,14 @@ class AccountSyncTest {
                 settings.setLooks(book)
                 settings.setAppScale(90)
                 settings.setLibraryStart(LibraryTab.Artists)
+                settings.setBottomBar("Downloads,Home,DJ")
                 val raw = account.read(a, "preferences").single()
                 val page = JSONObject().put("accountId", 10).put("preferences", raw).toString()
                 reply("""{"accountId":10}""")
                 reply(page)
                 assertTrue(account.sync(a))
                 val fields = JSONObject(server.takeRequest().body!!.utf8()).getJSONArray("fields")
-                assertEquals(setOf("theme_studio_v1", "app_scale", "library_start"),
+                assertEquals(setOf("theme_studio_v1", "app_scale", "library_start", "bottom_bar_v1"),
                     (0 until fields.length()).map(fields::getString).toSet())
                 server.takeRequest()
                 history.writableDatabase.delete("account_state", null, null)
@@ -124,6 +125,7 @@ class AccountSyncTest {
                 assertEquals(book, restored.looks)
                 assertEquals(90, restored.appScale)
                 assertEquals(LibraryTab.Artists, restored.libraryStart)
+                assertEquals("Downloads,Home,DJ", restored.bottomBar)
                 settings.setTheme(ThemeMode.Dark)
                 reply("""{"accountId":10}""")
                 reply(page)
@@ -234,6 +236,7 @@ class AccountSyncTest {
             assertFalse(settings.settings.first().mixAudio)
             assertEquals(LibraryTab.Songs, settings.settings.first().libraryStart)
             settings.setLibraryStart(LibraryTab.Artists)
+            settings.setBottomBar("Home,Search,DJ,Library")
             settings.setMixAudio(true)
             settings.setSwipeToQueue(true)
             assertTrue(JSONObject(account.read(owner, "preferences").single()).getBoolean("swipe_to_queue"))
@@ -242,6 +245,7 @@ class AccountSyncTest {
             account.edit(owner, "playback") { """{"index":2}""" }
             paired.value = other
             assertEquals(ThemeMode.System, settings.settings.first().theme)
+            assertEquals("", settings.settings.first().bottomBar)
             assertEquals(LibraryTab.Songs, settings.settings.first().libraryStart)
             assertFalse(settings.settings.first().swipeToQueue)
             assertEquals("content://local-folder", settings.settings.first().offlineDirectoryUri)
@@ -253,6 +257,7 @@ class AccountSyncTest {
             assertTrue(SettingsRepository(device, account).settings.first().swipeToQueue)
             assertTrue(SettingsRepository(device, account).settings.first().mixAudio)
             assertEquals(LibraryTab.Artists, SettingsRepository(device, account).settings.first().libraryStart)
+            assertEquals("Home,Search,DJ,Library", SettingsRepository(device, account).settings.first().bottomBar)
             settings.setMixAudio(false)
             assertFalse(settings.settings.first().mixAudio)
             settings.setSwipeToQueue(false)

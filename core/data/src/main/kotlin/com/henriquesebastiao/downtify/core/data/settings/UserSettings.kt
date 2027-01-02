@@ -47,6 +47,7 @@ data class UserSettings(
     val mobileQuality: StreamQuality = StreamQuality.MobileDefault,
     val normalizeVolume: Boolean = false,
     val normalizationLevel: NormalizationLevel = NormalizationLevel.Normal,
+    val bottomBar: String = "",
     val libraryStart: LibraryTab = LibraryTab.Songs,
     val libraryLayout: LibraryLayout = LibraryLayout.List,
     val librarySort: LibrarySort = LibrarySort.RecentlyAdded,

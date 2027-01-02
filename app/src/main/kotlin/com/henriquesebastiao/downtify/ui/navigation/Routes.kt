@@ -62,22 +62,45 @@ import kotlinx.serialization.Serializable
 /** Tracks like one track, from YouTube Music's radio mix; blank until something is named. */
 @Serializable data class SimilarRoute(val artist: String = "", val track: String = "")
 
-/** The three top-level destinations of the navigation bar / rail. */
+/** Stable names, never positions or translated labels, are stored with the account. */
 enum class TopLevelDestination(
     val route: Any,
     @StringRes val label: Int,
     @DrawableRes val icon: Int,
     @DrawableRes val selectedIcon: Int,
 ) {
-    Home(HomeRoute, R.string.nav_home, DowntifyIcons.Home, DowntifyIcons.HomeFilled),
-    Search(SearchRoute, R.string.nav_search, DowntifyIcons.Search, DowntifyIcons.Search),
-    Library(LibraryRoute, R.string.nav_library, DowntifyIcons.Library, DowntifyIcons.LibraryFilled),
+    Home(DrawerDestination.Home),
+    Search(DrawerDestination.Search),
+    Library(DrawerDestination.Library),
+    DJ(DrawerDestination.DJ),
+    Downloads(DrawerDestination.Downloads),
+    Friends(DrawerDestination.Friends),
+    Rooms(DrawerDestination.Rooms),
+    Liked(LikedRoute, R.string.nav_liked, DowntifyIcons.Favorite, DowntifyIcons.FavoriteFilled),
+    Recents(DrawerDestination.Recents),
+    Stats(StatsRoute, R.string.nav_stats, R.drawable.ic_listening_stats, R.drawable.ic_listening_stats),
+    Discover(DiscoverRoute, R.string.discover_title, DowntifyIcons.Explore, DowntifyIcons.Explore),
+    Podcasts(PodcastsRoute, R.string.podcasts_title, DowntifyIcons.Podcasts, DowntifyIcons.Podcasts),
+    Settings(DrawerDestination.Settings);
+
+    constructor(item: DrawerDestination) : this(item.route, item.label, item.icon, item.selectedIcon)
+
+    companion object {
+        val defaults = listOf(Home, Search, Library)
+        const val MIN = 2
+        const val MAX = 5
+
+        fun buttons(preference: String): List<TopLevelDestination> {
+            if (preference.isBlank() || preference.length > 128) return defaults
+            val buttons = preference.split(',').mapNotNull { name -> entries.find { it.name == name } }.distinct()
+            return buttons.takeIf { it.size in MIN..MAX } ?: defaults
+        }
+    }
 }
 
-/**
- * The side menu's destinations (Home's menu button): what doesn't need a tab of its own. Each
- * opens above Home, with a back button, as Discover does.
- */
+internal fun List<TopLevelDestination>.barPreference() = joinToString(",") { it.name }
+
+/** Side menu destinations, including fallback links for removed main tabs. */
 enum class DrawerDestination(
     val route: Any,
     @StringRes val label: Int,
@@ -94,4 +117,20 @@ enum class DrawerDestination(
     Downloads(DownloadsRoute, R.string.nav_downloads, DowntifyIcons.Downloads, DowntifyIcons.DownloadsFilled),
     Settings(SettingsRoute, R.string.action_settings, DowntifyIcons.Settings, DowntifyIcons.Settings),
     Trash(TrashRoute, R.string.nav_trash, DowntifyIcons.Delete, DowntifyIcons.Delete, trashOnly = true),
+    Home(HomeRoute, R.string.nav_home, DowntifyIcons.Home, DowntifyIcons.HomeFilled),
+    Search(SearchRoute, R.string.nav_search, DowntifyIcons.Search, DowntifyIcons.Search),
+    Library(LibraryRoute, R.string.nav_library, DowntifyIcons.Library, DowntifyIcons.LibraryFilled);
+
+    companion object {
+        // Keep the original three screens reachable even when replaced on the bar.
+        fun forBar(buttons: List<TopLevelDestination>, trashOn: Boolean): List<DrawerDestination> {
+            val pinned = buttons.map { it.route }
+            return entries.filter { item ->
+                when (item) {
+                    Home, Search, Library -> item.route !in pinned
+                    else -> !item.trashOnly || trashOn
+                }
+            }
+        }
+    }
 }

@@ -8,6 +8,7 @@ import com.henriquesebastiao.downtify.core.network.SocialState
 import com.henriquesebastiao.downtify.feature.social.Conversation
 import io.mockk.coEvery
 import io.mockk.mockk
+import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -61,14 +62,7 @@ class PlaybackNoticeTest {
             DowntifyTheme(darkTheme = true) {
                 PlaybackScaffold(layoutType = navigationForWidth(674, rail),
                     navigationSuiteItems = {
-                        for (tab in com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination.entries) {
-                            val selected = tab == com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination.Search
-                            item(selected = selected, onClick = {}, icon = {
-                                Icon(androidx.compose.ui.res.painterResource(if (selected) tab.selectedIcon else tab.icon), null)
-                            }, label = {
-                                com.henriquesebastiao.downtify.ui.navigation.NavLabel(androidx.compose.ui.res.stringResource(tab.label))
-                            })
-                        }
+                        navigationButtons(TopLevelDestination.defaults, TopLevelDestination.Search) {}
                     },
                     snackbar = remember { SnackbarHostState() }, showMini = true, showingPlayer = false,
                     mini = {

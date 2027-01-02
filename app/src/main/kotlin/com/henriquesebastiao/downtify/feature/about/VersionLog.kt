@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.48", "Your bottom bar",
+        improved = "Choose and reorder two to five shortcuts in Settings → Appearance → Bottom bar. Add AI DJ, Downloads or Friends and keep the same layout on your other Android devices.",
+    ),
+    VersionEntry(
         "0.11.47", "Swipe through your Library",
         improved = "Swipe left or right between Songs, Albums, Artists, Playlists and Liked songs. Swipe from the left edge to open the side menu.",
     ),

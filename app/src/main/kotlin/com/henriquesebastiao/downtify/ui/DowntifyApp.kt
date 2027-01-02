@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -157,8 +158,31 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+internal fun NavigationSuiteScope.navigationButtons(
+    buttons: List<TopLevelDestination>,
+    currentTab: TopLevelDestination,
+    openTab: (TopLevelDestination) -> Unit,
+) {
+    buttons.forEach { tab ->
+        val selected = tab == currentTab
+        item(
+            selected = selected,
+            onClick = { openTab(tab) },
+            icon = {
+                Icon(
+                    painterResource(if (selected) tab.selectedIcon else tab.icon),
+                    contentDescription = null,
+                )
+            },
+            label = { NavLabel(stringResource(tab.label)) },
+        )
+    }
+}
+
 @Composable
 private fun MainShell(main: MainViewModel) {
+    val settings by main.settings.collectAsStateWithLifecycle()
+    val buttons = remember(settings?.bottomBar) { TopLevelDestination.buttons(settings?.bottomBar.orEmpty()) }
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
@@ -231,27 +255,16 @@ private fun MainShell(main: MainViewModel) {
         selected = DrawerDestination.entries.firstOrNull { destination?.hasRoute(it.route::class) == true },
         onSelect = { item ->
             scope.launch { drawerState.close() }
-            navController.navigate(item.route) { launchSingleTop = true }
+            val primary = TopLevelDestination.defaults.find { it.route == item.route }
+            if (primary != null) openTab(primary)
+            else navController.navigate(item.route) { launchSingleTop = true }
         },
-        destinations = DrawerDestination.entries.filter { trashOn || !it.trashOnly },
+        destinations = remember(buttons, trashOn) { DrawerDestination.forBar(buttons, trashOn) },
     ) {
         Box(Modifier.fillMaxSize()) {
             PlaybackScaffold(
                 navigationSuiteItems = {
-                    TopLevelDestination.entries.forEach { tab ->
-                        val selected = tab == currentTab
-                        item(
-                            selected = selected,
-                            onClick = { openTab(tab) },
-                            icon = {
-                                Icon(
-                                    painterResource(if (selected) tab.selectedIcon else tab.icon),
-                                    contentDescription = null,
-                                )
-                            },
-                            label = { NavLabel(stringResource(tab.label)) },
-                        )
-                    }
+                    navigationButtons(buttons, currentTab, openTab)
                 },
                 layoutType = if (noBar) NavigationSuiteType.None else navigation,
                 snackbar = snackbar,
