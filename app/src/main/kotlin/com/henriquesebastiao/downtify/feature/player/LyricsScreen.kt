@@ -63,7 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -373,25 +373,56 @@ private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
     }
 }
 
-/** One clock drives both the line and its fill. Correct small tick jitter gradually,
- * but snap on seeks and pause. Stop interpolating if the player stops reporting. */
+/** Keep fractional milliseconds between frames, including across player ticks. */
+internal class LyricMotion {
+    private var lastFrame: Long? = null
+    private var position = 0.0
+
+    fun reset() { lastFrame = null }
+
+    fun frame(frameNs: Long, targetMs: Long, speed: Float): Long {
+        val previous = lastFrame
+        lastFrame = frameNs
+        val elapsed = if (previous == null) 0.0 else (frameNs - previous).coerceAtLeast(0) / 1_000_000.0
+        val step = elapsed * speed
+        val predicted = position + step
+        val error = targetMs - predicted
+        // A seek needs an immediate jump. For clock noise, adjust the rate by at most
+        // 20% so a late sample can never replay the preceding word.
+        position = if (previous == null || kotlin.math.abs(error) >= 250 || elapsed > 250) {
+            targetMs.toDouble()
+        } else {
+            predicted + (error * (elapsed / 200.0)).coerceIn(-step * .2, step * .2)
+        }
+        return position.toLong()
+    }
+}
+
 @Composable
 private fun rememberLyricsPosition(state: PlayerState): LongState {
     val clock = remember(state.track?.id) {
         mutableLongStateOf(state.lyricPosition(SystemClock.elapsedRealtime()))
     }
-    val running = state.isPlaying && !state.isBuffering && state.speed > 0f
+    val motion = remember(clock) { LyricMotion() }
+    val running = state.isPlaying && !state.isBuffering && state.speed > 0f && state.sampledAtMs != 0L
     LaunchedEffect(clock, state.positionMs, state.sampledAtMs, running, state.speed, state.durationMs) {
-        val start = SystemClock.elapsedRealtime()
-        val current = state.lyricPosition(start)
-        val correction = (clock.longValue - current).takeIf { running && it in -60L..60L } ?: 0L
-        clock.longValue = current + correction
-        if (!running || state.sampledAtMs == 0L) return@LaunchedEffect
-        do {
-            val now = withFrameMillis { SystemClock.elapsedRealtime() }
-            val drift = correction * (160L - (now - start)).coerceAtLeast(0L) / 160L
-            clock.longValue = state.lyricPosition(now) + drift
-        } while (now - state.sampledAtMs < 750L)
+        if (!running) {
+            motion.reset()
+            clock.longValue = state.positionMs
+            return@LaunchedEffect
+        }
+        while (true) {
+            val stale = withFrameNanos { frame ->
+                val now = SystemClock.elapsedRealtime()
+                val position = motion.frame(frame, state.lyricPosition(now), state.speed)
+                clock.longValue = if (state.durationMs > 0) position.coerceAtMost(state.durationMs) else position
+                now - state.sampledAtMs >= 750L
+            }
+            if (stale) {
+                motion.reset()
+                break
+            }
+        }
     }
     return clock
 }

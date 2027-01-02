@@ -46,6 +46,10 @@ internal fun FlowLine(
             if (result == null || chunks.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
             // Cache just the current range, even for a long paragraph of enhanced LRC.
             var cached = -1
+            var straight = false
+            var startX = 0f
+            var endX = 0f
+            var gapX = 0f
             var sung = androidx.compose.ui.graphics.Path()
             var word = androidx.compose.ui.graphics.Path()
             val radius = style.fontSize.toPx() * 1.64f
@@ -69,15 +73,34 @@ internal fun FlowLine(
                     cached = index
                     sung = result.getPathForRange(0, cue.start)
                     word = result.getPathForRange(cue.start, end)
+                    // Travel by rendered distance within a word, not UTF-16 units.
+                    val first = result.getBoundingBox(cue.start)
+                    val direction = result.getBidiRunDirection(cue.start)
+                    val backwards = direction == ResolvedTextDirection.Rtl
+                    straight = result.getLineForOffset(cue.start) == result.getLineForOffset(end - 1) &&
+                        (cue.start until end).all { result.getBidiRunDirection(it) == direction }
+                    val bounds = word.getBounds()
+                    startX = if (backwards) bounds.right else bounds.left
+                    endX = if (backwards) bounds.left else bounds.right
+                    gapX = endX
+                    val following = chunks.getOrNull(index + 1)
+                    if (straight && following?.fromMs == cue.untilMs &&
+                        result.getBidiRunDirection(following.start) == direction) {
+                        val nextBox = result.getBoundingBox(following.start)
+                        if (nextBox.center.y == first.center.y) {
+                            gapX = if (backwards) minOf(endX, nextBox.right) else maxOf(endX, nextBox.left)
+                        }
+                    }
                 }
                 val fraction = ((time - cue.fromMs).toFloat() / (cue.untilMs - cue.fromMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 // Follow the measured glyphs across line breaks and right-to-left runs.
                 val progress = fraction * (end - cue.start)
-                val char = (cue.start + progress.toInt()).coerceAtMost(end - 1)
+                val char = if (straight) cue.start else (cue.start + progress.toInt()).coerceAtMost(end - 1)
                 val box = result.getBoundingBox(char)
                 val rtl = result.getBidiRunDirection(char) == ResolvedTextDirection.Rtl
                 val dx = (progress - (char - cue.start)) * box.width
-                val center = Offset(if (rtl) box.right - dx else box.left + dx, box.center.y)
+                val x = if (straight) startX + (endX - startX) * fraction else if (rtl) box.right - dx else box.left + dx
+                val center = Offset(x, box.center.y)
                 if (time >= cue.fromMs) {
                     // Stay lit between adjacent words. Only fade across real gaps or at line ends.
                     val attack = if (chunks.getOrNull(index - 1)?.untilMs == cue.fromMs) 1f
@@ -91,7 +114,9 @@ internal fun FlowLine(
                     val blend = if (next?.fromMs == cue.untilMs) {
                         ((fraction - 0.78f) / 0.22f).coerceIn(0f, 1f)
                     } else 0f
-                    if (next == null || blend == 0f) {
+                    if (straight && gapX != endX) {
+                        glow(halo, radius, Offset(startX + (gapX - startX) * fraction, center.y), strength)
+                    } else if (next == null || blend == 0f) {
                         glow(halo, radius, center, strength)
                     } else {
                         val first = result.getBoundingBox(next.start)

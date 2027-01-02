@@ -8,6 +8,28 @@ import org.junit.Test
 class LyricsClockTest {
     private val sample = PlayerState(isPlaying = true, positionMs = 5_000L, sampledAtMs = 10_000L)
 
+    @Test fun jitterNeverReversesOrFreezesTheGlow() {
+        for (speed in listOf(.5f, 1f, 1.5f)) {
+            val motion = LyricMotion()
+            var previous = motion.frame(0, 5000, speed)
+            for (i in 1..300) {
+                val noise = if (i / 60 % 2 == 0) -85 else 85
+                val now = motion.frame(i * 8_333_333L, 5000 + (i * speed * 1000 / 120).toLong() + noise, speed)
+                org.junit.Assert.assertTrue(now - previous in 3L..16L)
+                previous = now
+            }
+        }
+    }
+
+    @Test fun seeksAndResumesSnapToPlayback() {
+        val motion = LyricMotion()
+        motion.frame(0, 8000, 1f)
+        assertEquals(2300L, motion.frame(16_000_000, 2300, 1f))
+        assertEquals(9100L, motion.frame(32_000_000, 9100, 1f))
+        motion.reset()
+        assertEquals(9010L, motion.frame(48_000_000, 9010, 1f))
+    }
+
     @Test fun openingBetweenTicksUsesThePlayerSampleTime() {
         assertEquals(5_430L, sample.lyricPosition(10_430))
         assertEquals(5_645L, sample.copy(speed = 1.5f).lyricPosition(10_430))

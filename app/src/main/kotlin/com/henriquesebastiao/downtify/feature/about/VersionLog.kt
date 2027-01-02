@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.67", "Smoother lyrics",
+        improved = "The glow glides across each word and absorbs small playback timing corrections while keeping the original word timings.",
+    ),
+    VersionEntry(
         "0.11.66", "A tidier Settings page",
         improved = "Find preferences in three groups: Personal, Listening, and App & server.",
     ),
