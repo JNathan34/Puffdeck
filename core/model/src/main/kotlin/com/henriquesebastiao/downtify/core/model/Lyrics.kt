@@ -4,7 +4,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** A track's lyrics: time-synced lines when an LRC is available, else plain text. */
-data class Lyrics(val synced: List<LyricLine>, val plain: String) {
+data class Lyrics(val synced: List<LyricLine>, val plain: String, val autoTimed: Boolean = false) {
     val isEmpty: Boolean get() = synced.isEmpty() && plain.isBlank()
     val isSynced: Boolean get() = synced.isNotEmpty()
 

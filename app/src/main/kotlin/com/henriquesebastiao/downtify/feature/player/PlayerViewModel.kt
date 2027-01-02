@@ -46,7 +46,10 @@ import kotlinx.serialization.json.JsonObject
 /** Lyrics shared by the inline preview and full lyrics view. */
 sealed interface LyricsState {
     data object Loading : LyricsState
-    data class Loaded(val trackId: String, val lyrics: Lyrics) : LyricsState
+    data class Loaded(val trackId: String, val lyrics: Lyrics) : LyricsState {
+        // A manual fix for the original file must not be applied twice.
+        val timingKey: String get() = if (lyrics.autoTimed) "aligned:$trackId" else trackId
+    }
 }
 
 /** Shared by the mini player and Now Playing (activity scope). */
@@ -128,10 +131,10 @@ class PlayerViewModel @Inject constructor(
     private val lyricsState = MutableStateFlow<LyricsState>(LyricsState.Loading)
     val lyrics: StateFlow<LyricsState> = lyricsState.asStateFlow()
 
-    /** How much later than their LRC the shown lyrics run, as set for that track on this phone. */
+    /** How much later than their LRC the shown lyrics run, as set for this timing version. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val lyricsOffset: StateFlow<Long> = lyricsState
-        .map { (it as? LyricsState.Loaded)?.trackId }
+        .map { (it as? LyricsState.Loaded)?.timingKey }
         .distinctUntilChanged()
         .flatMapLatest { id -> id?.let(library::lyricsOffset) ?: flowOf(0L) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 0L)
@@ -192,13 +195,13 @@ class PlayerViewModel @Inject constructor(
 
     /** Moves the shown lyrics [byMs] later (earlier when negative), for an LRC timed to another cut. */
     fun shiftLyrics(byMs: Long) {
-        val id = (lyricsState.value as? LyricsState.Loaded)?.trackId ?: return
+        val id = (lyricsState.value as? LyricsState.Loaded)?.timingKey ?: return
         viewModelScope.launch { library.shiftLyrics(id, byMs) }
     }
 
     /** Puts the shown lyrics back on their LRC's times. */
     fun resetLyricsOffset() {
-        val id = (lyricsState.value as? LyricsState.Loaded)?.trackId ?: return
+        val id = (lyricsState.value as? LyricsState.Loaded)?.timingKey ?: return
         viewModelScope.launch { library.resetLyricsOffset(id) }
     }
 

@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.core.player
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -363,7 +364,7 @@ class PlayerController @Inject constructor(
 
     fun seekTo(positionMs: Long) = command {
         it.seekTo(positionMs)
-        mutableState.update { s -> s.copy(positionMs = positionMs) }
+        mutableState.update { s -> s.copy(positionMs = positionMs, sampledAtMs = SystemClock.elapsedRealtime()) }
     }
 
     fun skipTo(index: Int) = command { it.seekToDefaultPosition(index) }
@@ -499,6 +500,7 @@ class PlayerController @Inject constructor(
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,
                 positionMs = player.currentPosition.coerceAtLeast(0),
+                sampledAtMs = SystemClock.elapsedRealtime(),
                 durationMs = player.duration.takeIf { it != C.TIME_UNSET }
                     ?: ((track?.duration ?: 0.0) * 1000).toLong().takeIf { it > 0 }
                     ?: item?.mediaMetadata?.durationMs
@@ -537,7 +539,12 @@ class PlayerController @Inject constructor(
         ticker = main.launch {
             while (isActive) {
                 val player = controller ?: break
-                mutableState.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) }
+                mutableState.update {
+                    it.copy(
+                        positionMs = player.currentPosition.coerceAtLeast(0),
+                        sampledAtMs = SystemClock.elapsedRealtime(),
+                    )
+                }
                 delay(TICK_MS)
             }
         }

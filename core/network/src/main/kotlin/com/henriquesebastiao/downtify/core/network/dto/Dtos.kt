@@ -323,8 +323,12 @@ data class LikeRequest(@SerialName("track_id") val trackId: String, val liked: B
 data class LikeResponse(@SerialName("track_id") val trackId: String = "", val liked: Boolean = false)
 
 @Serializable
-data class LyricsDto(val synced: String = "", val plain: String = "") {
-    fun toModel() = Lyrics(if (synced.isBlank()) emptyList() else LrcParser.parse(synced), plain)
+data class LyricsDto(
+    val synced: String = "",
+    val plain: String = "",
+    @SerialName("auto_timed") val autoTimed: Boolean = false,
+) {
+    fun toModel() = Lyrics(if (synced.isBlank()) emptyList() else LrcParser.parse(synced), plain, autoTimed)
 }
 
 @Serializable

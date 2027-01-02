@@ -76,7 +76,17 @@ data class PlayerState(
     val fromPhone: Boolean = false,
     /** The last playback error, for a message; cleared by the next track. */
     val error: PlaybackError? = null,
+    /** Elapsed realtime when Media3 supplied positionMs, independent of UI frame time. */
+    val sampledAtMs: Long = 0L,
 ) {
+    /** Catch up even if lyrics first appear between two 500 ms playback ticks. */
+    fun lyricPosition(nowMs: Long): Long {
+        if (!isPlaying || isBuffering || speed <= 0f || sampledAtMs == 0L) return positionMs
+        val age = (nowMs - sampledAtMs).coerceIn(0L, 750L)
+        val estimate = positionMs + (age * speed).toLong()
+        return if (durationMs > 0) estimate.coerceAtMost(durationMs) else estimate
+    }
+
     val mode: PlaybackMode
         get() = when {
             repeat == RepeatMode.One -> PlaybackMode.Loop

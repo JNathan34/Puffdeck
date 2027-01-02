@@ -53,6 +53,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import android.os.SystemClock
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -376,19 +377,21 @@ private fun ModeTabs(static: Boolean, onSelect: (Boolean) -> Unit) {
  * but snap on seeks and pause. Stop interpolating if the player stops reporting. */
 @Composable
 private fun rememberLyricsPosition(state: PlayerState): LongState {
-    val position = state.positionMs
-    val clock = remember(state.track?.id) { mutableLongStateOf(position) }
+    val clock = remember(state.track?.id) {
+        mutableLongStateOf(state.lyricPosition(SystemClock.elapsedRealtime()))
+    }
     val running = state.isPlaying && !state.isBuffering && state.speed > 0f
-    LaunchedEffect(clock, position, running, state.speed) {
-        val correction = (clock.longValue - position).takeIf { running && it in -100L..100L } ?: 0L
-        clock.longValue = position + correction
-        if (!running) return@LaunchedEffect
-        val start = withFrameMillis { it }
+    LaunchedEffect(clock, state.positionMs, state.sampledAtMs, running, state.speed, state.durationMs) {
+        val start = SystemClock.elapsedRealtime()
+        val current = state.lyricPosition(start)
+        val correction = (clock.longValue - current).takeIf { running && it in -60L..60L } ?: 0L
+        clock.longValue = current + correction
+        if (!running || state.sampledAtMs == 0L) return@LaunchedEffect
         do {
-            val elapsed = (withFrameMillis { it } - start).coerceAtMost(750L)
-            val drift = correction * (200L - elapsed).coerceAtLeast(0L) / 200L
-            clock.longValue = position + (elapsed * state.speed).toLong() + drift
-        } while (elapsed < 750L)
+            val now = withFrameMillis { SystemClock.elapsedRealtime() }
+            val drift = correction * (160L - (now - start)).coerceAtLeast(0L) / 160L
+            clock.longValue = state.lyricPosition(now) + drift
+        } while (now - state.sampledAtMs < 750L)
     }
     return clock
 }
