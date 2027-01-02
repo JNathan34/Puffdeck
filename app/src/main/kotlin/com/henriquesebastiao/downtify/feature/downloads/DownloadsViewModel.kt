@@ -62,6 +62,7 @@ data class DownloadsUiState(
     /** The server's download queue: what's downloading first, then waiting, failed and done. */
     val serverJobs: List<ServerJob> = emptyList(),
     val serverSummary: ServerQueueSummary = ServerQueueSummary(0, "", 0, 0),
+    val speed: String? = null,
 )
 
 @HiltViewModel
@@ -73,6 +74,7 @@ class DownloadsViewModel @Inject constructor(
     private val sync: SyncCoordinator,
 ) : ViewModel() {
     val library = libraryRepository.library
+    val transfer get() = offline.transfer
     val syncStatus = libraryRepository.syncStatus
 
     fun refreshLibrary() = sync.requestSync(refresh = true)

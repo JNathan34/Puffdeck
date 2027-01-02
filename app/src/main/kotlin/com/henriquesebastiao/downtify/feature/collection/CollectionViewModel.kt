@@ -54,6 +54,7 @@ data class CollectionOffline(
     val total: Int = 0,
     /** Tracks of this collection with a copy on the phone (kept here or by another collection). */
     val downloadedIds: Set<String> = emptySet(),
+    val speed: String? = null,
 ) {
     val isComplete: Boolean get() = kept && total > 0 && downloaded == total
 }
@@ -68,6 +69,7 @@ class CollectionViewModel @Inject constructor(
     private val sync: com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator,
 ) : ViewModel() {
     internal val editor = com.henriquesebastiao.downtify.feature.library.PlaylistEditor(library, viewModelScope) { }
+    val transfer get() = offline.transfer
     val syncStatus = library.syncStatus
     fun refresh() = sync.requestSync(refresh = true)
     fun checkImports() = sync.requestSync()

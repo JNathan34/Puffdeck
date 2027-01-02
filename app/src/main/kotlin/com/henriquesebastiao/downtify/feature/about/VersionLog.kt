@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.64", "Background downloads",
+        improved = "Save playlists while using other apps and see live transfer speeds on your playlist, in Downloads and in the download notification.",
+    ),
+    VersionEntry(
         "0.11.63", "Your library order",
         improved = "Reorder all five Library tabs in Appearance and swipe again while the previous page is still moving.",
     ),

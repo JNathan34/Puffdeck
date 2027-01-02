@@ -104,6 +104,7 @@ fun CollectionRoute(
     inJam: Boolean = false,
     onJam: () -> Unit = {},
 ) {
+    val transfer by viewModel.transfer.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     if (state.kind == CollectionKind.Playlist) {
@@ -133,7 +134,9 @@ fun CollectionRoute(
         onJam()
     }, download = download)
     CollectionScreen(
-        state = state,
+        state = state.copy(offline = state.offline.copy(
+            speed = transfer?.takeIf { current -> state.tracks.any { it.id == current.trackId } }?.speed,
+        )),
         onBack = onBack,
         onArtist = onArtist,
         onPlay = viewModel::play,
@@ -452,10 +455,12 @@ private fun Actions(
             }
         }
         if (offline.kept && !offline.isComplete) {
-            Text(
-                "${offline.downloaded}/${offline.total}", style = MaterialTheme.typography.labelSmall,
-                maxLines = 1, modifier = Modifier.widthIn(max = 68.dp),
-            )
+            Column(Modifier.widthIn(max = 78.dp)) {
+                Text("${offline.downloaded}/${offline.total}", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                offline.speed?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = scheme.primary, maxLines = 2)
+                }
+            }
         }
         if (!local && state.kind != CollectionKind.Liked) IconButton(onClick = onShare) {
             Icon(painterResource(R.drawable.ic_player_share), if (state.playlist != null) "Share playlist" else "Share album", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)

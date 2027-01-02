@@ -137,6 +137,16 @@ class OfflineRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, null)
 
+    private val initializedStorage = kotlinx.coroutines.CompletableDeferred<Boolean>()
+    internal val liveTransfer = MutableStateFlow<OfflineTransfer?>(null)
+    val transfer: StateFlow<OfflineTransfer?> = liveTransfer.asStateFlow()
+
+    internal suspend fun pending(): Int? = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+        if (!initializedStorage.await()) return@withTimeoutOrNull null
+        val prefix = namespace() ?: return@withTimeoutOrNull 0
+        state.filterNotNull().first { it.namespace == prefix }.plan.toDownload.size
+    }
+
     private val mutableProgress = MutableStateFlow<DownloadProgress?>(null)
     val progress: StateFlow<DownloadProgress?> = mutableProgress.asStateFlow()
     private val mutableLocationChange = MutableStateFlow<OfflineLocationChange>(OfflineLocationChange.Idle)
@@ -175,8 +185,12 @@ class OfflineRepository @Inject constructor(
                 Log.w(TAG, "Could not initialize the selected offline folder", error)
                 false
             }
-            if (!initialized) return@launch
+            if (!initialized) {
+                initializedStorage.complete(false)
+                return@launch
+            }
             dropInvalidFiles()
+            initializedStorage.complete(true)
             state.filterNotNull().collect { reconcileSafely(it) }
         }
     }
@@ -256,7 +270,7 @@ class OfflineRepository @Inject constructor(
     fun freeBytes(): Long = storage.freeBytes()
     fun partialBytes(): Long = storage.partialBytes()
 
-    internal suspend fun downloadNext(handled: Set<String>): Step {
+    internal suspend fun downloadNext(handled: Set<String>, meter: TransferMeter): Step {
         val prefix = namespace() ?: return Step.Done
         val plan = state.value?.takeIf { it.namespace == prefix }?.plan ?: return Step.Done
         val track = plan.toDownload.firstOrNull { it.id !in handled } ?: return Step.Done
@@ -264,9 +278,10 @@ class OfflineRepository @Inject constructor(
         if (storage.freeBytes() < track.size + FREE_SPACE_MARGIN) return Step.OutOfSpace
         val part = storage.part(track.id)
         val url = ServerUrls.stream(session.baseUrl, track.id, StreamQuality.Original)
+        meter.trackId = track.id
         mutableProgress.value = DownloadProgress(track.id, part.length(), track.size)
         val result = try {
-            TrackDownloader(client, settings.settings.first().downloadSpeedKiB).download(url, part) { bytes ->
+            TrackDownloader(client, settings.settings.first().downloadSpeedKiB, meter::record).download(url, part) { bytes ->
                 mutableProgress.value = DownloadProgress(track.id, bytes, track.size)
             }
         } finally {
@@ -288,7 +303,7 @@ class OfflineRepository @Inject constructor(
 
             is TrackDownloader.Result.Failed -> {
                 Log.w(TAG, "Download of ${track.id} failed (${result.status})", result.cause)
-                Step.Retry
+                Step.Retry(track.id, result.status)
             }
         }
     }
@@ -296,7 +311,7 @@ class OfflineRepository @Inject constructor(
     internal sealed interface Step {
         data class Handled(val trackId: String) : Step
         data object Done : Step
-        data object Retry : Step
+        data class Retry(val trackId: String, val status: Int?) : Step
         data object OutOfSpace : Step
     }
 
@@ -385,6 +400,8 @@ class OfflineRepository @Inject constructor(
             return
         }
         val policy = when {
+            // On process restart, keep the worker that woke us up.
+            scheduledWifiOnly == null -> ExistingWorkPolicy.KEEP
             wifiOnly != scheduledWifiOnly -> ExistingWorkPolicy.REPLACE
             !scheduledIds.containsAll(ids) -> ExistingWorkPolicy.APPEND_OR_REPLACE
             else -> return

@@ -95,6 +95,7 @@ fun DownloadsRoute(
     modifier: Modifier = Modifier,
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
+    val transfer by viewModel.transfer.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
     if (state.tab == DownloadsTab.Server) {
@@ -104,7 +105,7 @@ fun DownloadsRoute(
     }
     val syncStatus by viewModel.syncStatus.collectAsStateWithLifecycle()
     DownloadsScreen(
-        state = state,
+        state = state.copy(speed = transfer?.speed),
         onOpen = onOpen,
         onRemove = viewModel::remove,
         onTab = viewModel::selectTab,
@@ -422,6 +423,10 @@ private fun StorageCard(state: DownloadsUiState, modifier: Modifier = Modifier, 
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.alignByBaseline().alpha(MUTED_ALPHA),
                 )
+            }
+            if (!server && state.speed != null) {
+                Text("Download speed · " + state.speed, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
             }
             if (!server || !unlimited) LinearProgressIndicator(
                 progress = { fraction },

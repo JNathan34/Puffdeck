@@ -17,7 +17,11 @@ import okhttp3.Request
 import okhttp3.Response
 
 /** Downloads one file, resuming its partial target with an HTTP Range request. */
-class TrackDownloader(private val client: OkHttpClient, private val speedKiB: Int = 0) {
+class TrackDownloader(
+    private val client: OkHttpClient,
+    private val speedKiB: Int = 0,
+    private val transferred: (Int) -> Unit = {},
+) {
 
     sealed interface Result {
         data class Complete(val bytes: Long, val etag: String? = null) : Result
@@ -103,6 +107,7 @@ class TrackDownloader(private val client: OkHttpClient, private val speedKiB: In
                 val elapsedMs = (System.nanoTime() - started) / 1_000_000L
                 if (targetMs > elapsedMs) delay(targetMs - elapsedMs)
             }
+            transferred(read)
             onProgress(written)
             read = input.read(buffer)
         }

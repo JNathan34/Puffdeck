@@ -80,7 +80,7 @@ class CollectionScreenTest {
             DowntifyTheme {
                 CollectionScreen(
                     state.copy(kind = CollectionKind.Playlist, title = list.name, playlist = list, tracks = songs,
-                        offline = CollectionOffline(true, count.intValue, 10)),
+                        offline = CollectionOffline(true, count.intValue, 10, speed = "2.35 MB/s")),
                     onBack = {}, onArtist = {}, onPlay = {}, onPlayOrPause = {}, onCycleMode = {},
                 )
             }
@@ -92,6 +92,8 @@ class CollectionScreenTest {
             compose.onNodeWithContentDescription(label).assertIsDisplayed()
             if (n < 10) compose.onNodeWithText("$n/10").assertIsDisplayed()
             else compose.onNodeWithText("10/10").assertDoesNotExist()
+            if (n < 10) compose.onNodeWithText("2.35 MB/s").assertIsDisplayed()
+            else compose.onNodeWithText("2.35 MB/s").assertDoesNotExist()
             System.getenv("SOUND_PREVIEWS")?.let { dir ->
                 val image = compose.onRoot().captureToImage().asAndroidBitmap()
                 java.io.File(dir, "ring-$n.png").outputStream().use {

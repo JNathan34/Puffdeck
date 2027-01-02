@@ -78,7 +78,9 @@ class TrackDownloaderTest {
             MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 3-9/10").body("3456789").build(),
         )
 
-        val result = downloader.download(url(), part)
+        val meter = TransferMeter(0)
+        val result = TrackDownloader(okhttp3.OkHttpClient(), transferred = meter::record).download(url(), part)
+        assertEquals(7L, meter.sample(1000).bytesPerSecond)
 
         assertEquals(TrackDownloader.Result.Complete(10), result)
         assertEquals("0123456789", part.readText())
