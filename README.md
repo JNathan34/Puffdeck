@@ -11,7 +11,7 @@ Stream music from your own server, download albums for offline listening and bui
 <p align="center">
   <a href="docs/images/home-groove.png"><img src="docs/images/home-groove.png" width="24%" alt="Home with recently added albums and listening shortcuts"></a>
   <a href="docs/images/library.png"><img src="docs/images/library.png" width="24%" alt="Library with album artwork and the mini-player"></a>
-  <a href="docs/images/playlist.png"><img src="docs/images/playlist.png" width="24%" alt="Pop rewind playlist with a four-cover collage"></a>
+  <a href="docs/images/playlist.png"><img src="docs/images/playlist.png" width="24%" alt="Banger playlist with a four-cover collage"></a>
   <a href="docs/images/player.png"><img src="docs/images/player.png" width="24%" alt="Now Playing with colours from the album cover"></a>
 </p>
 
@@ -94,7 +94,7 @@ Long-press your home screen and select **Widgets → Simply Sound → Now playin
 
 | Single row | Expanded player |
 | --- | --- |
-| <img src="docs/images/widget-compact.png" width="332" alt="Please Please Please in a single row with previous, pause and next controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Please Please Please with five playable album covers"> |
+| <img src="docs/images/widget-compact.png" width="332" alt="Internet baby (interlude) in a single row with previous, pause and next controls"> | <img src="docs/images/widget-expanded.png" width="332" alt="Internet baby (interlude) with five playable album covers"> |
 
 The smallest size has a play or pause button. As you make more room, the player adds cover art, track details and skip controls. Wide layouts can also show playback mode and a heart for library songs. Tap the title or main artwork to open Now Playing.
 
@@ -116,7 +116,7 @@ Tap **Share** in Now Playing, the song menu or a collection. Search by name or u
 - In a chat, type text or emoji, or tap **+** for a photo, GIF, MP4 video or library song. Files are sent as originals (20 MiB each, 256 MiB total per sender). Hold a message you sent to remove it. Removing a friend clears your conversation for both people. Messages are stored on your server without end-to-end encryption. New messages refresh while Friends or a chat is open.
 - Chat and username search require Simply Sound Server 87e17fe3 or newer. Existing friends and shared songs carry over.
 - Choose **Rooms** → **Start a room**, or **Start a Jam** in Now Playing. Tap **Invite friends** to invite accepted friends or cancel a pending invitation. Only the host can invite people. Friends can **Join** or **Decline** in the app. Dismissed invitations stay under **Rooms** while active. Both phones need v0.10.43 or later and [Simply Sound Server with invitations](https://github.com/JNathan34/Simply-Sound-Server/commit/190c6e6c) or later.
-- The host controls playback from the [room player](docs/images/rooms.png). Tap the artwork for Now Playing or the profile photos to see who’s listening. Open **Queue** to see upcoming songs and requests. **Add a song** searches your library. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
+- The host controls playback from the [room player](docs/images/rooms.png). Tap the artwork for Now Playing or the profile photos to see who’s listening. Scroll down to see the queue. Open a song’s menu and choose **Add to queue** to play it later. Each guest needs access to the same music. Sync is approximate and can drift on slow connections.
 
 ## Install and update
 
