@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.35", "Live listening",
+        improved = "See moving bars beside the song a friend is playing, in Friends and in your chat. Retry failed photos, check playlist runtimes and fan counts in Search, and use bottom tabs on foldables.",
+    ),
+    VersionEntry(
         "0.11.34", "Playlists and friends",
         improved = "Find public playlists in Search. See cover art on shared music, choose colours for each chat and invite friends when starting a jam. Finished playlists show a simple song count.",
     ),

@@ -364,9 +364,11 @@ internal fun LinkHeader(
     onDownload: () -> Unit,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
+    playlistStats: suspend (String) -> com.henriquesebastiao.downtify.core.network.PlaylistStats? = { null },
 ) {
+    val playlist = link.kind == LinkKind.Playlist
     SectionCard(
-        hero = true,
+        hero = !playlist,
         tone = SectionTone.High,
         modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
     ) {
@@ -384,7 +386,7 @@ internal fun LinkHeader(
                     LinkKind.Playlist -> DowntifyIcons.Playlist
                     else -> DowntifyIcons.Album
                 },
-                modifier = Modifier.size(96.dp),
+                modifier = Modifier.size(if (playlist) 76.dp else 96.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(
@@ -401,7 +403,7 @@ internal fun LinkHeader(
                 )
                 Text(
                     link.name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = if (playlist) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -415,6 +417,37 @@ internal fun LinkHeader(
                     )
                 }
             }
+        }
+        if (playlist && link.tracks.isNotEmpty()) {
+            val id = remember(link.url) {
+                Regex("""https://(?:www\.)?deezer\.com/(?:[a-z]{2}/)?playlist/([0-9]+)""")
+                    .matchEntire(link.url.substringBefore('?').trimEnd('/'))?.groupValues?.get(1)
+            }
+            val duration = remember(link.tracks) {
+                link.tracks.takeIf { rows -> rows.all { it.durationSeconds > 0 } }?.sumOf { it.durationSeconds.toLong() }
+            }
+            PlaylistFacts(id, link.tracks.size, duration, playlistStats)
+            val share = LocalShare.current
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onPlay, modifier = Modifier.weight(1f),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp)) {
+                    Icon(painterResource(DowntifyIcons.Play), null, Modifier.size(18.dp))
+                    Text("Play all", Modifier.padding(start = 6.dp))
+                }
+                androidx.compose.material3.FilledTonalIconButton(onClick = onDownload, enabled = !requested) {
+                    Icon(painterResource(DowntifyIcons.Downloads),
+                        pluralStringResource(R.plurals.search_link_download_all, link.tracks.size, link.tracks.size),
+                        Modifier.size(20.dp))
+                }
+                if (link.url.startsWith("https://")) androidx.compose.material3.IconButton(onClick = {
+                    share(MusicShare(ShareKind.Playlist, link.url, link.name, link.subtitle,
+                        coverUrl = link.coverUrl, catalogUrl = link.url))
+                }) {
+                    Icon(painterResource(R.drawable.ic_player_share), "Share playlist", Modifier.size(20.dp))
+                }
+            }
+            return@SectionCard
         }
         if (link.kind != LinkKind.Artist && link.url.startsWith("https://")) {
             val share = LocalShare.current
@@ -430,7 +463,7 @@ internal fun LinkHeader(
                 Text("Share " + kind.label.lowercase(), Modifier.padding(start = Spacing.sm))
             }
         }
-        if (link.tracks.size > 1 || (link.kind == LinkKind.Playlist && link.tracks.isNotEmpty())) {
+        if (link.tracks.size > 1) {
             Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Icon(painterResource(DowntifyIcons.Play), contentDescription = null, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.search_link_play_all), modifier = Modifier.padding(start = Spacing.sm))

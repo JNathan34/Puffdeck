@@ -16,6 +16,8 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.network.ChatMessage
 import com.henriquesebastiao.downtify.core.network.PuffdeckApi
 import io.mockk.mockk
+import io.mockk.coEvery
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -98,6 +100,56 @@ class ChatBubbleTest {
         compose.onNodeWithText("Violet").performClick()
         assertEquals(ChatColour.Violet, choice)
         assertFalse(menu.value)
+    }
+
+    @Test fun photoCanRetryAndUsesItsOwnAspectRatio() {
+        val jpeg = java.io.ByteArrayOutputStream()
+        val bitmap = android.graphics.Bitmap.createBitmap(1600, 640, android.graphics.Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(android.graphics.Color.CYAN)
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, jpeg)
+        bitmap.recycle()
+        var requests = 0
+        coEvery { api.media(12) } answers {
+            if (++requests == 1) byteArrayOf(1, 2, 3).toResponseBody() else jpeg.toByteArray().toResponseBody()
+        }
+        var opened = false
+        compose.setContent {
+            DowntifyTheme {
+                Bubble(ChatMessage(12, false, "photo", "", 0), api, null, {}, { opened = true }, {})
+            }
+        }
+        compose.waitUntil(8000) { compose.onAllNodesWithText("Retry attachment").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Retry attachment").performClick()
+        compose.waitUntil(8000) {
+            compose.onAllNodesWithContentDescription("Photo", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val photo = compose.onNodeWithContentDescription("Photo", useUnmergedTree = true)
+        val bounds = photo.fetchSemanticsNode().boundsInRoot
+        assertEquals(2.5f, bounds.width / bounds.height, .04f)
+        photo.performTouchInput { click() }
+        compose.waitForIdle()
+        assertTrue(opened)
+        assertEquals(2, requests)
+    }
+
+    @Test fun liveMeterMovesAndStopsWhenOnlyOnline() {
+        compose.mainClock.autoAdvance = false
+        val song = androidx.compose.runtime.mutableStateOf("City lights")
+        compose.setContent {
+            DowntifyTheme {
+                ListeningStatus(com.henriquesebastiao.downtify.core.network.FriendPresence(2, song.value, "North"))
+            }
+        }
+        val bars = compose.onNodeWithContentDescription("Listening now")
+        compose.mainClock.advanceTimeBy(64)
+        val first = bars.captureToImage().asAndroidBitmap()
+        compose.mainClock.advanceTimeBy(260)
+        val second = bars.captureToImage().asAndroidBitmap()
+        assertFalse(first.sameAs(second))
+        compose.mainClock.autoAdvance = true
+        song.value = ""
+        compose.onNodeWithText("Online").assertIsDisplayed()
+        bars.assertDoesNotExist()
     }
 
     @Test fun darkConversation() = conversation(true)

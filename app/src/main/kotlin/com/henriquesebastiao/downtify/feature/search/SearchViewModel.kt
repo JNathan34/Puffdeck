@@ -389,6 +389,9 @@ class SearchActionsViewModel @Inject constructor(
 
     fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
 
+    suspend fun playlistStats(id: String) =
+        (catalog.playlistStats(id) as? ServerResult.Ok)?.value
+
     fun downloadPlaylist(list: RemotePlaylist) {
         if (list.url in submitting.value) return
         submitting.value += list.url

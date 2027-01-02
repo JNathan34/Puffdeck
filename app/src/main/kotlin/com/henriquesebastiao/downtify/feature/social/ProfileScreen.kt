@@ -141,21 +141,6 @@ private fun PhotoEdit(
 }
 
 @Composable
-private fun PlayingMeter(color: Color) {
-    val transition = rememberInfiniteTransition(label = "Playing")
-    val phase = transition.animateFloat(0f, 6.283185f,
-        infiniteRepeatable(tween(1150, easing = LinearEasing)), label = "Beat")
-    Canvas(Modifier.size(14.dp)) {
-        repeat(4) { i ->
-            val x = size.width * (i + .5f) / 4
-            val half = size.height * (.28f + .15f * kotlin.math.sin(phase.value * (1 + i % 2) + i * 2f))
-            drawLine(color, Offset(x, center.y - half), Offset(x, center.y + half),
-                strokeWidth = size.width / 7, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
 private fun ProfileSong(activity: ProfileActivity, tracks: List<Track>, play: (Track) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val song = remember(tracks, activity.title, activity.artist) {

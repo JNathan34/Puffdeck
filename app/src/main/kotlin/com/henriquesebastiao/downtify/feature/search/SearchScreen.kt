@@ -40,14 +40,14 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.henriquesebastiao.downtify.ui.navigation.ProfileButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,7 +63,7 @@ import com.henriquesebastiao.downtify.core.model.RemoteArtist
 import com.henriquesebastiao.downtify.core.model.RemotePlaylist
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
-import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
+import com.henriquesebastiao.downtify.core.network.PlaylistStats
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
@@ -96,6 +96,7 @@ data class SearchNavigation(
     val onOpenLink: (String) -> Unit = {},
     val onCatalogArtist: (RemoteArtist) -> Unit = {},
     val onBack: () -> Unit = {},
+    val onOpenMenu: () -> Unit = {},
 )
 
 @Composable
@@ -147,6 +148,7 @@ fun SearchRoute(
         onDownloadLink = actions::downloadLink,
         onDownloadPlaylist = actions::downloadPlaylist,
         onPreviewPlaylist = viewModel::onQueryChange,
+        playlistStats = actions::playlistStats,
         onPlayLink = actions::playLink,
         onToggleLike = actions::toggleLike,
         onShowLyrics = viewModel::showLyrics,
@@ -184,6 +186,7 @@ data class RemoteActions(
     val onDownloadTracks: (RemoteAlbum, List<RemoteSong>) -> Unit = { _, _ -> },
     val onDownloadPlaylist: (RemotePlaylist) -> Unit = {},
     val onPreviewPlaylist: (String) -> Unit = {},
+    val playlistStats: suspend (String) -> PlaylistStats? = { null },
     val onDownloadLink: (ResolvedLink) -> Unit = {},
     val onPlayLink: (ResolvedLink) -> Unit = {},
     val onToggleLike: (Track) -> Unit = {},
@@ -204,17 +207,16 @@ fun SearchScreen(
     remote: RemoteActions = RemoteActions(),
     snackbarHostState: SnackbarHostState = rememberAppSnackbar(),
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     SoundScaffold(
-        modifier = modifier.fillMaxSize().drawerSwipe().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().drawerSwipe(),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // A tab, as the library: its title in primary.
-            PageHeader(
-                title = stringResource(R.string.nav_search),
-                titleColor = MaterialTheme.colorScheme.primary,
-                scrollBehavior = scrollBehavior,
-            )
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.screen).heightIn(min = 56.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ProfileButton(navigation.onOpenMenu, Modifier.size(40.dp))
+                Text(stringResource(R.string.nav_search), Modifier.padding(start = Spacing.lg),
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            }
         },
         snackbarHost = { ScreenSnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -486,6 +488,38 @@ private fun LazyListScope.serverSection(
 }
 
 @Composable
+internal fun PlaylistFacts(
+    id: String?, count: Int, seconds: Long?, fetch: suspend (String) -> PlaylistStats?,
+) {
+    val stats by androidx.compose.runtime.produceState<PlaylistStats?>(null, id) {
+        value = null
+        if (id != null) {
+            // Avoid fetching details for rows that just flash past while scrolling.
+            kotlinx.coroutines.delay(240)
+            value = fetch(id)
+        }
+    }
+    val songs = stats?.songs?.takeIf { it > 0 } ?: count
+    val length = (stats?.duration?.takeIf { it > 0 } ?: seconds)?.takeIf { it > 0 }
+    val label = buildList {
+        add(if (songs == 1) "1 song" else "$songs songs")
+        length?.let {
+            val minutes = it / 60
+            add(when {
+                minutes == 0L -> "<1 min"
+                minutes < 60 -> "$minutes min"
+                minutes % 60 == 0L -> "${minutes / 60} hr"
+                else -> "${minutes / 60} hr ${minutes % 60} min"
+            })
+        }
+        stats?.fans?.takeIf { it >= 0 }?.let {
+            add(if (it == 1L) "1 fan" else java.text.NumberFormat.getIntegerInstance().format(it) + " fans")
+        }
+    }.joinToString(" · ")
+    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 private fun PublicPlaylistRow(list: RemotePlaylist, pending: Boolean, actions: RemoteActions) {
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
@@ -497,13 +531,14 @@ private fun PublicPlaylistRow(list: RemotePlaylist, pending: Boolean, actions: R
             Column(Modifier.weight(1f)) {
                 Text(list.title, style = MaterialTheme.typography.titleMedium,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOf("Playlist", if (list.count == 1) "1 song" else list.count.toString() + " songs", list.creator.ifBlank { "Deezer" }).joinToString(" · "),
+                Text(list.creator.ifBlank { "Deezer" },
                     color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PlaylistFacts(list.id, list.count, null, actions.playlistStats)
             }
             IconButton({ actions.onDownloadPlaylist(list) }, enabled = !pending) {
                 if (pending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(painterResource(DowntifyIcons.Downloads), "Download playlist " + list.title, tint = colors.primary)
+                else Icon(painterResource(DowntifyIcons.Downloads), "Download playlist " + list.title, Modifier.size(20.dp), tint = colors.primary)
             }
         }
     }
@@ -518,6 +553,7 @@ private fun LazyListScope.linkResults(
     item(key = "link") {
         LinkHeader(
             link = link,
+            playlistStats = remote.playlistStats,
             requested = link.tracks.isNotEmpty() && link.tracks.all { it.id in state.jobs },
             onDownload = { remote.onDownloadLink(link) },
             onPlay = { remote.onPlayLink(link) },

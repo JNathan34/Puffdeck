@@ -42,6 +42,9 @@ interface WebApi {
     @retrofit2.http.Headers("Cache-Control: no-cache")
     suspend fun playlistBatches(): PlaylistBatchesDto
 
+    @GET("api/finder/playlist-stats")
+    suspend fun playlistStats(@Query("id") id: String): PlaylistStats
+
     @GET("api/finder/playlists")
     suspend fun searchPlaylists(@Query("query") query: String): JsonArray
 
@@ -126,3 +129,10 @@ interface WebApi {
     @DELETE("api/discover/blocked")
     suspend fun unblockArtist(@Query("name") name: String): Response<Unit>
 }
+
+@kotlinx.serialization.Serializable
+data class PlaylistStats(
+    val fans: Long? = null,
+    val duration: Long? = null,
+    @kotlinx.serialization.SerialName("nb_tracks") val songs: Int? = null,
+)

@@ -236,6 +236,7 @@ class SocialProfileTest {
                 }
             }
         }
+        compose.onNodeWithContentDescription("Listening now", useUnmergedTree = true).assertIsDisplayed()
         screenshot("friends")
         compose.onNodeWithText("City lights · North").assertIsDisplayed()
         compose.onNodeWithText("Online").assertIsDisplayed()
@@ -413,13 +414,15 @@ class SocialProfileTest {
             DowntifyTheme(groove = true) {
                 Conversation(person, api, tracks, {}, { profiles++ }, {}, invitation = invite,
                     join = { decision = "join $it"; invite = null },
-                    decline = { decision = "decline $it"; invite = null })
+                    decline = { decision = "decline $it"; invite = null },
+                    presence = FriendPresence(2, "City lights", "North"))
             }
         }
         compose.onNodeWithText("Join").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Listening now", useUnmergedTree = true).assertIsDisplayed()
         screenshot("chat-invite")
         compose.onNodeWithText("LP", useUnmergedTree = true).performTouchInput { click() }
-        compose.onNode(hasText("Lena Park") and hasAnySibling(hasText("@lenap")), useUnmergedTree = true)
+        compose.onNode(hasText("Lena Park") and hasAnySibling(hasText("City lights · North")), useUnmergedTree = true)
             .performTouchInput { click() }
         assertEquals(2, profiles)
         compose.onNodeWithText("Decline").performClick()

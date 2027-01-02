@@ -266,8 +266,10 @@ internal fun Conversation(
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (divider != null) {
-                            Text(divider, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(divider, Modifier.padding(vertical = 8.dp)
+                                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
                         Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
                             first = divider != null || older?.mine != entry.mine, theme = theme,
@@ -447,10 +449,19 @@ internal fun Bubble(
             )) {
             if (plain) {
                 MessageText(entry.body, stamp, entry.status.takeIf { mine })
+            } else if (entry.kind == "photo" || entry.kind == "gif") {
+                Box(Modifier.padding(3.dp)) {
+                    ChatImage(entry, api, Modifier.width(236.dp), preview = true)
+                    CompositionLocalProvider(LocalContentColor provides Color.White) {
+                        MessageStamp(stamp, entry.status.takeIf { mine }, Modifier.align(Alignment.BottomEnd)
+                            .padding(5.dp).background(Color.Black.copy(alpha = .62f), CircleShape)
+                            .padding(horizontal = 7.dp, vertical = 2.dp))
+                    }
+                }
             } else Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when (entry.kind) {
                     "text" -> if (look != null) {
-                        Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
+                        Row(Modifier.width(262.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             LookArtwork(look, Modifier.size(44.dp))
                             Identity("Simply Sound look", "Copy code")
@@ -461,10 +472,13 @@ internal fun Bubble(
                     }
                     "song" -> SharedSongCard(track)
                     "video" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(DowntifyIcons.Play), null)
-                        Text("Play video", Modifier.padding(8.dp))
+                        Box(Modifier.size(36.dp).background(LocalContentColor.current.copy(alpha = .12f), CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Icon(painterResource(DowntifyIcons.Play), null, Modifier.size(22.dp))
+                        }
+                        Text("Play video", Modifier.padding(start = 10.dp, end = 14.dp),
+                            style = MaterialTheme.typography.titleSmall)
                     }
-                    "photo", "gif" -> ChatImage(entry, api, Modifier.width(200.dp).height(164.dp))
                 }
                 MessageStamp(stamp, entry.status.takeIf { mine }, Modifier.align(Alignment.End))
             }

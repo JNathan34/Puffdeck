@@ -192,7 +192,7 @@ private fun MainShell(main: MainViewModel) {
         navController.navigateTopLevel(tab)
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
-    val phone = adaptiveLayout in PhoneBars
+    val navigation = navigationForWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, adaptiveLayout)
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
@@ -252,11 +252,7 @@ private fun MainShell(main: MainViewModel) {
                         )
                     }
                 },
-                layoutType = when {
-                    noBar -> NavigationSuiteType.None
-                    phone -> NavigationSuiteType.ShortNavigationBarCompact
-                    else -> adaptiveLayout
-                },
+                layoutType = if (noBar) NavigationSuiteType.None else navigation,
                 snackbar = snackbar,
                 showMini = miniPlayer,
                 showingPlayer = expansion.showing,
@@ -348,6 +344,7 @@ private fun AppNavHost(
             )
         }
         val searchNavigation = SearchNavigation(
+            onOpenMenu = onOpenMenu,
             onAlbum = toAlbum,
             onArtist = toArtist,
             onPlaylist = toPlaylist,
@@ -746,7 +743,10 @@ private fun routeFor(context: PlaybackContext): Any? = when (context.type) {
     PlaybackContextType.Songs -> null
 }
 
-/** The layouts NavigationSuiteScaffold picks for a phone: where navigation docks below the mini player. */
+/** Keep a bottom dock on both foldable displays. Reserve the side rail for desktop-sized windows. */
+internal fun navigationForWidth(widthDp: Int, adaptive: NavigationSuiteType): NavigationSuiteType =
+    if (widthDp < 1200 || adaptive in PhoneBars) NavigationSuiteType.ShortNavigationBarCompact else adaptive
+
 private val PhoneBars = setOf(
     NavigationSuiteType.NavigationBar,
     NavigationSuiteType.ShortNavigationBarCompact,

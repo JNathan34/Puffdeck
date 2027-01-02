@@ -30,13 +30,33 @@ class SearchServerTest {
             results = SearchResults(playlists = listOf(
                 com.henriquesebastiao.downtify.core.model.Playlist("My Top Songs", false, "", emptyList()))),
             playlistResults = com.henriquesebastiao.downtify.core.data.ServerResult.Ok(listOf(list))),
-            RemoteActions(onPreviewPlaylist = { opened = it }, onDownloadPlaylist = { requested = it.url }))
+            RemoteActions(onPreviewPlaylist = { opened = it }, onDownloadPlaylist = { requested = it.url },
+                playlistStats = { id ->
+                    assertEquals("456", id)
+                    com.henriquesebastiao.downtify.core.network.PlaylistStats(7, 12600, 100)
+                }))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("100 songs · 3 hr 30 min · 7 fans").assertExists()
         compose.onNodeWithText("My Top Songs").assertExists()
         compose.onNodeWithText("Not in your library yet").assertExists()
         compose.onNodeWithText("Top Songs 2026").performClick()
         assertEquals("https://www.deezer.com/playlist/456", opened)
         compose.onNodeWithContentDescription("Download playlist Top Songs 2026").performClick()
         assertEquals(opened, requested)
+    }
+
+    @Test fun playlistPreviewHasActionsAndCanCalculateLengthWithoutFanData() {
+        val link = ResolvedLink("https://www.deezer.com/playlist/765", LinkKind.Playlist,
+            "City nights", "Morgan", "", "", listOf(song("1", "One"), song("2", "Two")), emptyList())
+        var downloaded = false
+        var played = false
+        show(SearchUiState(query = link.url, isLink = true, server = ServerResults.Link(link)),
+            RemoteActions(onPlayLink = { played = true }, onDownloadLink = { downloaded = true }))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("2 songs · 8 min").assertExists()
+        compose.onNodeWithText("Play all").performClick()
+        compose.onNodeWithContentDescription("Download all 2 songs to the server").performClick()
+        assertEquals(true, played && downloaded)
     }
 
     @Test fun allLocalPlaylistOffersOriginalAudioInsteadOfAnEmptyQueue() {

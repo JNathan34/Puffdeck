@@ -38,6 +38,68 @@ import org.robolectric.annotation.GraphicsMode
 class PlaybackNoticeTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test
+    @Config(qualifiers = "w674dp-h842dp-mdpi", sdk = [34])
+    fun unfoldedPhoneKeepsBottomTabsBelowPlaybackAndMenuAtTopLeft() {
+        var opened = false
+        lateinit var view: View
+        val rail = NavigationSuiteType.NavigationRail
+        assertEquals(NavigationSuiteType.ShortNavigationBarCompact, navigationForWidth(842, rail))
+        assertEquals(rail, navigationForWidth(1280, rail))
+        val state = SearchUiState(query = "Top songs", filter = SearchFilter.Playlists,
+            playlistResults = com.henriquesebastiao.downtify.core.data.ServerResult.Ok(listOf(
+                com.henriquesebastiao.downtify.core.model.RemotePlaylist("123", "Top songs 2026", "Morgan", 100, ""))))
+        compose.setContent {
+            view = LocalView.current
+            DowntifyTheme(darkTheme = true) {
+                PlaybackScaffold(layoutType = navigationForWidth(674, rail),
+                    navigationSuiteItems = {
+                        for (tab in com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination.entries) {
+                            val selected = tab == com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination.Search
+                            item(selected = selected, onClick = {}, icon = {
+                                Icon(androidx.compose.ui.res.painterResource(if (selected) tab.selectedIcon else tab.icon), null)
+                            }, label = {
+                                com.henriquesebastiao.downtify.ui.navigation.NavLabel(androidx.compose.ui.res.stringResource(tab.label))
+                            })
+                        }
+                    },
+                    snackbar = remember { SnackbarHostState() }, showMini = true, showingPlayer = false,
+                    mini = {
+                        MiniPlayer(PlayerState(track = PreviewData.tracks[1], isPlaying = true),
+                            onOpen = {}, onTogglePlay = {}, modifier = Modifier.padding(12.dp, 8.dp).testTag("mini"))
+                    }, nowPlaying = {}, notices = {},
+                ) {
+                    SearchScreen(state.query, state, SearchNavigation(onOpenMenu = { opened = true }), {}, {}, {},
+                        remote = RemoteActions(playlistStats = {
+                            com.henriquesebastiao.downtify.core.network.PlaylistStats(19, 12600, 100)
+                        }))
+                }
+            }
+        }
+        compose.runOnIdle {
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48)).build()
+            ViewCompat.dispatchApplyWindowInsets(view.parent as View, insets)
+        }
+        compose.mainClock.advanceTimeBy(600)
+        val menu = compose.onNodeWithContentDescription("Open menu")
+        val avatar = menu.fetchSemanticsNode().boundsInRoot
+        val home = compose.onNodeWithText("Home").fetchSemanticsNode().boundsInRoot
+        val library = compose.onNodeWithText("Library").fetchSemanticsNode().boundsInRoot
+        assertTrue(avatar.left < 32 && avatar.top < 60)
+        assertTrue(home.top == library.top && home.left < library.left && library.bottom <= 842 - 48)
+        assertTrue(home.top >= compose.onNodeWithTag("mini").fetchSemanticsNode().boundsInRoot.bottom)
+        compose.onNodeWithText("100 songs · 3 hr 30 min · 19 fans").assertIsDisplayed()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "fold.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        menu.performClick()
+        assertTrue(opened)
+    }
+
     @Test fun searchFeedbackClearsPlaybackAndKeyboard() {
         val host = SnackbarHostState()
         val events = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 1)

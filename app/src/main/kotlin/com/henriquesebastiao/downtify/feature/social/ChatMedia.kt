@@ -1,6 +1,10 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import android.content.Context
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import android.net.Uri
 import android.widget.MediaController
 import android.widget.VideoView
@@ -56,41 +60,83 @@ internal suspend fun sendFile(context: Context, api: PuffdeckApi, peer: Int, uri
 }
 
 @Composable
-private fun MediaFile(entry: ChatMessage, api: PuffdeckApi, content: @Composable (File) -> Unit) {
+private fun RetryMedia(retry: () -> Unit) {
+    TextButton(onClick = retry) { Text("Retry attachment") }
+}
+
+@Composable
+private fun MediaFile(entry: ChatMessage, api: PuffdeckApi, content: @Composable (File, () -> Unit) -> Unit) {
     val context = LocalContext.current
-    var local by remember(entry.id) { mutableStateOf<File?>(null) }
-    var failed by remember(entry.id) { mutableStateOf(false) }
-    LaunchedEffect(entry.id, api) {
-        val file = File.createTempFile("message", if (entry.kind == "video") ".mp4" else ".tmp", context.cacheDir)
-        try {
-            withContext(Dispatchers.IO) {
-                api.media(entry.id).use { it.byteStream().copyMedia(file) }
+    var attempt by remember(entry.id, api) { mutableIntStateOf(0) }
+    key(entry.id, api, attempt) {
+        var local by remember { mutableStateOf<File?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            var temp: File? = null
+            try {
+                val suffix = when (entry.kind) {
+                    "video" -> ".mp4"
+                    "gif" -> ".gif"
+                    else -> ".img"
+                }
+                local = withContext(Dispatchers.IO) {
+                    val file = File.createTempFile("message", suffix, context.cacheDir)
+                    temp = file
+                    api.media(entry.id).use { it.byteStream().copyMedia(file) }
+                    file
+                }
+                awaitCancellation()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failed = true
+            } finally {
+                temp?.delete()
             }
-            local = file
-            awaitCancellation()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            failed = true
-        } finally {
-            file.delete()
         }
-    }
-    val file = local
-    when {
-        failed -> Text("Media unavailable")
-        file == null -> CircularProgressIndicator(Modifier.size(24.dp))
-        else -> content(file)
+        val file = local
+        when {
+            failed -> RetryMedia { attempt++ }
+            file == null -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            else -> content(file) { attempt++ }
+        }
     }
 }
 
 @Composable
-internal fun ChatImage(entry: ChatMessage, api: PuffdeckApi, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-        MediaFile(entry, api) { file ->
+internal fun ChatImage(entry: ChatMessage, api: PuffdeckApi, modifier: Modifier, preview: Boolean = false) {
+    val resolver = LocalContext.current.contentResolver
+    var ratio by remember(entry.id, api) { mutableFloatStateOf(1.65f) }
+    val scale = if (preview) ContentScale.Crop else ContentScale.Fit
+    val frame = if (preview) modifier.aspectRatio(ratio.coerceIn(.85f, 2.55f)) else modifier
+    Box(frame.clip(RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+        MediaFile(entry, api) { file, retry ->
             var failed by remember { mutableStateOf(false) }
-            if (failed) Text("Can’t open image")
-            else AsyncImage(file, if (entry.kind == "gif") "GIF" else "Photo", Modifier.fillMaxSize(), onError = { failed = true })
+            if (failed) RetryMedia(retry)
+            else if (entry.kind == "gif") {
+                AsyncImage(file, "GIF", Modifier.fillMaxSize(), contentScale = scale,
+                    onSuccess = {
+                        val image = it.result.image
+                        if (image.width > 0 && image.height > 0) ratio = image.width.toFloat() / image.height
+                    }, onError = { failed = true })
+            } else {
+                // Decode private photos just like profile imports, without cropping or caching the original.
+                var photo by remember { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(file, preview) {
+                    try {
+                        val decoded = withContext(Dispatchers.IO) {
+                            readPhoto(resolver, Uri.fromFile(file), banner = false, squareSize = if (preview) 512 else 1024).bitmap
+                        }
+                        ratio = decoded.width.toFloat() / decoded.height
+                        photo = decoded
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        failed = true
+                    }
+                }
+                photo?.let { Image(it.asImageBitmap(), "Photo", Modifier.fillMaxSize(), contentScale = scale) }
+            }
         }
     }
 }
@@ -103,7 +149,7 @@ internal fun MediaViewer(entry: ChatMessage, api: PuffdeckApi, dismiss: () -> Un
                 IconButton(onClick = dismiss) { Icon(painterResource(DowntifyIcons.Close), "Close") }
                 val bounds = Modifier.fillMaxWidth().fillMaxHeight(.65f)
                 if (entry.kind == "video") Box(bounds, contentAlignment = Alignment.Center) {
-                    MediaFile(entry, api) { file ->
+                    MediaFile(entry, api) { file, _ ->
                         var error by remember { mutableStateOf(false) }
                         if (error) Text("This phone couldn’t play this video.")
                         else AndroidView(factory = { context ->
