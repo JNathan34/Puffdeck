@@ -155,7 +155,7 @@ internal fun LauncherStudio(selected: LauncherStyle, onSelected: (LauncherStyle)
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
                     IconButton(close, enabled = !busy) { Icon(painterResource(DowntifyIcons.Back), "Back") }
-                    Text(stringResource(R.string.launcher_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text(if (custom) "Icon colours" else stringResource(R.string.launcher_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     if (custom) ArtImage(art, picture, Modifier.size(38.dp))
                     TextButton(enabled = loaded && !busy, onClick = {
                         choose(LauncherArt.Classic)

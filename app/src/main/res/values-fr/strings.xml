@@ -315,7 +315,6 @@
     <string name="settings_quality_transcoded">%1$s · %2$d\u00A0kbit/s · transcodé par le serveur</string>
     <string name="settings_quality_label">%1$s · %2$d\u00A0kbit/s</string>
     <string name="launcher_title">Nom et icône de l’application</string>
-    <string name="launcher_hint">Choisissez comment afficher Simply Sound sur l’écran d’accueil et dans le tiroir d’applications. Les deux icônes ouvrent Simply Sound.</string>
     <string name="launcher_failed">Impossible de changer l’icône. Réessayez.</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_theme">Thème</string>
