@@ -1,6 +1,12 @@
 package com.henriquesebastiao.downtify.feature.social
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
+import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.LyricLine
@@ -159,6 +165,31 @@ class RoomsScreenTest {
         compose.runOnIdle { room.value = host }
         screenshot("room-player-fold")
         checkHeader("Collapse room")
+    }
+
+    @Test fun backButtonKeepsItsCircularOutlineWhileHeld() {
+        compose.setContent {
+            DowntifyTheme {
+                Box(Modifier.background(Color.Black)) {
+                    CircleButton(DowntifyIcons.Back, "Back", { event = "back" },
+                        containerColor = Color.White, contentColor = Color.Black)
+                }
+            }
+        }
+        val back = compose.onNodeWithContentDescription("Back")
+        compose.mainClock.autoAdvance = false
+        back.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(350)
+        val held = back.captureToImage().asAndroidBitmap()
+        // These points lie inside a rounded square but outside the circular outline.
+        for (x in listOf(5, held.width - 6)) {
+            for (y in listOf(5, held.height - 6)) {
+                assertEquals(android.graphics.Color.BLACK, held.getPixel(x, y))
+            }
+        }
+        back.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true
+        compose.runOnIdle { assertEquals("back", event) }
     }
 
     @Test fun lobbyOnlyJoinsByInvitation() {

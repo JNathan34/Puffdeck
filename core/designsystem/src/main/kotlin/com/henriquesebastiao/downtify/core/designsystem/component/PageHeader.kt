@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -81,11 +81,7 @@ fun PageHeader(
     )
 }
 
-/**
- * A circular 48 dp tonal button: a header's back and actions, a list row's "more". Squarer while
- * pressed, as Material 3 Expressive's icon buttons are.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Keep the 48 dp button circular while Material's ripple provides press feedback. */
 @Composable
 fun CircleButton(
     icon: Int,
@@ -99,7 +95,7 @@ fun CircleButton(
     FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        shapes = IconButtonDefaults.shapes(),
+        shape = CircleShape,
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = containerColor,
             contentColor = contentColor,
