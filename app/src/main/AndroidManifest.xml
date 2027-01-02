@@ -124,6 +124,286 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name="${applicationId}.launcher.Night"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_night"
+            android:roundIcon="@mipmap/ic_night"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Frost"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_frost"
+            android:roundIcon="@mipmap/ic_frost"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Sunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_sunset"
+            android:roundIcon="@mipmap/ic_sunset"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Vinyl"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_vinyl"
+            android:roundIcon="@mipmap/ic_vinyl"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Pulse"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_pulse"
+            android:roundIcon="@mipmap/ic_pulse"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.Orbit"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_orbit"
+            android:roundIcon="@mipmap/ic_orbit"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.SimplySoundSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.NightSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_night"
+            android:roundIcon="@mipmap/ic_night"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.FrostSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_frost"
+            android:roundIcon="@mipmap/ic_frost"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.SunsetSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_sunset"
+            android:roundIcon="@mipmap/ic_sunset"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.VinylSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_vinyl"
+            android:roundIcon="@mipmap/ic_vinyl"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.PulseSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_pulse"
+            android:roundIcon="@mipmap/ic_pulse"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.OrbitSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_orbit"
+            android:roundIcon="@mipmap/ic_orbit"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.SimplySoundMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.NightMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_night"
+            android:roundIcon="@mipmap/ic_night"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.FrostMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_frost"
+            android:roundIcon="@mipmap/ic_frost"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.SunsetMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_sunset"
+            android:roundIcon="@mipmap/ic_sunset"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.VinylMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_vinyl"
+            android:roundIcon="@mipmap/ic_vinyl"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.PulseMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_pulse"
+            android:roundIcon="@mipmap/ic_pulse"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="${applicationId}.launcher.OrbitMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_orbit"
+            android:roundIcon="@mipmap/ic_orbit"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver android:name=".updates.InstallResult" android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"

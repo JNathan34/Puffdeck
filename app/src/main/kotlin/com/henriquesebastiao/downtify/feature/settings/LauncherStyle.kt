@@ -7,43 +7,40 @@ import android.content.pm.ShortcutManager
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import com.henriquesebastiao.downtify.R
-import com.henriquesebastiao.downtify.ui.common.PuffSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Alias overrides are persisted by Android, including across in-place updates. */
-internal enum class LauncherStyle(
-    private val suffix: String,
-    @StringRes val label: Int,
-    @DrawableRes val icon: Int,
-) {
-    SimplySound("SimplySound", R.string.app_name, R.mipmap.ic_launcher),
-    Spotify("Spotify", R.string.spotify_launcher_label, R.mipmap.ic_spotify);
+internal enum class LauncherArt(@DrawableRes val icon: Int) {
+    Classic(R.mipmap.ic_launcher), Night(R.mipmap.ic_night), Frost(R.mipmap.ic_frost), Sunset(R.mipmap.ic_sunset),
+    Vinyl(R.mipmap.ic_vinyl), Pulse(R.mipmap.ic_pulse), Orbit(R.mipmap.ic_orbit), Spotify(R.mipmap.ic_spotify),
+}
 
-    fun component(context: Context) = ComponentName(context.packageName, context.packageName + ".launcher." + suffix)
+internal enum class LauncherName(@StringRes val label: Int) {
+    Original(R.string.app_name), Sound(R.string.launcher_sound), Music(R.string.launcher_music),
+}
+
+internal data class LauncherStyle(val art: LauncherArt, val title: LauncherName = LauncherName.Original) {
+    val icon get() = art.icon
+    val label get() = if (art == LauncherArt.Spotify) R.string.spotify_launcher_label else title.label
+    val name get() = (if (art == LauncherArt.Classic) "SimplySound" else art.name) +
+        (if (title == LauncherName.Original) "" else title.name)
+
+    init {
+        require(art != LauncherArt.Spotify || title == LauncherName.Original)
+    }
+
+    fun component(context: Context) = ComponentName(context.packageName, context.packageName + ".launcher." + name)
 
     private fun enabled(context: Context) = when (context.packageManager.getComponentEnabledSetting(component(context))) {
         PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> this == SimplySound
@@ -53,93 +50,44 @@ internal enum class LauncherStyle(
 
     fun activate(context: Context) {
         val pm = context.packageManager
-        val other = entries.first { it != this }
+        val previous = entries.filter { it != this && it.enabled(context) }
+        if (previous.isEmpty() && enabled(context)) return
         val target = component(context)
-        val previous = other.component(context)
         val enable = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val disable = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         val flags = PackageManager.DONT_KILL_APP
         if (Build.VERSION.SDK_INT >= 33) {
-            pm.setComponentEnabledSettings(
-                listOf(
-                    PackageManager.ComponentEnabledSetting(target, enable, flags),
-                    PackageManager.ComponentEnabledSetting(previous, disable, flags),
-                ),
-            )
+            pm.setComponentEnabledSettings(buildList {
+                add(PackageManager.ComponentEnabledSetting(target, enable, flags))
+                previous.forEach { add(PackageManager.ComponentEnabledSetting(it.component(context), disable, flags)) }
+            })
         } else {
-            // Older Android has no batch operation. Never leave the app without an enabled launcher.
+            // Enable the replacement before removing any old aliases. Also repair an interrupted switch.
             val original = pm.getComponentEnabledSetting(target)
             pm.setComponentEnabledSetting(target, enable, flags)
             try {
-                pm.setComponentEnabledSetting(previous, disable, flags)
+                previous.forEach { pm.setComponentEnabledSetting(it.component(context), disable, flags) }
             } catch (e: RuntimeException) {
-                if (other.enabled(context)) pm.setComponentEnabledSetting(target, original, flags)
+                if (previous.any { it.enabled(context) }) pm.setComponentEnabledSetting(target, original, flags)
                 throw e
             }
         }
     }
 
     companion object {
-        fun current(context: Context) = if (Spotify.enabled(context)) Spotify else SimplySound
-    }
-}
-
-@Composable
-internal fun LauncherSheet(selected: LauncherStyle, onSelected: (LauncherStyle) -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-    var failed by remember { mutableStateOf(false) }
-    val lifecycleScope = LocalLifecycleOwner.current.lifecycleScope
-    PuffSheet(onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(R.string.launcher_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.launcher_hint), style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LauncherStyle.entries.forEach { style ->
-                    val checked = style == selected
-                    val preview = remember(context, style) {
-                        requireNotNull(context.getDrawable(style.icon)).toBitmap(192, 192).asImageBitmap()
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (checked) colors.primaryContainer else colors.surfaceContainerHigh,
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().selectable(checked, role = Role.RadioButton) {
-                                try {
-                                    style.activate(context)
-                                    lifecycleScope.launch(Dispatchers.IO) {
-                                        runCatching { LauncherShortcut.refresh(context.applicationContext) }
-                                    }
-                                    onSelected(LauncherStyle.current(context))
-                                    onDismiss()
-                                } catch (_: RuntimeException) {
-                                    failed = true
-                                }
-                            }.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            Image(preview, null, Modifier.size(48.dp))
-                            Text(stringResource(style.label), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                            RadioButton(selected = checked, onClick = null)
-                        }
-                    }
-                }
-            }
-            if (selected == LauncherStyle.Spotify) FollowIcon()
-            if (failed) Text(stringResource(R.string.launcher_failed), color = colors.error)
-            Spacer(Modifier.height(12.dp))
+        val SimplySound = LauncherStyle(LauncherArt.Classic)
+        val Spotify = LauncherStyle(LauncherArt.Spotify)
+        val entries = LauncherArt.entries.flatMap { art ->
+            if (art == LauncherArt.Spotify) listOf(Spotify)
+            else LauncherName.entries.map { LauncherStyle(art, it) }
         }
+
+        fun current(context: Context) = entries.firstOrNull { it.enabled(context) } ?: SimplySound
     }
 }
 
 @Composable
-private fun FollowIcon() {
+internal fun FollowIcon() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var supported by remember { mutableStateOf(false) }

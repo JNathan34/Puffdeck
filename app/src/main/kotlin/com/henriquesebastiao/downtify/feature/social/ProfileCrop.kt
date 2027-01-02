@@ -52,13 +52,13 @@ internal fun AnimatedBanner(bytes: ByteArray, crop: BannerCrop, label: String?) 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProfileCrop(source: PhotoSource, busy: Boolean, cancel: () -> Unit, apply: (Crop) -> Unit) {
+internal fun ProfileCrop(source: PhotoSource, busy: Boolean, cancel: () -> Unit, title: String? = null, apply: (Crop) -> Unit) {
     val banner = source.width != source.height
     val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
     var crop by remember(source) { mutableStateOf(Crop()) }
     BackHandler { if (!busy) cancel() }
     SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
-        PageHeader(if (banner) "Edit banner" else "Profile picture",
+        PageHeader(title ?: if (banner) "Edit banner" else "Profile picture",
             onBack = { if (!busy) cancel() }, backLabel = "Cancel")
     }) { insets ->
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {

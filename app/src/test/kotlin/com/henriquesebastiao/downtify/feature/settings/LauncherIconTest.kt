@@ -31,6 +31,39 @@ class LauncherIconTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
+    fun personalPinKeepsCustomNameAndOpensMainActivityAcrossIconChanges() {
+        val manager = requireNotNull(context.getSystemService(ShortcutManager::class.java))
+        val name = "Moonlight"
+        val image = android.graphics.Bitmap.createBitmap(600, 300, android.graphics.Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.BLUE)
+        android.graphics.Canvas(image).drawRect(150f, 0f, 450f, 300f, android.graphics.Paint().apply { color = Color.RED })
+        val photo = PersonalShortcut.crop(
+            com.henriquesebastiao.downtify.feature.social.PhotoSource(image, 384, 384),
+            com.henriquesebastiao.downtify.feature.social.Crop())
+        assertEquals(288, photo.width)
+        val padded = PersonalShortcut.padded(photo, 144)
+        assertEquals(216, padded.width)
+        assertEquals(Color.RED, padded.getPixel(108, 108))
+        assertEquals(Color.RED, padded.getPixel(40, 110))
+        val value = PersonalShortcut.Saved(name, LauncherArt.Night, photo)
+        assertEquals(PersonalShortcut.Result.Requested, PersonalShortcut.save(context, value))
+        assertEquals(name, PersonalShortcut.read(context)?.name)
+        assertEquals(Color.RED, PersonalShortcut.read(context)?.photo?.getPixel(100, 100))
+        val style = LauncherStyle(LauncherArt.Frost, LauncherName.Sound)
+        style.activate(context)
+        PersonalShortcut.reassign(context)
+        val pin = manager.pinnedShortcuts.single { it.id == PersonalShortcut.ID }
+        assertEquals(style.component(context), pin.activity)
+        assertEquals(name, pin.shortLabel)
+        assertEquals(Color.RED, PersonalShortcut.read(context)?.photo?.getPixel(100, 100))
+        assertEquals(com.henriquesebastiao.downtify.MainActivity::class.java.name, pin.intent?.component?.className)
+        assertEquals(PersonalShortcut.Result.Updated, PersonalShortcut.save(context, value.copy(name = "After dark", photo = null)))
+        assertEquals("After dark", PersonalShortcut.read(context)?.name)
+        assertEquals(null, PersonalShortcut.read(context)?.photo)
+        assertEquals(1, manager.pinnedShortcuts.size)
+    }
+
+    @Test
     fun simplySoundMatchesThePackagedSpotifyGreen() {
         fun render(id: Int) = requireNotNull(context.getDrawable(id)).toBitmap(432, 432)
         val spotify = render(LauncherStyle.Spotify.icon)

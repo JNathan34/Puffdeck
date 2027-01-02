@@ -32,8 +32,10 @@ class LauncherStyleTest {
             assertEquals(MainActivity::class.java.name, pm.queryIntentActivities(media, 0).single().activityInfo.name)
         }
         verify(LauncherStyle.SimplySound)
-        LauncherStyle.Spotify.activate(context)
-        verify(LauncherStyle.Spotify)
+        LauncherStyle.entries.forEach { style ->
+            style.activate(context)
+            verify(style)
+        }
         LauncherStyle.SimplySound.activate(context)
         verify(LauncherStyle.SimplySound)
     }

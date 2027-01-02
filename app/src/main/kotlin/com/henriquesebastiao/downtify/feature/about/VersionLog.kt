@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.42", "App icons",
+        improved = "Choose a new app icon and drawer name in Appearance, or crop your own picture and name a home screen shortcut.",
+    ),
+    VersionEntry(
         "0.11.41", "Chat studio",
         improved = "Open Chat studio from a conversation to preview animated wallpapers, import a GIF, tune bubble colours and adjust text size. Each chat can have its own look.",
     ),

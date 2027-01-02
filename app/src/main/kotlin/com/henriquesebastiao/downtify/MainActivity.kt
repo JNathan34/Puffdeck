@@ -33,6 +33,7 @@ import com.henriquesebastiao.downtify.feature.settings.SoundTheme
 import com.henriquesebastiao.downtify.feature.settings.isDark
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.feature.settings.LauncherShortcut
+import com.henriquesebastiao.downtify.feature.settings.PersonalShortcut
 import com.henriquesebastiao.downtify.ui.DowntifyApp
 import com.henriquesebastiao.downtify.ui.common.LocalSwipeToQueueEnabled
 import dagger.hilt.android.AndroidEntryPoint
@@ -120,6 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { PersonalShortcut.reassign(applicationContext) }
             runCatching { LauncherShortcut.refresh(applicationContext) }
         }
     }

@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -216,17 +218,84 @@ class SettingsScreenTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w360dp-h800dp-mdpi", sdk = [34])
     fun appearanceShowsLauncherChoices() {
         show()
-        compose.onNodeWithText("Appearance").performClick()
-        compose.onNodeWithText("App name and icon").performScrollTo().performClick()
-        compose.onNode(hasText("Simply Sound") and hasAnyAncestor(isDialog())).assertIsSelected()
-        compose.onNodeWithText("Spotify").assertIsNotSelected().performClick()
-        compose.onNodeWithText("Spotify").performScrollTo().assertExists()
-        compose.onNodeWithText("App name and icon").performClick()
-        compose.onNode(hasText("Spotify") and hasAnyAncestor(isDialog())).assertIsSelected()
-        compose.onNodeWithText("Simply Sound").performClick()
-        compose.onNodeWithText("Simply Sound").performScrollTo().assertExists()
+        fun open() {
+            compose.onNodeWithText("App name and icon").performScrollTo().performClick()
+        }
+        fun applyAndWait(summary: String) {
+            compose.onNodeWithText("Apply icon and name").performClick()
+            compose.waitUntil(8000) {
+                compose.onAllNodes(hasText("App drawer")).fetchSemanticsNodes().isEmpty() &&
+                    compose.onAllNodes(hasText(summary)).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun capture(file: String) {
+            compose.mainClock.advanceTimeBy(800)
+            System.getenv("SOUND_PREVIEWS")?.let { dir ->
+                val image = compose.onRoot().captureToImage().asAndroidBitmap()
+                java.io.File(dir, file + ".png").outputStream().use {
+                    image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+        }
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
+        open()
+        compose.onNodeWithText("Classic").assertIsSelected()
+        compose.onNodeWithText("Orbit").assertIsNotSelected().performClick()
+        compose.onNode(hasText("Music") and hasClickAction()).performClick()
+        capture("drawer")
+        applyAndWait("Music · Orbit")
+        open()
+        compose.onNodeWithText("Orbit").assertIsSelected()
+        compose.onNodeWithText("Home shortcut").performClick()
+        compose.onNodeWithText("Shortcut name").performTextReplacement("My tunes")
+        capture("shortcut")
+        compose.onNodeWithText("App drawer").performClick()
+        compose.onNodeWithText("Spotify").performClick()
+        applyAndWait("Spotify")
+        open()
+        compose.onNode(hasText("Spotify") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithText("Reset").performClick()
+        applyAndWait("Simply Sound · Classic")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w384dp-h832dp-mdpi", sdk = [34])
+    fun customPhotoCanBeReopenedAndEdited() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val photo = com.henriquesebastiao.downtify.feature.social.PhotoSource(
+            android.graphics.Bitmap.createBitmap(480, 320, android.graphics.Bitmap.Config.ARGB_8888), 384, 384)
+        val brush = android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(80f, 0f, 400f, 320f, 0xFFFFAF48.toInt(),
+                0xFFBC1B83.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        }
+        android.graphics.Canvas(photo.bitmap).apply {
+            drawPaint(brush)
+            drawCircle(240f, 160f, 73f, android.graphics.Paint().apply { color = 0xFFFFE7A5.toInt() })
+        }
+        val cropped = PersonalShortcut.crop(photo, com.henriquesebastiao.downtify.feature.social.Crop())
+        PersonalShortcut.save(context, PersonalShortcut.Saved("Golden hour", LauncherArt.Classic, cropped))
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) { LauncherStudio(LauncherStyle.SimplySound, {}, {}) }
+        }
+        compose.onNodeWithText("Home shortcut").performClick()
+        compose.waitUntil(8000) { compose.onAllNodes(hasText("Change picture")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Update shortcut").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(700)
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "custom.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNodeWithText("Shortcut name").performTextReplacement("Only music")
+        compose.onNodeWithText("Update shortcut").performClick()
+        compose.waitUntil(8000) { PersonalShortcut.read(context)?.name == "Only music" }
+        assertEquals(cropped.getPixel(144, 144), PersonalShortcut.read(context)?.photo?.getPixel(144, 144))
     }
 
     @Test

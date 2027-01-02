@@ -213,6 +213,10 @@ fun SettingsScreen(
     val back = { if (section != null) section = null else actions.onBack() }
     BackHandler(enabled = section != null, onBack = back)
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    if (dialog == SettingsDialog.Launcher) {
+        LauncherStudio(launcher, { launcher = it }) { dialog = null }
+        return
+    }
     if (dialog == SettingsDialog.Studio) {
         ThemeStudio(state.settings, actions.onLooks) { dialog = null }
         return
@@ -307,11 +311,7 @@ fun SettingsScreen(
             onSave = actions.onNotificationControls,
             dismiss = { dialog = null },
         )
-        SettingsDialog.Launcher -> LauncherSheet(
-            selected = launcher,
-            onSelected = { launcher = it },
-            onDismiss = { dialog = null },
-        )
+        SettingsDialog.Launcher -> Unit
         SettingsDialog.WifiQuality -> ChoiceDialog(
             title = stringResource(R.string.settings_quality_wifi),
             options = state.qualityOptions,
@@ -739,7 +739,8 @@ private fun appearanceRows(
     add(
         GroupedRow(
             title = stringResource(R.string.launcher_title),
-            summary = stringResource(launcher.label),
+            summary = if (launcher == LauncherStyle.Spotify) stringResource(launcher.label)
+                else stringResource(launcher.label) + " · " + launcher.art.name,
             icon = DowntifyIcons.GridView,
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
         ),
