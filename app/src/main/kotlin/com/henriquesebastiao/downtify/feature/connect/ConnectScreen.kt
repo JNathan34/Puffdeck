@@ -364,7 +364,7 @@ fun ConnectScreen(
 private fun SoundMark(large: Boolean) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Image(
-            painterResource(R.drawable.sign_in_logo),
+            com.henriquesebastiao.downtify.feature.settings.markPainter(),
             contentDescription = null,
             modifier = Modifier.size(if (large) 132.dp else 108.dp),
         )

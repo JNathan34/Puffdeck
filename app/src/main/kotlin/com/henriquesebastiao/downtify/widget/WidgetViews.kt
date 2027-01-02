@@ -131,7 +131,7 @@ internal fun widgetViews(
     if (cover != null) {
         views.setImageViewBitmap(R.id.widget_cover, cover.image)
     } else {
-        views.setImageViewResource(R.id.widget_cover, R.drawable.sign_in_logo)
+        views.setImageViewBitmap(R.id.widget_cover, com.henriquesebastiao.downtify.feature.settings.appMark(context))
     }
     val tiles = if (item == null) emptyList() else albums.take(size.albumCount)
     val railHeight = if (tiles.isEmpty()) 0 else minOf(available / size.albumCount, height - 100, 112)

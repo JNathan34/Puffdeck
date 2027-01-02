@@ -14,12 +14,9 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.PersistableBundle
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.nio.ByteBuffer
-import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 import kotlin.math.roundToInt
 
@@ -87,22 +84,6 @@ internal object LauncherShortcut {
 
     private fun ShortcutManager.size() = minOf(iconMaxWidth, iconMaxHeight).coerceIn(48, 288)
 
-    fun pin(context: Context): Boolean {
-        val manager = context.getSystemService(ShortcutManager::class.java) ?: return false
-        if (!manager.isRequestPinShortcutSupported || LauncherStyle.current(context) != LauncherStyle.Spotify) return false
-        val artwork = source(context.packageManager) ?: return false
-        val shortcut = build(context, LauncherStyle.Spotify, artwork, manager.size())
-        val requested = manager.requestPinShortcut(shortcut, null)
-        if (requested) schedule(context)
-        return requested
-    }
-
-    private fun schedule(context: Context) {
-        val work = PeriodicWorkRequestBuilder<LauncherIconWorker>(6, TimeUnit.HOURS)
-            .setInitialDelay(15, TimeUnit.MINUTES).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(ID, ExistingPeriodicWorkPolicy.KEEP, work)
-    }
-
     internal fun changed(previous: ShortcutInfo, next: ShortcutInfo) =
         previous.activity != next.activity || previous.extras?.getString(ART) != next.extras?.getString(ART)
 
@@ -116,11 +97,9 @@ internal object LauncherShortcut {
             return false
         }
         val style = LauncherStyle.current(context)
-        val follow = style == LauncherStyle.Spotify
-        val next = build(context, style, if (follow) source(context.packageManager) else null, manager.size())
+        val next = build(context, style, null, manager.size())
         if (changed(previous, next) && !manager.updateShortcuts(listOf(next))) return false
-        if (!follow) WorkManager.getInstance(context).cancelUniqueWork(ID)
-        else if (!fromWorker) schedule(context)
+        WorkManager.getInstance(context).cancelUniqueWork(ID)
         return true
     }
 }

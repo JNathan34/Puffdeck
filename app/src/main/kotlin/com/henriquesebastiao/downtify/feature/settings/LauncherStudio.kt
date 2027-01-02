@@ -32,8 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.feature.social.PhotoSource
@@ -49,39 +47,52 @@ import kotlinx.coroutines.withContext
 internal fun LauncherStudio(selected: LauncherStyle, onSelected: (LauncherStyle) -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext
+    val activity = androidx.activity.compose.LocalActivity.current
     val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val manager = remember { app.getSystemService(ShortcutManager::class.java) }
-    var shortcut by rememberSaveable { mutableStateOf(false) }
-    var art by rememberSaveable { mutableStateOf(selected.art) }
-    var title by rememberSaveable { mutableStateOf(selected.title) }
-    var customArt by rememberSaveable { mutableStateOf(selected.art) }
-    var label by rememberSaveable { mutableStateOf(context.getString(selected.label)) }
+    var art by rememberSaveable { mutableStateOf(selected.art.takeIf { it in iconThemes } ?: LauncherArt.Classic) }
+    var label by rememberSaveable { mutableStateOf(context.getString(selected.title.label)) }
+    var custom by rememberSaveable { mutableStateOf(false) }
+    var base by rememberSaveable { mutableIntStateOf(0x1ed760) }
+    var ring by rememberSaveable { mutableIntStateOf(0) }
+    var play by rememberSaveable { mutableIntStateOf(0) }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var source by remember { mutableStateOf<PhotoSource?>(null) }
     var pinned by remember { mutableStateOf(false) }
-    var supported by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
-    val style = if (art == LauncherArt.Spotify) LauncherStyle.Spotify else LauncherStyle(art, title)
-    val preview = if (shortcut) customArt else art
-    val picture = if (shortcut) photo else null
-    val name = if (shortcut) label.trim() else stringResource(style.label)
+    val name = label.trim()
+    val title = LauncherName.entries.firstOrNull { context.getString(it.label) == name }
+    val style = LauncherStyle(art, title ?: LauncherName.Original)
+    val picture = remember(custom, photo, base, ring, play) {
+        if (custom) customMark(base, ring, play) else photo
+    }
+    val needsPin = picture != null || title == null
+    fun choose(value: LauncherArt) {
+        art = value
+        val look = presets.getValue(value.themeName)
+        base = look.accent ?: 0x1ed760
+        ring = look.canvas ?: 0
+        play = ring
+        photo = null
+        custom = false
+        message = ""
+    }
     BackHandler { if (!busy) close() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch {
-            supported = runCatching { manager?.isRequestPinShortcutSupported == true }.getOrDefault(false)
-            val saved = withContext(Dispatchers.IO) { runCatching { PersonalShortcut.read(app) }.getOrNull() }
-            if (!pinned && loaded && saved != null) message = "Home screen shortcut added."
-            pinned = saved != null
-            if (!loaded && saved != null) {
-                customArt = saved.art
-                label = saved.name
-                photo = saved.photo
-            }
-            loaded = true
+    LaunchedEffect(Unit) {
+        val saved = withContext(Dispatchers.IO) { runCatching { PersonalShortcut.read(app) }.getOrNull() }
+        pinned = saved != null
+        if (photo == null && !custom && saved != null) {
+            label = saved.name
+            val palette = savedPalette(app)
+            if (palette != null && saved.photo != null) {
+                base = palette[0]; ring = palette[1]; play = palette[2]
+                custom = true
+            } else photo = saved.photo
         }
+        loaded = true
     }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -98,43 +109,46 @@ internal fun LauncherStudio(selected: LauncherStyle, onSelected: (LauncherStyle)
     }
     source?.let { image ->
         ProfileCrop(image, false, { source = null }, title = "Crop icon") { crop ->
+            custom = false
             photo = PersonalShortcut.crop(image, crop)
             source = null
         }
         return
     }
     fun apply() {
-        if (busy) return
         busy = true
-        message = ""
         scope.launch {
             try {
-                if (shortcut) {
-                    val value = PersonalShortcut.Saved(name, customArt, photo)
-                    val result = withContext(Dispatchers.IO) { PersonalShortcut.save(app, value) }
-                    message = when (result) {
-                        PersonalShortcut.Result.Requested -> "Confirm the shortcut on your home screen."
-                        PersonalShortcut.Result.Updated -> "Home screen shortcut updated."
-                        PersonalShortcut.Result.Unsupported -> context.getString(R.string.launcher_unsupported)
-                        PersonalShortcut.Result.Failed -> context.getString(R.string.launcher_pin_failed)
+                val result = withContext(Dispatchers.IO) {
+                    if (needsPin && !pinned && manager?.isRequestPinShortcutSupported != true)
+                        return@withContext PersonalShortcut.Result.Unsupported
+                    style.activate(app)
+                    val result = if (needsPin || pinned) {
+                        PersonalShortcut.save(app, PersonalShortcut.Saved(name, art, picture))
+                    } else null
+                    if (result != PersonalShortcut.Result.Failed && result != PersonalShortcut.Result.Unsupported) {
+                        savePalette(app, if (custom) listOf(base, ring, play) else null)
                     }
-                } else {
-                    withContext(Dispatchers.IO) {
-                        style.activate(app)
-                        runCatching { PersonalShortcut.reassign(app) }
-                        runCatching { LauncherShortcut.refresh(app) }
+                    runCatching { PersonalShortcut.reassign(app) }
+                    runCatching { LauncherShortcut.refresh(app) }
+                    result
+                }
+                onSelected(LauncherStyle.current(app))
+                when (result) {
+                    PersonalShortcut.Result.Unsupported -> message = context.getString(R.string.launcher_unsupported)
+                    PersonalShortcut.Result.Failed -> message = context.getString(R.string.launcher_pin_failed)
+                    else -> {
+                        activity?.applyTaskIcon(name, style, picture)
+                        close()
                     }
-                    onSelected(style)
-                    close()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                message = context.getString(if (shortcut) R.string.launcher_pin_failed else R.string.launcher_failed)
+                message = context.getString(R.string.launcher_failed)
             } finally { busy = false }
         }
     }
-
     SoundScaffold(contentWindowInsets = WindowInsets(0)) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).safeDrawingPadding()
             .padding(bottom = LocalBottomBarsInset.current), contentAlignment = Alignment.TopCenter) {
@@ -142,74 +156,58 @@ internal fun LauncherStudio(selected: LauncherStyle, onSelected: (LauncherStyle)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 56.dp)) {
                     IconButton(close, enabled = !busy) { Icon(painterResource(DowntifyIcons.Back), "Back") }
                     Text(stringResource(R.string.launcher_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    TextButton(enabled = !busy, onClick = {
-                        message = ""
-                        if (shortcut) {
-                            photo = null
-                            customArt = LauncherArt.Classic
-                            label = context.getString(R.string.app_name)
-                        } else {
-                            art = LauncherArt.Classic
-                            title = LauncherName.Original
-                        }
+                    if (custom) ArtImage(art, picture, Modifier.size(38.dp))
+                    TextButton(enabled = loaded && !busy, onClick = {
+                        choose(LauncherArt.Classic)
+                        label = context.getString(R.string.app_name)
                     }) { Text("Reset") }
                 }
-                LauncherChoices(listOf("App drawer", "Home shortcut"), if (shortcut) 1 else 0, !busy) {
-                    shortcut = it == 1
-                    message = ""
-                }
-                key(shortcut) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        IconPreview(preview, picture, name)
-                        if (shortcut) {
-                            OutlinedTextField(
-                                value = label, onValueChange = { input ->
-                                    if (input.length <= PersonalShortcut.MAX_NAME && input.none { it.isISOControl() }) {
-                                        label = input
-                                        message = ""
-                                    }
-                                }, label = { Text("Shortcut name") }, singleLine = true, enabled = !busy && loaded,
-                                shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth(),
-                            )
-                            FilledTonalButton(onClick = {
-                                picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                            }, enabled = !busy && loaded, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                                Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (photo != null) "Change picture" else "Import picture")
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    IconPreview(art, picture, name)
+                    Text("Theme Studio", style = MaterialTheme.typography.titleMedium)
+                    IconGallery(if (picture == null) art else null, loaded && !busy, ::choose)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton({
+                            if (custom) choose(art) else {
+                                choose(art)
+                                custom = true
                             }
-                        } else if (art != LauncherArt.Spotify) {
-                            LauncherChoices(LauncherName.entries.map { stringResource(it.label) }, title.ordinal, !busy) {
-                                title = LauncherName.entries[it]
-                                message = ""
-                            }
+                        }, enabled = loaded && !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+                            Text(if (custom) "Use preset" else "Edit colours")
                         }
-                        IconGallery(if (picture == null) preview else null, !busy && (!shortcut || loaded)) {
-                            message = ""
-                            if (shortcut) { customArt = it; photo = null } else art = it
+                        FilledTonalButton({ picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+                            enabled = loaded && !busy, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+                            Text(if (photo == null) "Import picture" else "Change picture")
                         }
-                        if (shortcut && photo != null) TextButton(onClick = {
-                            photo = null
-                            message = ""
-                        }) { Text("Remove picture") }
-                        Note(when {
-                            shortcut && loaded && !supported && !pinned -> stringResource(R.string.launcher_unsupported)
-                            shortcut -> "Your picture stays on this device. A shortcut opens Simply Sound with your own name and icon. The app drawer stays unchanged."
-                            else -> stringResource(R.string.launcher_hint)
-                        })
-                        if (!shortcut && selected == LauncherStyle.Spotify && style == selected) FollowIcon()
                     }
+                    if (custom) {
+                        ColourPanel(com.henriquesebastiao.downtify.core.data.settings.Look(base, ring, play),
+                            update = { look ->
+                                base = look.accent ?: 0x1ed760
+                                ring = look.secondary ?: 0
+                                play = look.canvas ?: 0
+                            }, icon = true)
+                    }
+                    OutlinedTextField(label, { input ->
+                        if (input.length <= PersonalShortcut.MAX_NAME && input.none { it.isISOControl() }) {
+                            label = input
+                            message = ""
+                        }
+                    }, label = { Text("App name") }, singleLine = true, enabled = !busy && loaded,
+                        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
+                    LauncherChoices(LauncherName.entries.map { stringResource(it.label) }, title?.ordinal ?: -1, !busy) {
+                        label = context.getString(LauncherName.entries[it].label)
+                    }
+                    Note(if (needsPin) "Android uses a home screen shortcut for custom designs and names. The launcher keeps the " +
+                        art.themeName + " preset with the name " + stringResource(style.label) + "."
+                        else "Your launcher may take a moment to show the new icon.")
+                    Spacer(Modifier.height(4.dp))
                 }
-                if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-                Button(onClick = ::apply, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).heightIn(min = 50.dp),
-                    enabled = !busy && if (shortcut) loaded && (supported || pinned) && name.isNotBlank() else style != selected) {
-                    Text(when {
-                        busy -> "Please wait…"
-                        !shortcut -> "Apply icon and name"
-                        pinned -> "Update shortcut"
-                        else -> "Add to home screen"
-                    })
+                if (message.isNotEmpty()) Text(message, color = colors.error)
+                Button(::apply, enabled = loaded && !busy && name.isNotBlank(),
+                    modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(if (needsPin && !pinned) "Apply and add to home screen" else "Apply icon and name")
                 }
             }
         }
@@ -239,20 +237,12 @@ private fun ArtImage(art: LauncherArt, photo: Bitmap?, modifier: Modifier) {
     val image = remember(context, art, photo) {
         (photo ?: requireNotNull(context.getDrawable(art.icon)).toBitmap(240, 240)).asImageBitmap()
     }
-    Image(image, null, if (photo == null) modifier else modifier.clip(CircleShape))
+    Image(image, null, modifier.clip(CircleShape))
 }
 
 @Composable
 private fun IconPreview(art: LauncherArt, photo: Bitmap?, name: String) {
-    val tint = when (art) {
-        LauncherArt.Frost -> Color(0xFF75C9FF)
-        LauncherArt.Night -> Color(0xFF59EAD0)
-        LauncherArt.Pulse -> Color(0xFFFF4A96)
-        LauncherArt.Sunset -> Color(0xFFFF775D)
-        LauncherArt.Orbit -> Color(0xFFBA8AFF)
-        LauncherArt.Vinyl -> Color(0xFFFFBB42)
-        else -> MaterialTheme.colorScheme.primary
-    }
+    val tint = presets[art.themeName]?.accent?.opaque() ?: Color(0xff1ed760)
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colors.surfaceContainer)
         .drawBehind {
@@ -264,8 +254,9 @@ private fun IconPreview(art: LauncherArt, photo: Bitmap?, name: String) {
             }
         }
         .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Crossfade(art to photo, label = "Icon preview") { (icon, image) -> ArtImage(icon, image, Modifier.size(96.dp)) }
-        Text(name.ifBlank { "Shortcut name" }, style = MaterialTheme.typography.titleSmall,
+        if (photo != null) ArtImage(art, photo, Modifier.size(96.dp))
+        else Crossfade(art to photo, label = "Icon preview") { (icon, image) -> ArtImage(icon, image, Modifier.size(96.dp)) }
+        Text(name.ifBlank { "App name" }, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.background(colors.surface.copy(alpha = .78f), CircleShape).padding(horizontal = 12.dp, vertical = 3.dp),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -275,7 +266,7 @@ private fun IconPreview(art: LauncherArt, photo: Bitmap?, name: String) {
 private fun IconGallery(selected: LauncherArt?, enabled: Boolean, choose: (LauncherArt) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LauncherArt.entries.chunked(4).forEach { row ->
+        iconThemes.keys.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 row.forEach { art ->
                     val checked = art == selected
@@ -284,10 +275,10 @@ private fun IconGallery(selected: LauncherArt?, enabled: Boolean, choose: (Launc
                         .background(if (checked) colors.primaryContainer else colors.surfaceContainer)
                         .then(if (checked) Modifier.border(2.dp, colors.primary, shape) else Modifier)
                         .selectable(checked, enabled, Role.RadioButton) { choose(art) }
-                        .padding(horizontal = 5.dp, vertical = 11.dp),
+                        .padding(horizontal = 1.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ArtImage(art, null, Modifier.widthIn(max = 56.dp).fillMaxWidth().aspectRatio(1f))
-                        Text(art.name, style = MaterialTheme.typography.labelMedium,
+                        Text(art.themeName, style = MaterialTheme.typography.labelSmall,
                             color = if (checked) colors.onPrimaryContainer else colors.onSurface,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

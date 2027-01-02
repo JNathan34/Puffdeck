@@ -1,20 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Simply Sound mark from docs/images/simply-sound.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FF8751" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M33 50v8" />
-    <path android:strokeColor="#FF6069" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M40 43v22" />
-    <path android:strokeColor="#FF427F" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M47 47v14" />
-    <path android:strokeColor="#FF2B9A" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M54 34v40" />
-    <path android:strokeColor="#F15ADF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M61 41v26" />
-    <path android:strokeColor="#C782FF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M68 48v12" />
-    <path android:strokeColor="#9E83FF" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M75 51v6" />
+    android:viewportWidth="256" android:viewportHeight="256">
+    <group android:scaleX="0.65" android:scaleY="0.65"
+        android:translateX="44.8" android:translateY="44.8">
+        <path android:strokeColor="#F3F8E8" android:strokeWidth="19"
+            android:strokeLineCap="round" android:pathData="M176 78A69 69 0 1 0 176 178" />
+        <path android:fillColor="#F3F8E8" android:pathData="M117 98a7 7 0 0 0-11 6v48a7 7 0 0 0 11 6l40-24a7 7 0 0 0 0-12z" />
+    </group>
 </vector>

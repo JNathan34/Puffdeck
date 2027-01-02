@@ -3,27 +3,15 @@ package com.henriquesebastiao.downtify.feature.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.pm.ShortcutManager
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.henriquesebastiao.downtify.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Alias overrides are persisted by Android, including across in-place updates. */
 internal enum class LauncherArt(@DrawableRes val icon: Int) {
     Classic(R.mipmap.ic_launcher), Night(R.mipmap.ic_night), Frost(R.mipmap.ic_frost), Sunset(R.mipmap.ic_sunset),
-    Vinyl(R.mipmap.ic_vinyl), Pulse(R.mipmap.ic_pulse), Orbit(R.mipmap.ic_orbit), Spotify(R.mipmap.ic_spotify),
+    Rosewater(R.mipmap.ic_rosewater), Vinyl(R.mipmap.ic_vinyl), Pulse(R.mipmap.ic_pulse), Orbit(R.mipmap.ic_orbit), Spotify(R.mipmap.ic_spotify),
 }
 
 internal enum class LauncherName(@StringRes val label: Int) {
@@ -86,56 +74,17 @@ internal data class LauncherStyle(val art: LauncherArt, val title: LauncherName 
     }
 }
 
-@Composable
-internal fun FollowIcon() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var supported by remember { mutableStateOf(false) }
-    var installed by remember { mutableStateOf(false) }
-    var pinned by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch {
-            val manager = context.getSystemService(ShortcutManager::class.java) ?: return@launch
-            runCatching {
-                supported = manager.isRequestPinShortcutSupported
-                pinned = manager.pinnedShortcuts.any { it.id == LauncherShortcut.ID }
-                installed = withContext(Dispatchers.IO) { LauncherShortcut.source(context.packageManager) != null }
-            }
-        }
-    }
-    HorizontalDivider()
-    Text(stringResource(R.string.launcher_seasonal), style = MaterialTheme.typography.titleMedium)
-    Text(
-        when {
-            !supported && !pinned -> stringResource(R.string.launcher_unsupported)
-            !installed -> stringResource(R.string.launcher_needs_spotify)
-            pinned -> stringResource(R.string.launcher_following)
-            else -> stringResource(R.string.launcher_pin_hint)
-        },
-        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (installed && (supported || pinned)) {
-        FilledTonalButton(
-            onClick = {
-                busy = true
-                scope.launch {
-                    val success = withContext(Dispatchers.IO) {
-                        runCatching {
-                            if (pinned) LauncherShortcut.refresh(context) else LauncherShortcut.pin(context)
-                        }.getOrDefault(false)
-                    }
-                    message = when {
-                        !success -> context.getString(R.string.launcher_pin_failed)
-                        pinned -> context.getString(R.string.launcher_refreshed)
-                        else -> null
-                    }
-                    busy = false
-                }
-            },
-            enabled = !busy, modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (pinned) stringResource(R.string.launcher_refresh) else stringResource(R.string.launcher_pin)) }
-    }
-    message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-}
+
+// Keep existing alias component names stable across app updates.
+internal val iconThemes = linkedMapOf(
+    LauncherArt.Classic to "Original",
+    LauncherArt.Night to "Borealis",
+    LauncherArt.Orbit to "Supernova",
+    LauncherArt.Sunset to "Sunset",
+    LauncherArt.Frost to "Blue hour",
+    LauncherArt.Vinyl to "Mono",
+    LauncherArt.Pulse to "Matcha",
+    LauncherArt.Rosewater to "Rosewater",
+)
+
+internal val LauncherArt.themeName get() = iconThemes[this] ?: name

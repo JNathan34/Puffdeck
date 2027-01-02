@@ -31,6 +31,21 @@ class LauncherIconTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
+    fun packagedIconsMatchStudioAndCustomLayersStayIndependent() {
+        assertEquals(presets.keys.toList(), iconThemes.values.toList())
+        for ((art, name) in iconThemes) {
+            val look = presets.getValue(name)
+            val image = requireNotNull(context.getDrawable(art.icon)).toBitmap(288, 288)
+            assertEquals(name, (look.accent ?: 0x1ed760) or Color.BLACK, image.getPixel(144, 34))
+            assertEquals(name, (look.canvas ?: 0) or Color.BLACK, image.getPixel(144, 144))
+        }
+        val mark = customMark(0xff0000, 0x00ff00, 0x0000ff)
+        assertEquals(Color.RED, mark.getPixel(144, 34))
+        assertEquals(Color.GREEN, mark.getPixel(68, 144))
+        assertEquals(Color.BLUE, mark.getPixel(144, 144))
+    }
+
+    @Test
     fun personalPinKeepsCustomNameAndOpensMainActivityAcrossIconChanges() {
         val manager = requireNotNull(context.getSystemService(ShortcutManager::class.java))
         val name = "Moonlight"

@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.62", "App icon studio",
+        improved = "Choose a Simply Sound icon from all eight Theme Studio palettes, or colour the background, ring and play symbol yourself.",
+    ),
+    VersionEntry(
         "0.11.61", "Download progress",
         improved = "A ring around the download icon fills as songs are saved on your phone.",
     ),

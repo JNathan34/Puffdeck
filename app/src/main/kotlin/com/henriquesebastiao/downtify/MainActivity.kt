@@ -37,6 +37,8 @@ import com.henriquesebastiao.downtify.feature.settings.isDark
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import com.henriquesebastiao.downtify.feature.settings.LauncherShortcut
 import com.henriquesebastiao.downtify.feature.settings.PersonalShortcut
+import com.henriquesebastiao.downtify.feature.settings.applyTaskIcon
+import com.henriquesebastiao.downtify.feature.settings.LauncherStyle
 import com.henriquesebastiao.downtify.ui.DowntifyApp
 import com.henriquesebastiao.downtify.ui.common.LocalSwipeToQueueEnabled
 import dagger.hilt.android.AndroidEntryPoint
@@ -63,6 +65,19 @@ class MainActivity : ComponentActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { !viewModel.isReady }
+        val style = LauncherStyle.current(this)
+        val personal = runCatching { PersonalShortcut.read(this) }.getOrNull()
+        applyTaskIcon(personal?.name ?: getString(style.label), style, personal?.photo)
+        if ((android.os.Build.VERSION.SDK_INT < 31 && style != LauncherStyle.SimplySound) || personal?.photo != null) {
+            splash.setOnExitAnimationListener { screen ->
+                val view = runCatching { screen.iconView }.getOrNull() ?: return@setOnExitAnimationListener screen.remove()
+                val image = com.henriquesebastiao.downtify.feature.settings.appMark(this)
+                view.overlay.add(android.graphics.drawable.BitmapDrawable(resources, image).apply {
+                    setBounds(0, 0, view.width, view.height)
+                })
+                screen.view.animate().alpha(0f).setDuration(160).withEndAction { screen.remove() }.start()
+            }
+        }
         handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

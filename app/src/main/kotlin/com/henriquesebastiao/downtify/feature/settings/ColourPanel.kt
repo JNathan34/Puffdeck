@@ -25,7 +25,7 @@ import com.henriquesebastiao.downtify.core.data.settings.Look
 private enum class Part { Accent, Detail, Canvas, Cards }
 
 @Composable
-internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = false) {
+internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = false, icon: Boolean = false) {
     var target by rememberSaveable { mutableStateOf(Part.Accent) }
     val colors = MaterialTheme.colorScheme
     val original = LocalBaseColors.current ?: colors
@@ -34,7 +34,7 @@ internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = fal
         Part.Detail to (look.secondary?.opaque() ?: original.secondary),
         Part.Canvas to (look.canvas?.opaque() ?: original.background),
         Part.Cards to (look.cards?.opaque() ?: original.surfaceContainer),
-    )
+    ).filterKeys { !icon || it != Part.Cards }
     val change: (Int?) -> Unit = { color ->
         update(when (target) {
             Part.Accent -> look.copy(accent = color)
@@ -53,6 +53,9 @@ internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = fal
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Box(Modifier.size(23.dp).background(color, CircleShape).border(1.dp, colors.outline, CircleShape))
                 Text(when {
+                    icon && part == Part.Accent -> "Background"
+                    icon && part == Part.Detail -> "Ring"
+                    icon && part == Part.Canvas -> "Play"
                     chat && part == Part.Detail -> "Sent"
                     chat && part == Part.Cards -> "Received"
                     else -> part.name
@@ -131,13 +134,14 @@ internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = fal
                     isError = input.length != 6, modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = {
-                    change(null)
+                    if (!icon) change(null)
                     val reset = when (target) {
                         Part.Accent -> original.primary
                         Part.Detail -> original.secondary
                         Part.Canvas -> original.background
                         Part.Cards -> original.surfaceContainer
                     }.toArgb()
+                    if (icon) change(reset and 0xffffff)
                     input = hex(reset)
                     read(reset)
                 }) { Text("Auto") }

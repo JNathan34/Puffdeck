@@ -792,7 +792,7 @@ private fun appearanceRows(
         GroupedRow(
             title = stringResource(R.string.launcher_title),
             summary = if (launcher == LauncherStyle.Spotify) stringResource(launcher.label)
-                else stringResource(launcher.label) + " · " + launcher.art.name,
+                else stringResource(launcher.label) + " · " + launcher.art.themeName,
             icon = DowntifyIcons.GridView,
             action = RowAction.Click({ open(SettingsDialog.Launcher) }, DowntifyIcons.ChevronRight),
         ),

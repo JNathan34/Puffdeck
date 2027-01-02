@@ -215,6 +215,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name="${applicationId}.launcher.Rosewater"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_rosewater"
+            android:roundIcon="@mipmap/ic_rosewater"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity-alias
             android:name="${applicationId}.launcher.SimplySoundSound"
@@ -313,6 +326,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name="${applicationId}.launcher.RosewaterSound"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_rosewater"
+            android:roundIcon="@mipmap/ic_rosewater"
+            android:label="@string/launcher_sound"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <activity-alias
             android:name="${applicationId}.launcher.SimplySoundMusic"
@@ -404,6 +430,19 @@
             android:exported="true"
             android:icon="@mipmap/ic_orbit"
             android:roundIcon="@mipmap/ic_orbit"
+            android:label="@string/launcher_music"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name="${applicationId}.launcher.RosewaterMusic"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_rosewater"
+            android:roundIcon="@mipmap/ic_rosewater"
             android:label="@string/launcher_music"
             android:targetActivity=".MainActivity">
             <intent-filter>

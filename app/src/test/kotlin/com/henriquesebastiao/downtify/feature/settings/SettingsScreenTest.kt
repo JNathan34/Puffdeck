@@ -245,23 +245,22 @@ class SettingsScreenTest {
         }
         compose.onNodeWithText("Appearance").performScrollTo().performClick()
         open()
-        compose.onNodeWithText("Classic").assertIsSelected()
-        compose.onNodeWithText("Orbit").assertIsNotSelected().performClick()
-        compose.onNode(hasText("Music") and hasClickAction()).performClick()
-        capture("drawer")
-        applyAndWait("Music · Orbit")
+        compose.onNodeWithText("Original").assertIsSelected()
+        compose.onNodeWithText("Home shortcut").assertDoesNotExist()
+        compose.onNodeWithText("App drawer").assertDoesNotExist()
+        compose.onNodeWithText("Seasonal icons").assertDoesNotExist()
+        compose.onNodeWithText("Supernova").performClick()
+        compose.onNode(hasText("Music") and hasClickAction()).performScrollTo().performClick()
+        capture("icon-presets")
+        applyAndWait("Music · Supernova")
         open()
-        compose.onNodeWithText("Orbit").assertIsSelected()
-        compose.onNodeWithText("Home shortcut").performClick()
-        compose.onNodeWithText("Shortcut name").performTextReplacement("My tunes")
-        capture("shortcut")
-        compose.onNodeWithText("App drawer").performClick()
-        compose.onNodeWithText("Spotify").performClick()
-        applyAndWait("Spotify")
-        open()
-        compose.onNode(hasText("Spotify") and hasClickAction()).assertIsSelected()
+        compose.onNodeWithText("Supernova").assertIsSelected()
+        compose.onNodeWithText("Edit colours").performScrollTo().performClick()
+        compose.onNodeWithText("Ring").performScrollTo().performClick()
+        compose.onNodeWithText("Play").performClick()
+        capture("icon-editor")
         compose.onNodeWithText("Reset").performClick()
-        applyAndWait("Simply Sound · Classic")
+        applyAndWait("Simply Sound · Original")
     }
 
     @Test
@@ -284,9 +283,8 @@ class SettingsScreenTest {
         compose.setContent {
             DowntifyTheme(darkTheme = true) { LauncherStudio(LauncherStyle.SimplySound, {}, {}) }
         }
-        compose.onNodeWithText("Home shortcut").performClick()
         compose.waitUntil(8000) { compose.onAllNodes(hasText("Change picture")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Update shortcut").assertIsDisplayed()
+        compose.onNodeWithText("Apply icon and name").assertIsDisplayed()
         compose.mainClock.advanceTimeBy(700)
         System.getenv("SOUND_PREVIEWS")?.let { dir ->
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
@@ -294,8 +292,8 @@ class SettingsScreenTest {
                 image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
             }
         }
-        compose.onNodeWithText("Shortcut name").performTextReplacement("Only music")
-        compose.onNodeWithText("Update shortcut").performClick()
+        compose.onNodeWithText("App name").performTextReplacement("Only music")
+        compose.onNodeWithText("Apply icon and name").performClick()
         compose.waitUntil(8000) { PersonalShortcut.read(context)?.name == "Only music" }
         assertEquals(cropped.getPixel(144, 144), PersonalShortcut.read(context)?.photo?.getPixel(144, 144))
     }

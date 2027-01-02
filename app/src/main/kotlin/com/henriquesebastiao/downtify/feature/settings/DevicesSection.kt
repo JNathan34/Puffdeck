@@ -64,7 +64,7 @@ private fun Context.launchDeviceSettings(intent: Intent?) {
 internal fun resumeShortcut(context: Context): ShortcutInfo = ShortcutInfo.Builder(context, "simply-sound.resume")
     .setShortLabel("Resume music")
     .setActivity(LauncherStyle.current(context).component(context))
-    .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
+    .setIcon(Icon.createWithResource(context, LauncherStyle.current(context).icon))
     .setIntent(Intent(context, MainActivity::class.java).setAction(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH))
     .build()
 

@@ -197,7 +197,7 @@ private fun ReleasePanel(
                             }
                         }
                     }
-                    Image(painterResource(R.drawable.sign_in_logo), null, Modifier.size(56.dp))
+                    Image(com.henriquesebastiao.downtify.feature.settings.markPainter(), null, Modifier.size(56.dp))
                     if (installed) {
                         Icon(painterResource(DowntifyIcons.CheckCircle), null, tint = colors.primary,
                             modifier = Modifier.offset(25.dp, 22.dp).size(26.dp)
