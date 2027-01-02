@@ -151,6 +151,32 @@ class RoomsScreenTest {
         assertEquals("host", event)
     }
 
+    @Test fun startJamWaitsForTheHostThenOffersFriendsWithoutNavigation() {
+        room.value = null
+        val menu = mutableStateOf(true)
+        val starting = mutableStateOf(false)
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                if (menu.value) com.henriquesebastiao.downtify.feature.player.PlayerMenu(
+                    "Evening drive", "Sunday Harbour", true, true, true, 0,
+                    NowPlayingActions(onJam = { starting.value = true }),
+                    { menu.value = false }, {}, {}, {})
+                if (starting.value) InviteFriendsSheet(room.value, listOf(Person(3, "Jo", "friend"), Person(4, "Pete", "incoming")),
+                    room.value == null, "", {}, actions.invite, {})
+            }
+        }
+        compose.onNodeWithText("Start a jam", ignoreCase = true).performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("Starting jam…").assertExists()
+        compose.onNodeWithText("Invite").assertDoesNotExist()
+        room.value = host
+        compose.mainClock.advanceTimeBy(700)
+        compose.onNodeWithText("Invite friends").assertIsDisplayed()
+        compose.onNodeWithText("Pete").assertDoesNotExist()
+        compose.onNodeWithText("Invite").performClick()
+        assertEquals("3 false", event)
+    }
+
     @Test fun hostCanInviteAndCancelOnlyAcceptedFriendsOutsideRoom() {
         render()
         compose.onNodeWithText("Invite friends").performClick()

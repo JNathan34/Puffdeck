@@ -100,7 +100,8 @@ internal fun InviteCard(
 
 @Composable
 internal fun ColumnScope.FriendPicker(
-    room: SocialState, friends: List<Person>?, busy: Boolean, actions: RoomActions, message: String,
+    room: SocialState, friends: List<Person>?, busy: Boolean, refresh: suspend () -> Unit,
+    invite: (Int, Boolean) -> Unit, message: String,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
@@ -109,7 +110,7 @@ internal fun ColumnScope.FriendPicker(
         if (busy && friends == null) return@LaunchedEffect
         failed = false
         try {
-            actions.refresh()
+            refresh()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -147,8 +148,8 @@ internal fun ColumnScope.FriendPicker(
                             }, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (!joined) {
-                            if (invited) TextButton({ actions.invite(person.id, true) }, enabled = !busy) { Text("Cancel") }
-                            else Button({ actions.invite(person.id, false) }, enabled = !busy) { Text("Invite") }
+                            if (invited) TextButton({ invite(person.id, true) }, enabled = !busy) { Text("Cancel") }
+                            else Button({ invite(person.id, false) }, enabled = !busy) { Text("Invite") }
                         }
                     }
                 }

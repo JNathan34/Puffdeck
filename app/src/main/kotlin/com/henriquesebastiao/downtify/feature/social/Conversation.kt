@@ -9,8 +9,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyDarkColors
-import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyLightColors
+import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.ui.common.formatDate
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -69,6 +68,7 @@ internal fun Conversation(
     invitation: RoomInvitation? = null, inviteBusy: Boolean = false, inviteError: String = "", inRoom: Boolean = false,
     join: (String) -> Unit = {}, decline: (String) -> Unit = {},
     presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
+    playlists: List<Playlist> = emptyList(), refreshLibrary: suspend () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -89,6 +89,23 @@ internal fun Conversation(
     var error by remember { mutableStateOf("") }
     var draft by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
+    var customizing by remember { mutableStateOf(false) }
+    var theme by remember(peer) { mutableStateOf(ChatColour.Default) }
+    var savingStyle by remember { mutableStateOf(false) }
+    val covered by rememberUpdatedState(LocalChatCovered.current)
+    val tint = theme.tint()
+    val playlistIndex = remember(playlists) { playlists.associateBy { it.name } }
+    val server = LocalShareServer.current
+    val missing = remember(history, server, playlistIndex) {
+        history.orEmpty().firstOrNull { entry ->
+            entry.kind == "text" && sharedCollection(entry.body, server)?.let { it.playlist && it.id !in playlistIndex } == true
+        }?.id
+    }
+    LaunchedEffect(missing) {
+        if (missing != null) try { refreshLibrary() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Keep the message and its link usable offline. */ }
+    }
     var songs by remember { mutableStateOf(false) }
     var attachment by remember { mutableStateOf<Uri?>(null) }
     var unsend by remember { mutableStateOf<ChatMessage?>(null) }
@@ -101,6 +118,7 @@ internal fun Conversation(
         val before = if (older) previous.lastOrNull()?.id ?: 0L else 0L
         try {
             val result = api.command(SocialCommand("messages", peer = peer, before = before, manualRead = true))
+            if (!older && !savingStyle) result.chatStyle?.let { theme = ChatColour.parse(it) }
             val tail = if (!older && result.more) previous.filter { it.id < result.messages.last().id } else emptyList()
             history = if (older) previous + result.messages else result.messages + tail
             if (tail.isEmpty()) more = result.more
@@ -118,11 +136,27 @@ internal fun Conversation(
             } else offline = true
         }
     }
+    // Receipt is separate from visibility. A delivered message may still be below the viewport.
+    val received = history?.firstOrNull { !it.mine && it.status == "sent" }?.id
+    LaunchedEffect(peer, received) {
+        if (received == null) return@LaunchedEffect
+        while (true) {
+            try {
+                api.command(SocialCommand("delivered", receipts = listOf(received)))
+                break
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                if (e is HttpException && e.code() in 400..499) break
+                delay(5000)
+            }
+        }
+    }
     LaunchedEffect(lifecycle, peer) {
         var acknowledged = 0L
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             snapshotFlow {
-                if (songs || menu || attachment != null || viewing != null || unsend != null) return@snapshotFlow null
+                if (covered || customizing || songs || menu || attachment != null || viewing != null || unsend != null) return@snapshotFlow null
                 val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet()
                 history?.firstOrNull { !it.mine && it.id in visible && it.status != "seen" }?.id
             }.collectLatest { key ->
@@ -183,11 +217,29 @@ internal fun Conversation(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(person.name, person.avatar, 42.dp)
                 Identity(person.name, person.handle.asHandle(), presence)
-                Icon(painterResource(DowntifyIcons.ChevronRight), null)
+            }
+            ChatColourMenu(theme, customizing, !savingStyle, { customizing = it }) { choice ->
+                scope.launch {
+                    savingStyle = true
+                    error = ""
+                    try {
+                        mutex.withLock {
+                            val result = api.command(SocialCommand("chat_style", peer = peer, text = choice.key))
+                            check(result.chatStyle == choice.key)
+                            theme = choice
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        error = "Couldn’t save chat colour. Try again."
+                    } finally { savingStyle = false }
+                }
             }
         }
     }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
+        Column(Modifier.fillMaxSize().padding(insets)
+            .background(if (theme == ChatColour.Default) Color.Transparent else tint.copy(alpha = .065f))
+            .navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
             if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
             if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (history?.isEmpty() == true && error.isEmpty() && invitation == null) {
@@ -218,7 +270,8 @@ internal fun Conversation(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
                         Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
-                            first = divider != null || older?.mine != entry.mine)
+                            first = divider != null || older?.mine != entry.mine, theme = theme,
+                            playlists = playlistIndex, tracks = byId)
                     }
                 }
                 if (more) item {
@@ -342,6 +395,8 @@ private fun RowScope.AttachmentOption(icon: Int, label: String, tint: Color, cli
 internal fun Bubble(
     entry: ChatMessage, api: PuffdeckApi, track: Track?, play: (Track) -> Unit,
     view: () -> Unit, remove: () -> Unit, first: Boolean = true,
+    theme: ChatColour = ChatColour.Default, playlists: Map<String, Playlist> = emptyMap(),
+    tracks: Map<String, Track> = emptyMap(),
 ) {
     val scheme = MaterialTheme.colorScheme
     val mine = entry.mine
@@ -366,7 +421,11 @@ internal fun Bubble(
     val stamp = remember(entry.time, clock) { clock.format(Date(entry.time)) }
     val plain = entry.kind == "text" && look == null && shared == null
     val corner = 13.dp
-    val fill = if (mine) scheme.primaryContainer else scheme.surfaceContainerHigh
+    val fill = when {
+        !mine -> scheme.surfaceContainerHigh
+        theme == ChatColour.Default -> scheme.primaryContainer
+        else -> theme.bubble
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Surface(shape = RoundedCornerShape(if (!mine && first) 3.dp else corner,
             if (mine && first) 3.dp else corner, corner, corner),
@@ -398,21 +457,9 @@ internal fun Bubble(
                             Icon(painterResource(DowntifyIcons.Copy), null)
                         }
                     } else if (shared != null) {
-                        Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(painterResource(if (shared.playlist) DowntifyIcons.Playlist else DowntifyIcons.Album), null)
-                            Identity(entry.body.substringBefore('\n').takeUnless { it == entry.body } ?: shared.id,
-                                if (shared.playlist) "Open playlist" else "Open album")
-                            Icon(painterResource(DowntifyIcons.ChevronRight), null)
-                        }
+                        SharedCollectionCard(shared, entry.body, playlists[shared.id], tracks)
                     }
-                    "song" -> Row(Modifier.width(220.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (track?.hasCover == true) Artwork(LocalCoverUrls.current.track(track.id), null, Modifier.size(42.dp), shape = RoundedCornerShape(9.dp))
-                        else Icon(painterResource(DowntifyIcons.Song), null)
-                        Identity(track?.displayTitle ?: "Song unavailable", track?.displayArtist ?: "Outside your library")
-                        if (track != null) Icon(painterResource(DowntifyIcons.Play), "Play song")
-                    }
+                    "song" -> SharedSongCard(track)
                     "video" -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(DowntifyIcons.Play), null)
                         Text("Play video", Modifier.padding(8.dp))
@@ -468,9 +515,11 @@ private fun MessageStamp(time: String, status: String?, modifier: Modifier = Mod
 private fun Receipt(status: String) {
     val seen = status == "seen"
     val label = if (seen) "Seen" else if (status == "delivered") "Delivered" else "Sent"
-    val ink = if (seen) {
-        if (MaterialTheme.colorScheme.primaryContainer.luminance() > .18f) DowntifyLightColors.primary else DowntifyDarkColors.primary
-    } else LocalContentColor.current.copy(alpha = .7f)
+    val ink = when {
+        !seen -> LocalContentColor.current.copy(alpha = .7f)
+        LocalContentColor.current.luminance() < .4f -> Color(0xFF008D45)
+        else -> Color(0xFF45F28E)
+    }
     androidx.compose.foundation.Canvas(Modifier.size(17.dp, 12.dp).semantics { contentDescription = label }) {
         val scale = size.width / 20
         fun line(x: Float, y: Float, endX: Float, endY: Float) {

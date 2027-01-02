@@ -55,6 +55,11 @@ class LibraryScreenTest {
         state = state.copy(layout = com.henriquesebastiao.downtify.core.data.settings.LibraryLayout.Grid,
             playlists = listOf(PlaylistItem(playlist.copy(importProgress = playlist.importProgress!!.copy(downloaded = 383)), null)))
         compose.onNodeWithText("383 / 871 downloaded").assertIsDisplayed()
+        val complete = playlist.copy(trackIds = List(145) { it.toString() },
+            importProgress = com.henriquesebastiao.downtify.core.model.PlaylistImport(145, 145, true))
+        state = state.copy(playlists = listOf(PlaylistItem(complete, null)))
+        compose.onNodeWithText("145 songs").assertIsDisplayed()
+        compose.onNodeWithText("145 / 145 downloaded").assertDoesNotExist()
     }
 
     private fun songsState() = LibraryUiState(

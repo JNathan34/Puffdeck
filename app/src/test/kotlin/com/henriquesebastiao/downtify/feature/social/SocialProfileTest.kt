@@ -393,6 +393,10 @@ class SocialProfileTest {
             override suspend fun account() = error("Unexpected account lookup")
             override suspend fun saveAccount(fields: Map<String, String>) = error("Unexpected account update")
             override suspend fun command(request: SocialCommand): SocialState {
+                if (request.action == "delivered") {
+                    assertEquals(listOf(3L), request.receipts)
+                    return SocialState()
+                }
                 assertEquals(2, request.peer)
                 if (request.action == "message") {
                     messages = listOf(ChatMessage(4, true, "text", request.text, 1798790520000)) + messages

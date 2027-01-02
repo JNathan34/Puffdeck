@@ -40,7 +40,8 @@ internal fun LibraryRefresh(
 
 @Composable
 internal fun playlistCount(playlist: Playlist, compact: Boolean = false): String {
-    val progress = playlist.importProgress ?: return songsCount(playlist.trackIds.size)
+    val progress = playlist.importProgress?.takeIf { it.downloaded < it.total }
+        ?: return songsCount(playlist.trackIds.size)
     return stringResource(
         if (compact) R.string.playlist_progress_short else R.string.playlist_progress,
         progress.downloaded, progress.total,

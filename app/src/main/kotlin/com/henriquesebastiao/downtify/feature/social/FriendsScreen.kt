@@ -78,6 +78,7 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
     if (person != null) {
         key(person.id) {
             val api = remember { model.friendApi() }
+            val playlists by model.playlists.collectAsStateWithLifecycle()
             LifecycleResumeEffect(person.id) {
                 model.reading(person.id)
                 onPauseOrDispose { model.reading(0) }
@@ -85,6 +86,7 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
             val invitation = model.invitations.firstOrNull { it.sender.id == person.id }
             var attempted by remember { mutableStateOf(false) }
             Conversation(person, api, library?.tracks.orEmpty(), model::play, { open(person.id) }, ::close,
+                playlists = playlists, refreshLibrary = model::refreshSharedCollections,
                 presence = model.presence[person.id],
                 invitation = invitation, inviteBusy = model.busy, inRoom = model.room != null,
                 inviteError = if (attempted && model.room == null) model.roomMessage else "",

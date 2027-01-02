@@ -28,6 +28,7 @@ import com.henriquesebastiao.downtify.feature.player.LyricsState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.model.RemotePlaylist
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,6 +82,7 @@ data class SearchUiState(
     val isPlaying: Boolean = false,
     val isLink: Boolean = false,
     val server: ServerResults = ServerResults.Idle,
+    val playlistResults: ServerResult<List<RemotePlaylist>>? = ServerResult.Ok(emptyList()),
     val artistResults: ServerResult<List<RemoteArtist>>? = ServerResult.Ok(emptyList()),
     /** The server's download queue, by song id. */
     val jobs: Map<String, ServerJob> = emptyMap(),
@@ -141,7 +143,28 @@ class SearchViewModel @Inject constructor(
     private val retries = MutableStateFlow(0)
     private val terms = combine(query.map { it.trim() }.distinctUntilChanged(), retries) { q, _ -> q }
 
-    private val server = terms.flatMapLatest { q -> serverResults(q).map { q to it } }
+    private val server = combine(terms, filter.map { it == SearchFilter.Playlists.name }.distinctUntilChanged()) { q, onlyLists ->
+        q to onlyLists
+    }.flatMapLatest { (q, onlyLists) ->
+        flow {
+            if (onlyLists && !CatalogLinks.isLink(q)) emit(q to ServerResults.Idle)
+            else serverResults(q).collect { emit(q to it) }
+        }
+    }
+
+    private val playlistResults = combine(terms, filter.map {
+        it == SearchFilter.Playlists.name || it == SearchFilter.All.name
+    }.distinctUntilChanged()) { q, visible -> if (visible) q else "" }.flatMapLatest { q ->
+        flow<Pair<String, ServerResult<List<RemotePlaylist>>?>> {
+            if (q.length < MIN_SERVER_QUERY || CatalogLinks.isLink(q)) {
+                emit(q to ServerResult.Ok(emptyList()))
+            } else {
+                emit(q to null)
+                delay(SERVER_DEBOUNCE_MS)
+                emit(q to catalog.playlists(q))
+            }
+        }
+    }
 
     private val artistResults = terms.flatMapLatest { q ->
         flow<Pair<String, ServerResult<List<RemoteArtist>>?>> {
@@ -186,10 +209,11 @@ class SearchViewModel @Inject constructor(
         RemoteState(jobs, albums, playing.streamVideoId, lookup, playing.trackId, playing.isPlaying, liked)
     }
 
-    private val matches = combine(local, server, artistResults) { local, server, artists ->
+    private val matches = combine(local, server, artistResults, playlistResults) { local, server, artists, lists ->
         val q = local.query.trim()
         local.copy(
             server = if (q == server.first) server.second.excludingSaved(local.library) else ServerResults.Idle,
+            playlistResults = lists.second.takeIf { q == lists.first },
             artistResults = artists.second.takeIf { q == artists.first },
         )
     }.flowOn(Dispatchers.Default)
@@ -287,7 +311,7 @@ class SearchViewModel @Inject constructor(
             .take(limit(SearchFilter.Albums, ALL_SECTION)).toList()
         val artists = snapshot.artists.asSequence().filter { TextSearch.matches(q, it.name) }
             .take(limit(SearchFilter.Artists, ALL_SECTION)).toList()
-        val lists = playlists.asSequence().filter { !it.liked && TextSearch.matches(q, it.name) }
+        val lists = playlists.asSequence().filter { !it.liked && TextSearch.matches(q, it.title, it.name) }
             .take(limit(SearchFilter.Playlists, ALL_SECTION)).toList()
         val songs = snapshot.tracks.asSequence().filter { TextSearch.matches(q, it.displayTitle, it.artist, it.album) }
             .take(limit(SearchFilter.Songs, ALL_SONGS)).toList()
@@ -365,6 +389,29 @@ class SearchActionsViewModel @Inject constructor(
 
     fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
 
+    fun downloadPlaylist(list: RemotePlaylist) {
+        if (list.url in submitting.value) return
+        submitting.value += list.url
+        viewModelScope.launch {
+            try {
+                when (val found = catalog.resolve(list.url)) {
+                    is ServerResult.Ok -> {
+                        val link = found.value
+                        if (link.kind != LinkKind.Playlist || link.tracks.isEmpty()) {
+                            messageChannel.send(SearchMessage.RequestFailed)
+                        } else {
+                            queueLink(link)
+                        }
+                    }
+                    ServerResult.Unreachable -> messageChannel.send(SearchMessage.Unreachable)
+                    is ServerResult.Failed -> messageChannel.send(SearchMessage.RequestFailed)
+                }
+            } finally {
+                submitting.value -= list.url
+            }
+        }
+    }
+
     fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) { catalog.downloadAlbum(album) }
 
     fun downloadRelease(album: RemoteAlbum, missing: List<RemoteSong>) {
@@ -380,18 +427,28 @@ class SearchActionsViewModel @Inject constructor(
     }
 
     /** Everything a pasted link points at; a playlist stays a playlist on the server. */
-    fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
-        catalog.download(link.tracks, playlistUrl = link.url.takeIf { link.kind == LinkKind.Playlist })
+    fun downloadLink(link: ResolvedLink) {
+        if (link.url in submitting.value) return
+        submitting.value += link.url
+        viewModelScope.launch {
+            try { queueLink(link) } finally { submitting.value -= link.url }
+        }
+    }
+
+    private suspend fun queueLink(link: ResolvedLink) {
+        val result = catalog.download(link.tracks, playlistUrl = link.url.takeIf { link.kind == LinkKind.Playlist })
+        report(link.name, link.tracks.size, result)
     }
 
     private fun request(title: String, count: Int, block: suspend () -> ServerResult<Unit>) {
-        viewModelScope.launch {
-            val message = when (val result = block()) {
-                is ServerResult.Ok -> SearchMessage.Queued(title, count)
-                ServerResult.Unreachable -> SearchMessage.Unreachable
-                is ServerResult.Failed -> SearchMessage.RequestFailed
-            }
-            messageChannel.send(message)
-        }
+        viewModelScope.launch { report(title, count, block()) }
+    }
+
+    private suspend fun report(title: String, count: Int, result: ServerResult<Unit>) {
+        messageChannel.send(when (result) {
+            is ServerResult.Ok -> SearchMessage.Queued(title, count)
+            ServerResult.Unreachable -> SearchMessage.Unreachable
+            is ServerResult.Failed -> SearchMessage.RequestFailed
+        })
     }
 }

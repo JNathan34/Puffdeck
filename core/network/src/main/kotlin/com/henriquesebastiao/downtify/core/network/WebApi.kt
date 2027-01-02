@@ -42,6 +42,9 @@ interface WebApi {
     @retrofit2.http.Headers("Cache-Control: no-cache")
     suspend fun playlistBatches(): PlaylistBatchesDto
 
+    @GET("api/finder/playlists")
+    suspend fun searchPlaylists(@Query("query") query: String): JsonArray
+
     @GET("api/finder/search")
     suspend fun findArtists(@Query("query") query: String, @Query("limit") limit: Int): JsonObject
 

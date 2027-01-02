@@ -30,6 +30,76 @@ class ChatBubbleTest {
     @get:Rule val compose = createComposeRule()
     private val api = mockk<PuffdeckApi>()
 
+    @Test fun sharedPlaylistUsesTheLibraryTitleArtworkAndOpensTheCorrectList() {
+        val server = "https://music.test"
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val root = java.io.File(context.cacheDir, "covers")
+        val photo = java.io.File(root, "api/v1/playlists/cover")
+        photo.parentFile!!.mkdirs()
+        context.resources.openRawResource(com.henriquesebastiao.downtify.R.drawable.espresso_preview).use { image ->
+            photo.outputStream().use { image.copyTo(it) }
+        }
+        val covers = com.henriquesebastiao.downtify.ui.common.CoverUrls(android.net.Uri.fromFile(root).toString())
+        val tracks = com.henriquesebastiao.downtify.ui.common.PreviewData.tracks.take(6)
+        val list = com.henriquesebastiao.downtify.core.model.Playlist(
+            "Best Hits 2027", false, "photo:1", tracks.map { it.id })
+        val message = ChatMessage(9, false, "text", "Best Hits 2027\n" +
+            server + "/library/playlist?name=Best%20Hits%202027", 0)
+        var opened = ""
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                CompositionLocalProvider(
+                    com.henriquesebastiao.downtify.ui.common.LocalCoverUrls provides covers,
+                    com.henriquesebastiao.downtify.feature.share.LocalShareServer provides server,
+                    com.henriquesebastiao.downtify.feature.share.LocalOpenCollection provides { opened = it.id }
+                ) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Bubble(message, api, null, {}, {}, {}, playlists = mapOf(list.name to list),
+                            tracks = tracks.associateBy { it.id })
+                        Bubble(ChatMessage(10, true, "song", tracks[0].id, 0, "seen"), api,
+                            tracks[0], {}, {}, {}, theme = ChatColour.Violet)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Best Hits 2027 cover", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("6 songs").assertIsDisplayed()
+        compose.waitUntil(timeoutMillis = 8000) {
+            compose.mainClock.advanceTimeBy(150)
+            val image = compose.onNodeWithContentDescription("Best Hits 2027 cover", useUnmergedTree = true)
+                .captureToImage().asAndroidBitmap()
+            val colours = (1..8).flatMap { x ->
+                (1..8).map { y -> image.getPixel(image.width * x / 9, image.height * y / 9) }
+            }
+            colours.distinct().size > 30
+        }
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Best Hits 2027").performClick()
+        assertEquals(list.name, opened)
+        compose.onNodeWithContentDescription("Seen", useUnmergedTree = true).assertIsDisplayed()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "cards.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
+    @Test fun colourMenuSelectsAndCloses() {
+        val menu = androidx.compose.runtime.mutableStateOf(false)
+        var choice = ChatColour.Default
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                ChatColourMenu(choice, menu.value, true, { menu.value = it }) { choice = it }
+            }
+        }
+        compose.onNodeWithContentDescription("Customise chat").performClick()
+        compose.onNodeWithText("Violet").performClick()
+        assertEquals(ChatColour.Violet, choice)
+        assertFalse(menu.value)
+    }
+
     @Test fun darkConversation() = conversation(true)
     @Test fun lightConversation() = conversation(false)
 

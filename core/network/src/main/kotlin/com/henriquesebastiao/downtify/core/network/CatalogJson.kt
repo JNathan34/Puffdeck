@@ -25,6 +25,15 @@ import kotlinx.serialization.json.put
  * oddly-typed field becomes a default, never an error.
  */
 object CatalogJson {
+    fun playlists(array: JsonArray) = array.mapNotNull { item ->
+        val obj = item as? JsonObject ?: return@mapNotNull null
+        val id = obj.string("id").takeIf { it.matches(Regex("[0-9]+")) } ?: return@mapNotNull null
+        val count = (obj["count"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it > 0 }
+            ?: return@mapNotNull null
+        val title = obj.string("title").trim().ifBlank { return@mapNotNull null }
+        com.henriquesebastiao.downtify.core.model.RemotePlaylist(id, title, obj.string("creator"), count, obj.string("cover"))
+    }.distinctBy { it.id }
+
 
     private fun JsonObject.rows(key: String) = this[key] as? JsonArray ?: JsonArray(emptyList())
 

@@ -22,6 +22,23 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h914dp")
 @RunWith(AndroidJUnit4::class)
 class SearchServerTest {
+    @Test fun playlistsTabShowsPublicResultsAlongsideLocalPlaylists() {
+        val list = com.henriquesebastiao.downtify.core.model.RemotePlaylist("456", "Top Songs 2026", "Morgan", 100, "")
+        var opened = ""
+        var requested = ""
+        show(SearchUiState(query = "top songs", filter = SearchFilter.Playlists,
+            results = SearchResults(playlists = listOf(
+                com.henriquesebastiao.downtify.core.model.Playlist("My Top Songs", false, "", emptyList()))),
+            playlistResults = com.henriquesebastiao.downtify.core.data.ServerResult.Ok(listOf(list))),
+            RemoteActions(onPreviewPlaylist = { opened = it }, onDownloadPlaylist = { requested = it.url }))
+        compose.onNodeWithText("My Top Songs").assertExists()
+        compose.onNodeWithText("Not in your library yet").assertExists()
+        compose.onNodeWithText("Top Songs 2026").performClick()
+        assertEquals("https://www.deezer.com/playlist/456", opened)
+        compose.onNodeWithContentDescription("Download playlist Top Songs 2026").performClick()
+        assertEquals(opened, requested)
+    }
+
     @Test fun allLocalPlaylistOffersOriginalAudioInsteadOfAnEmptyQueue() {
         val link = ResolvedLink(
             "https://open.spotify.com/playlist/abc", LinkKind.Playlist, "Demos", "", "", "",

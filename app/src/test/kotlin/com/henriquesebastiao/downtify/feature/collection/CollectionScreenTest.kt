@@ -76,7 +76,7 @@ class CollectionScreenTest {
         show(CollectionUiState(loading = false, kind = CollectionKind.Playlist, title = list.name,
             playlist = list, tracks = tracks), onRefresh = { pulls++ })
         compose.onNodeWithText("382 of 871 downloaded").assertIsDisplayed()
-        compose.onNodeWithText("Downloading").assertIsDisplayed()
+        compose.onNodeWithText("Downloading").assertDoesNotExist()
         System.getenv("SOUND_PREVIEWS")?.let { dir ->
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
             java.io.File(dir, "playlist-progress.png").outputStream().use {
@@ -86,6 +86,16 @@ class CollectionScreenTest {
         compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
         compose.waitForIdle()
         assertEquals(1, pulls)
+    }
+
+    @Test fun completedImportHasNoProgressOrCompletionBadge() {
+        val tracks = List(145) { album.tracks.first().copy(id = "saved-" + it) }
+        val list = Playlist("Night Mix", false, "", tracks.map { it.id },
+            importProgress = PlaylistImport(145, 145, false))
+        show(CollectionUiState(loading = false, kind = CollectionKind.Playlist, title = list.name,
+            playlist = list, tracks = tracks))
+        compose.onNodeWithText("145 songs", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("145 of 145 downloaded").assertDoesNotExist()
     }
 
     @Test

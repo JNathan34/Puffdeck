@@ -50,11 +50,13 @@ class SocialViewModel @Inject constructor(
     private val alerts: SocialAlerts,
     private val history: ListeningHistory,
     private val accounts: AccountSync,
-    repository: LibraryRepository,
+    private val repository: LibraryRepository,
     recent: RecentsRepository,
     private val player: PlayerController,
 ) : ViewModel() {
     val library = repository.library
+    val playlists = repository.playlists
+    internal suspend fun refreshSharedCollections() { repository.sync() }
     val recents = recent.recents(24).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val playback = player.state
     var mine by mutableStateOf<SocialProfile?>(null)

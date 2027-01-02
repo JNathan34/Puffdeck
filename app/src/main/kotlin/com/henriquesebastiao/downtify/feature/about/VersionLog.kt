@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.34", "Playlists and friends",
+        improved = "Find public playlists in Search. See cover art on shared music, choose colours for each chat and invite friends when starting a jam. Finished playlists show a simple song count.",
+    ),
+    VersionEntry(
         "0.11.33", "Your AI DJ",
         improved = "Tap the mic to dictate a message, then edit it before sending. The player sits above the chat bar. Name your DJ in Settings → AI.",
     ),

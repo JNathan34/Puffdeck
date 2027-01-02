@@ -157,4 +157,5 @@ data class SocialState(
     val playing: Boolean = false,
     val queue: List<String> = emptyList(),
     val pending: List<SharedSong> = emptyList(),
+    val chatStyle: String? = null,
 )

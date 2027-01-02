@@ -85,28 +85,48 @@ internal fun RoomPanels(
                 dismissButton = { TextButton(close) { Text("Cancel") } },
             )
         }
-        else -> PuffSheet(close) {
+        RoomPanel.Invite -> InviteFriendsSheet(room, friends, busy, message, actions.refresh, actions.invite, close)
+        RoomPanel.Listeners -> PuffSheet(close) {
             Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
-                Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(when (panel) {
-                        RoomPanel.Invite -> "Invite friends"
-                        else -> "Listeners · " + room.members.size
-                    }, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    IconButton(close) { Icon(painterResource(DowntifyIcons.Close), "Close") }
-                }
-                when (panel) {
-                    RoomPanel.Invite -> FriendPicker(room, friends, busy, actions, message)
-                    RoomPanel.Listeners -> LazyColumn {
-                        items(room.members, key = { it.id }) { person ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RoomAvatar(person, 42.dp)
-                                Text(person.name, Modifier.weight(1f).padding(horizontal = 14.dp), maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                                if (person.state == "host") Text("Host", color = MaterialTheme.colorScheme.primary)
-                            }
+                PanelHeading("Listeners · " + room.members.size, close)
+                LazyColumn {
+                    items(room.members, key = { it.id }) { person ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RoomAvatar(person, 42.dp)
+                            Text(person.name, Modifier.weight(1f).padding(horizontal = 14.dp), maxLines = 2,
+                                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                            if (person.state == "host") Text("Host", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelHeading(title: String, close: () -> Unit) {
+    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        IconButton(close) { Icon(painterResource(DowntifyIcons.Close), "Close") }
+    }
+}
+
+@Composable
+internal fun InviteFriendsSheet(
+    room: SocialState?, friends: List<Person>?, busy: Boolean, message: String,
+    refresh: suspend () -> Unit, invite: (Int, Boolean) -> Unit, close: () -> Unit,
+) {
+    PuffSheet(close) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(horizontal = 18.dp).padding(bottom = 16.dp)) {
+            PanelHeading(if (room != null) "Invite friends" else if (busy) "Starting jam…" else "Jam unavailable", close)
+            when {
+                room != null -> FriendPicker(room, friends, busy, refresh, invite, message)
+                busy -> Box(Modifier.fillMaxWidth().height(100.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(28.dp))
+                }
+                else -> Text(message.ifBlank { "Couldn’t start a jam. Please try again." },
+                    Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.error)
             }
         }
     }

@@ -274,12 +274,15 @@ private fun MainShell(main: MainViewModel) {
                     if (hasMedia) {
                         NowPlayingOverlay(
                             expansion = expansion,
+                            rooms = listeners,
                             player = player,
                             onOpen = { scope.launch { expansion.expand() } },
                             onClose = { scope.launch { expansion.collapse() } },
                             onNavigate = { route ->
-                                scope.launch { expansion.collapse() }
-                                navController.navigate(route) { launchSingleTop = true }
+                                scope.launch {
+                                    expansion.collapse()
+                                    navController.navigate(route) { launchSingleTop = true }
+                                }
                             },
                         )
                     }
@@ -389,7 +392,9 @@ private fun AppNavHost(
             )
         }
         composable<FriendsRoute> {
-            CompositionLocalProvider(LocalOpenCollection provides { item ->
+            CompositionLocalProvider(
+                com.henriquesebastiao.downtify.feature.social.LocalChatCovered provides expansion.showing,
+                LocalOpenCollection provides { item ->
                 if (item.playlist) toPlaylist(item.id) else toAlbum(item.id)
             }) {
                 SocialScreen(DrawerDestination.Friends, social, navController::popBackStack,
@@ -536,6 +541,7 @@ private fun MiniPlayerHost(player: PlayerViewModel, expansion: PlayerExpansion, 
 @Composable
 private fun NowPlayingOverlay(
     expansion: PlayerExpansion,
+    rooms: SocialViewModel,
     player: PlayerViewModel,
     onOpen: () -> Unit,
     onClose: () -> Unit,
@@ -579,8 +585,18 @@ private fun NowPlayingOverlay(
         }
     }
 
-    val rooms: SocialViewModel = hiltViewModel()
+    var inviteToJam by rememberSaveable { mutableStateOf(false) }
     val inJam = rooms.room != null
+    if (inviteToJam && open) {
+        com.henriquesebastiao.downtify.feature.social.InviteFriendsSheet(
+            rooms.room, rooms.friends?.people, rooms.busy, rooms.roomMessage,
+            rooms::refreshThreads, rooms::inviteFriend,
+        ) {
+            inviteToJam = false
+            rooms.clearRoomMessage()
+        }
+    }
+    LaunchedEffect(open) { if (!open) inviteToJam = false }
     val controls = remember(player, onClose, onNavigate, inJam) {
         NowPlayingActions(
             onSleepTimer = player.sleepTimer::setSeconds,
@@ -592,8 +608,12 @@ private fun NowPlayingOverlay(
             onCycleMode = player::cycleMode,
             inJam = inJam,
             onJam = {
-                if (rooms.room == null) rooms.startRoom()
-                onNavigate(RoomsRoute)
+                if (rooms.room == null) {
+                    if (!rooms.busy) {
+                        rooms.startRoom()
+                        inviteToJam = true
+                    }
+                } else onNavigate(RoomsRoute)
             },
             onToggleLike = player::toggleLike,
             onDownloadStream = player::downloadStream,

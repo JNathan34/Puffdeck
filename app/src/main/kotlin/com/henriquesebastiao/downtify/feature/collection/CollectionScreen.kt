@@ -37,11 +37,9 @@ import com.henriquesebastiao.downtify.ui.common.mosaicIds
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LinearProgressIndicator
 import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
 import com.henriquesebastiao.downtify.ui.common.WatchPlaylistImports
-import com.henriquesebastiao.downtify.ui.common.playlistCount
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -333,30 +331,6 @@ private fun Header(
                 )
             }
             Details(state)
-            state.playlist?.takeIf { it.importProgress != null }?.let { playlist ->
-                val progress = checkNotNull(playlist.importProgress)
-                val label = when {
-                    progress.active -> R.string.playlist_import_active
-                    progress.downloaded < progress.total -> R.string.playlist_import_idle
-                    else -> R.string.playlist_import_done
-                }
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(playlistCount(playlist), style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onPrimaryContainer, modifier = Modifier.padding(end = 8.dp))
-                    Text(stringResource(label), style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onPrimaryContainer.copy(alpha = 0.8f))
-                }
-                LinearProgressIndicator(
-                    progress = { progress.fraction },
-                    modifier = Modifier.fillMaxWidth().height(4.dp),
-                    color = scheme.onPrimaryContainer,
-                    trackColor = scheme.onPrimaryContainer.copy(alpha = 0.16f),
-                    drawStopIndicator = {},
-                )
-            }
         }
         Actions(state, title, onPlayOrPause, onCycleMode, onToggleOffline, onShare)
     }
@@ -381,8 +355,8 @@ private fun Details(state: CollectionUiState) {
     val duration = if (minutes >= 60) {
         "${minutes / 60} h " + stringResource(R.string.minutes_short, minutes % 60)
     } else stringResource(R.string.minutes_short, minutes)
-    val count = if (state.playlist?.importProgress?.let { it.downloaded != state.tracks.size } == true) {
-        stringResource(R.string.playlist_playable, state.tracks.size)
+    val count = if (state.playlist?.importProgress?.let { it.downloaded < it.total } == true) {
+        com.henriquesebastiao.downtify.ui.common.playlistCount(checkNotNull(state.playlist))
     } else songsCount(state.tracks.size)
     val labels = listOf(state.year, count, duration).filter { it.isNotBlank() }
     FlowRow(

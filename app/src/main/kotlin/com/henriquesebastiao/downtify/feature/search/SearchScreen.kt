@@ -4,6 +4,9 @@ import com.henriquesebastiao.downtify.ui.ScreenSnackbarHost
 import com.henriquesebastiao.downtify.ui.navigation.drawerSwipe
 import com.henriquesebastiao.downtify.ui.rememberAppSnackbar
 import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.ServerResult
 import com.henriquesebastiao.downtify.core.model.RemoteArtist
+import com.henriquesebastiao.downtify.core.model.RemotePlaylist
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PageHeader
@@ -141,6 +145,8 @@ fun SearchRoute(
         onDownloadAlbum = actions::downloadAlbum,
         onDownloadTracks = actions::downloadRelease,
         onDownloadLink = actions::downloadLink,
+        onDownloadPlaylist = actions::downloadPlaylist,
+        onPreviewPlaylist = viewModel::onQueryChange,
         onPlayLink = actions::playLink,
         onToggleLike = actions::toggleLike,
         onShowLyrics = viewModel::showLyrics,
@@ -176,6 +182,8 @@ data class RemoteActions(
     val onDownload: (RemoteSong) -> Unit = {},
     val onDownloadAlbum: (RemoteAlbum) -> Unit = {},
     val onDownloadTracks: (RemoteAlbum, List<RemoteSong>) -> Unit = { _, _ -> },
+    val onDownloadPlaylist: (RemotePlaylist) -> Unit = {},
+    val onPreviewPlaylist: (String) -> Unit = {},
     val onDownloadLink: (ResolvedLink) -> Unit = {},
     val onPlayLink: (ResolvedLink) -> Unit = {},
     val onToggleLike: (Track) -> Unit = {},
@@ -296,7 +304,7 @@ private fun Results(
 ) {
     val covers = LocalCoverUrls.current
     val results = state.results
-    val showServer = state.isLink || state.filter != SearchFilter.Playlists
+    val showServer = state.isLink || query.trim().length >= 2 || state.filter != SearchFilter.Playlists
     val artists = (state.artistResults as? ServerResult.Ok)?.value.orEmpty()
     val profiles = results.profileMatches(artists)
     when {
@@ -359,7 +367,7 @@ private fun Results(
                 CoverItem(
                     compact = true,
                     modifier = Modifier.padding(horizontal = Spacing.screen),
-                    title = playlist.name,
+                    title = playlist.title,
                     subtitle = stringResource(
                         R.string.album_subtitle,
                         stringResource(R.string.search_kind_playlist),
@@ -406,9 +414,25 @@ private fun LazyListScope.serverSection(
     val showSongs = state.filter == SearchFilter.All || state.filter == SearchFilter.Songs
     val showAlbums = state.filter == SearchFilter.All || state.filter == SearchFilter.Albums
     val showArtists = !state.isLink && (state.filter == SearchFilter.All || state.filter == SearchFilter.Artists)
-    if (!showArtists && server == ServerResults.Idle) return
+    val onlyLists = state.filter == SearchFilter.Playlists
+    val showLists = !state.isLink && (onlyLists || state.filter == SearchFilter.All) && query.trim().length >= 2
+    if (!showLists && !showArtists && server == ServerResults.Idle) return
     if (!state.isLink) {
         item(key = "server") { SectionTitle(stringResource(R.string.search_not_in_library)) }
+    }
+    val lists = (state.playlistResults as? ServerResult.Ok)?.value.orEmpty()
+    if (showLists) {
+        when (state.playlistResults) {
+            null -> if (onlyLists) item { StatusLine("Finding playlists…", loading = true) }
+            is ServerResult.Ok -> {
+                if (onlyLists && lists.isEmpty()) item { StatusLine("No public playlists found.") }
+                items(if (onlyLists) lists else lists.take(3), key = { "public-playlist:" + it.id }) { playlist ->
+                    PublicPlaylistRow(playlist, playlist.url in state.submittingReleases, remote)
+                }
+            }
+            else -> if (onlyLists) item { StatusLine("Couldn’t search playlists.", onRetry = remote.onRetry) }
+        }
+        if (onlyLists) return
     }
     if (showArtists) {
         val visible = if (state.filter == SearchFilter.All) artists.take(3) else artists
@@ -448,7 +472,7 @@ private fun LazyListScope.serverSection(
         }
 
         is ServerResults.Found -> {
-            if ((!showSongs || server.songs.isEmpty()) && (!showAlbums || server.albums.isEmpty()) &&
+            if ((!showLists || lists.isEmpty()) && (!showSongs || server.songs.isEmpty()) && (!showAlbums || server.albums.isEmpty()) &&
                 (!showArtists || (state.artistResults is ServerResult.Ok && artists.isEmpty()))
             ) {
                 item(key = "server-nothing") { StatusLine(stringResource(R.string.search_server_nothing, query)) }
@@ -458,6 +482,30 @@ private fun LazyListScope.serverSection(
         }
 
         is ServerResults.Link -> linkResults(server.link, state, navigation, remote)
+    }
+}
+
+@Composable
+private fun PublicPlaylistRow(list: RemotePlaylist, pending: Boolean, actions: RemoteActions) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
+        color = colors.surfaceContainer, shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.clickable { actions.onPreviewPlaylist(list.url) }.padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Artwork(list.cover, null, Modifier.size(56.dp), shape = RoundedCornerShape(12.dp),
+                placeholderIcon = DowntifyIcons.Playlist)
+            Column(Modifier.weight(1f)) {
+                Text(list.title, style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOf("Playlist", if (list.count == 1) "1 song" else list.count.toString() + " songs", list.creator.ifBlank { "Deezer" }).joinToString(" · "),
+                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            IconButton({ actions.onDownloadPlaylist(list) }, enabled = !pending) {
+                if (pending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Icon(painterResource(DowntifyIcons.Downloads), "Download playlist " + list.title, tint = colors.primary)
+            }
+        }
     }
 }
 

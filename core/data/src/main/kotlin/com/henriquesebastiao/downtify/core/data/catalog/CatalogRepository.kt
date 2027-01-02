@@ -61,6 +61,8 @@ class CatalogRepository @Inject constructor(
     }
 
     // Independent of song search so a slow or unavailable provider cannot hide artist profiles.
+    suspend fun playlists(query: String) = call { api -> CatalogJson.playlists(api.searchPlaylists(query)) }
+
     suspend fun artists(query: String) = call { api -> CatalogJson.artists(api.findArtists(query, 25)) }
 
     suspend fun creditedArtistId(name: String, title: String) = call { api ->
