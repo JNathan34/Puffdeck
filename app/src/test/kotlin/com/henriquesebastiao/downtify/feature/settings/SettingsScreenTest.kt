@@ -212,10 +212,11 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun rootSignOutAlsoAsksFirst() {
+    fun signOutIsAbsentFromTheIndexAndServer() {
         show()
-        compose.onNodeWithText("Sign out").performClick()
-        compose.onNodeWithText("Sign out of this server?").assertExists()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
+        compose.onNodeWithText("Server").performScrollTo().performClick()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
     }
 
     @Test
@@ -360,7 +361,7 @@ class SettingsScreenTest {
     fun signingOutAsksFirst() {
         var unpaired = false
         show(actions = SettingsActions(onUnpair = { unpaired = true }))
-        compose.onNodeWithText("Server").performScrollTo().performClick()
+        compose.onNodeWithText("Account").performScrollTo().performClick()
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
         assertEquals(false, unpaired)
         compose.onNodeWithText("Sign out of this server?").assertExists()

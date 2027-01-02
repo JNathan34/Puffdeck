@@ -242,13 +242,7 @@ fun SettingsScreen(
                 onBack = back,
                 backLabel = stringResource(R.string.action_back),
                 scrollBehavior = scrollBehavior,
-            ) {
-                if (section == null || section == R.string.settings_account) {
-                    TextButton(onClick = { dialog = SettingsDialog.Unpair }) {
-                        Text(stringResource(R.string.settings_unpair), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
+            )
         },
     ) { padding ->
         androidx.compose.runtime.key(section) {
@@ -268,7 +262,16 @@ fun SettingsScreen(
                             action = RowAction.Click({ dialog = SettingsDialog.VersionLog }, DowntifyIcons.ChevronRight),
                         )))
                     }
-                    R.string.settings_account -> AccountSection()
+                    R.string.settings_account -> {
+                        AccountSection()
+                        GroupedList(listOf(GroupedRow(
+                            title = stringResource(R.string.settings_unpair),
+                            summary = stringResource(R.string.settings_unpair_body),
+                            icon = DowntifyIcons.Unpair,
+                            destructive = true,
+                            action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
+                        )))
+                    }
                     R.string.settings_devices -> DevicesSection(actions)
                     R.string.settings_ai -> aiSettings()
                     R.string.settings_playback -> {
@@ -283,12 +286,6 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_open_web),
                             icon = DowntifyIcons.OpenInNew,
                             action = RowAction.Click(actions.onOpenWeb, DowntifyIcons.ChevronRight),
-                        ), GroupedRow(
-                            title = stringResource(R.string.settings_unpair),
-                            summary = stringResource(R.string.settings_unpair_body),
-                            icon = DowntifyIcons.Unpair,
-                            destructive = true,
-                            action = RowAction.Click({ dialog = SettingsDialog.Unpair }),
                         )))
                         GroupTitle(stringResource(R.string.settings_advanced))
                         GroupedList(

@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.52", "Account settings",
+        improved = "Sign out now has its own row at the bottom of Settings → Account.",
+    ),
+    VersionEntry(
         "0.11.51", "Room navigation",
         improved = "The Rooms back and collapse buttons stay at the top left, even on unfolded phones and tablets.",
     ),

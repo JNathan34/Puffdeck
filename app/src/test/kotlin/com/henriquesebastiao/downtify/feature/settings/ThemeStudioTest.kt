@@ -118,7 +118,7 @@ class ThemeStudioTest {
         compose.setContent {
             SoundTheme(settings) { SettingsScreen(SettingsUiState(settings = settings), SettingsActions()) }
         }
-        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
         compose.onNodeWithText("Updates").performScrollTo().performClick()
         compose.onNodeWithText("Check for updates").assertIsDisplayed()
         preview("updates125")
@@ -155,7 +155,7 @@ class ThemeStudioTest {
         }
         preview("settings")
         tap("Server")
-        compose.onNodeWithText("Sign out").assertIsDisplayed()
+        compose.onNodeWithText("Sign out").assertDoesNotExist()
         preview("server")
     }
 
