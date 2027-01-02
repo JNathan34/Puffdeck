@@ -76,6 +76,30 @@ class BottomBarTest {
         compose.onNodeWithText("Search").assertDoesNotExist()
         compose.onNodeWithText("Home").performClick().assertIsSelected()
         compose.onNodeWithText("Home page").assertIsDisplayed()
+        compose.runOnIdle { buttons.value = Tab.buttons("DJ") }
+        compose.onNodeWithText("Home").assertDoesNotExist()
+        compose.onNodeWithText("AI DJ").performClick().assertIsSelected()
+    }
+
+    private fun drag(from: String, to: String) {
+        val source = compose.onNodeWithContentDescription(from)
+        val target = compose.onNodeWithContentDescription(to).fetchSemanticsNode().boundsInRoot.center
+        val delta = target - source.fetchSemanticsNode().boundsInRoot.center
+        source.performTouchInput { swipe(center, center + delta, 400) }
+        compose.waitForIdle()
+    }
+
+    @Test fun dragBetweenGroupsAndSaveOne() {
+        var saved = ""
+        compose.setContent { DowntifyTheme(darkTheme = true) {
+            BottomBarEditor("Home", { saved = it }, {})
+        } }
+        drag("Add AI DJ", "Remove Home")
+        drag("Remove Home", "Add Downloads")
+        compose.onNodeWithContentDescription("Remove AI DJ").assertIsNotEnabled()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals("DJ", saved)
+        assertEquals(listOf(Tab.DJ), Tab.buttons(saved))
     }
 
     @Test fun addReorderAndSaveFromAppearance() {
@@ -89,7 +113,7 @@ class BottomBarTest {
         compose.onNodeWithText("Bottom bar").performScrollTo().performClick()
         capture("bar-default")
         compose.onNodeWithContentDescription("Add AI DJ").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Move AI DJ earlier").performClick()
+        drag("Remove AI DJ", "Remove Library")
         compose.onNodeWithContentDescription("Add Downloads").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Add Friends").performScrollTo().assertIsNotEnabled()
         assertNull(saved)
@@ -108,11 +132,12 @@ class BottomBarTest {
         }
         capture("bar-narrow")
         for (button in listOf("Search", "Home", "Library")) {
-            compose.onNodeWithContentDescription("Remove " + button).performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Remove " + button).performClick()
         }
-        compose.onNodeWithContentDescription("Remove AI DJ").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Remove AI DJ").performClick()
+        compose.onNodeWithContentDescription("Remove Downloads").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Add Friends").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Move Friends earlier").performClick()
+        drag("Remove Friends", "Remove Downloads")
         compose.onNodeWithText("Reset").performClick()
         compose.onNodeWithText("Save").performClick()
         assertEquals("Home,Search,Library", saved)
@@ -127,7 +152,7 @@ class BottomBarTest {
                 BottomBarEditor("Library,AI,Search,Home", { error("Unexpected save") }, { closed = true })
             }
         }
-        compose.onNodeWithContentDescription("Remove Home").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Remove Home").performClick()
         compose.onNodeWithContentDescription("Add AI DJ").performScrollTo().performClick()
         capture("bar-fold")
         compose.onNodeWithContentDescription("Back").performClick()

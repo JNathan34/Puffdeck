@@ -11,8 +11,8 @@
     <string name="nav_stats">Stats</string>
     <string name="settings_bottom_bar">Bottom bar</string>
     <string name="bar_current">On your bar</string>
-    <string name="bar_available">More shortcuts</string>
-    <string name="bar_hint">Choose 2 to 5 buttons. Use the arrows to reorder them.</string>
+    <string name="bar_available">Available buttons</string>
+    <string name="bar_hint">Drag to arrange 1–5 buttons. Tap to add or remove.</string>
     <string name="bar_drawer">Removed shortcuts for Home, Search and Library are in the side menu.</string>
     <string name="bar_full">Remove a button to make room for another.</string>
     <string name="bar_add">Add %1$s</string>

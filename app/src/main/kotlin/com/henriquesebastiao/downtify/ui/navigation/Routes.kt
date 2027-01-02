@@ -87,12 +87,13 @@ enum class TopLevelDestination(
 
     companion object {
         val defaults = listOf(Home, Search, Library)
-        const val MIN = 2
+        const val MIN = 1
         const val MAX = 5
 
         fun buttons(preference: String): List<TopLevelDestination> {
             if (preference.isBlank() || preference.length > 128) return defaults
             val buttons = preference.split(',').mapNotNull { name -> entries.find { it.name == name } }.distinct()
+            if (buttons.size == 1 && preference != buttons.first().name) return defaults
             return buttons.takeIf { it.size in MIN..MAX } ?: defaults
         }
     }
