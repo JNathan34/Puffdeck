@@ -125,7 +125,9 @@ object CatalogJson {
         localFiles = obj.rows("local_files").mapNotNull { row ->
             if (row !is JsonObject) return@mapNotNull null
             val position = row.string("position").toIntOrNull()?.takeIf { it >= 0 } ?: return@mapNotNull null
-            DeviceTrack(position, row.string("name"), row.string("artist"))
+            DeviceTrack(position, row.string("name"), row.string("artist"),
+                row.string("duration_ms").toLongOrNull()?.takeIf { it in 1..86_400_000 } ?: 0,
+                row.string("album_name"))
         },
     )
 

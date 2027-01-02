@@ -69,6 +69,7 @@ class SearchServerTest {
         compose.onNodeWithText("My demo").assertExists()
         compose.onNodeWithText("Choose file").assertExists()
         compose.onNodeWithText("Add audio from device").assertExists()
+        compose.onNodeWithText("Find on this phone").assertExists()
     }
 
     @get:Rule

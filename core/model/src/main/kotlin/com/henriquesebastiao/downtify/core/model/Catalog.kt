@@ -70,7 +70,10 @@ data class ArtistProfile(
 enum class LinkKind { Track, Album, Playlist, Artist }
 
 /** A Spotify Local Files entry has metadata and a slot, never a downloadable id. */
-data class DeviceTrack(val position: Int, val title: String, val artist: String)
+data class DeviceTrack(
+    val position: Int, val title: String, val artist: String,
+    val durationMs: Long = 0, val album: String = "",
+)
 
 data class RemotePlaylist(
     val id: String, val title: String, val creator: String, val count: Int, val cover: String,

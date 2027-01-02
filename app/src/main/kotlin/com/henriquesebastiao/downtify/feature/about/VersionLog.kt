@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.49", "Match local music",
+        improved = "Open a Spotify playlist link and tap Find on this phone. Review matching local songs together and import them in playlist order.",
+    ),
+    VersionEntry(
         "0.11.48", "Your bottom bar",
         improved = "Choose and reorder two to five shortcuts in Settings → Appearance → Bottom bar. Add AI DJ, Downloads or Friends and keep the same layout on your other Android devices.",
     ),

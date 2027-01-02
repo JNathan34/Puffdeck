@@ -90,9 +90,13 @@ class CatalogRepository @Inject constructor(
         CatalogJson.resolved(url, api.resolve(url))
     }
 
-    suspend fun importAudio(link: ResolvedLink, position: Int?, name: String, body: okhttp3.RequestBody) =
-        callServer(sessions, apis, patient = true) { api ->
-            api.importAudio(link.kind.name.lowercase(), link.spotifyId, position, name, body)
+    val importSession get() = sessions.current
+
+    suspend fun importAudio(
+        session: com.henriquesebastiao.downtify.core.network.session.Session,
+        batch: String, link: ResolvedLink, position: Int?, name: String, body: okhttp3.RequestBody,
+    ) = callServer(sessions, apis, patient = true) { api ->
+            api.importAudio(session, batch, link.kind.name.lowercase(), link.spotifyId, position, name, body)
         }
 
     /**

@@ -75,6 +75,8 @@ interface WebApi {
 
     @POST("api/v1/import-audio")
     suspend fun importAudio(
+        @retrofit2.http.Tag session: com.henriquesebastiao.downtify.core.network.session.Session,
+        @Query("batch") batch: String,
         @Query("kind") kind: String,
         @Query("sid") spotifyId: String,
         @Query("position") position: Int?,
