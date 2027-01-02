@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.41", "Chat studio",
+        improved = "Open Chat studio from a conversation to preview animated wallpapers, import a GIF, tune bubble colours and adjust text size. Each chat can have its own look.",
+    ),
+    VersionEntry(
         "0.11.40", "Music in Friends",
         improved = "The mini player stays with you in chats. Tap shared songs to play, pause or resume. Photos, GIFs and videos reuse downloads while the conversation is open.",
     ),

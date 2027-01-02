@@ -50,16 +50,21 @@ internal enum class ChatColour(val bubble: Color, private val accent: Color) {
 
 @Composable
 internal fun ChatColourMenu(
-    theme: ChatColour, expanded: Boolean, enabled: Boolean,
-    show: (Boolean) -> Unit, choose: (ChatColour) -> Unit,
+    theme: ChatColour?, expanded: Boolean, enabled: Boolean,
+    show: (Boolean) -> Unit, studio: () -> Unit = {}, choose: (ChatColour) -> Unit,
 ) {
     Box {
         IconButton({ show(true) }, enabled = enabled) {
             Icon(painterResource(DowntifyIcons.MoreVert), "Customise chat")
         }
         DropdownMenu(expanded, { show(false) }, shape = RoundedCornerShape(22.dp)) {
-            Text("Chat colour", Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium)
-            Text("Only visible to you", Modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall,
+            DropdownMenuItem(
+                text = { Text("Chat studio", style = MaterialTheme.typography.titleMedium) },
+                trailingIcon = { Icon(painterResource(DowntifyIcons.ChevronRight), null) },
+                onClick = { show(false); studio() },
+            )
+            HorizontalDivider()
+            Text("Quick colours", Modifier.padding(16.dp, 6.dp), style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChatColour.entries.forEach { option ->
                 DropdownMenuItem(
@@ -68,7 +73,7 @@ internal fun ChatColourMenu(
                     trailingIcon = {
                         if (theme == option) Icon(painterResource(DowntifyIcons.Check), "Selected", Modifier.size(18.dp))
                     },
-                    onClick = { show(false); if (option != theme) choose(option) },
+                    onClick = { show(false); choose(option) },
                 )
             }
         }

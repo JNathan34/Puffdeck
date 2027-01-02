@@ -88,6 +88,51 @@ class ChatBubbleTest {
         }
     }
 
+    @Test fun studioPreviewsAnimatedLooksAndResets() {
+        var saved = ""
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                ChatStudio("Alex", api, null, ChatColour.Default, false, "", {}, { key, _ -> saved = key })
+            }
+        }
+        compose.onNodeWithText("Supernova").performScrollTo().performClick()
+        compose.onNodeWithText("Wallpaper").performClick()
+        compose.onNodeWithText("Stars").assertIsDisplayed()
+        compose.onNodeWithText("Waves").performClick()
+        compose.waitForIdle()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+            java.io.File(dir, "studio.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        compose.onNodeWithText("Colours").performClick()
+        compose.onNodeWithText("Sent").performClick()
+        compose.onNodeWithText("Bubbles").performClick()
+        compose.onNodeWithText("Bubble opacity").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Apply to this chat").performClick()
+        assertTrue(saved.contains("Waves"))
+        compose.onNodeWithText("Reset").performClick()
+        compose.onNodeWithText("Apply to this chat").performClick()
+        assertEquals("default", saved)
+    }
+
+    @Test fun privateWallpaperDoesNotTravelWithChatStyle() {
+        val name = java.util.UUID.randomUUID().toString() + ".gif"
+        val design = ChatDesign(com.henriquesebastiao.downtify.core.data.settings.Look(
+            backdrop = com.henriquesebastiao.downtify.core.data.settings.Backdrop.Photo, photo = name))
+        val key = design.portable()
+        assertFalse(name in key)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val owner = ChatWallpaper(app, "one", 2)
+        owner.save(key, name)
+        assertEquals(name, owner.read(key)?.look?.photo)
+        assertNull(ChatWallpaper(app, "two", 2).read(key)?.look?.photo)
+        assertNull(ChatWallpaper(app, "one", 3).read(key)?.look?.photo)
+        owner.save("default", null)
+        assertNull(owner.read(key)?.look?.photo)
+    }
+
     @Test fun colourMenuSelectsAndCloses() {
         val menu = androidx.compose.runtime.mutableStateOf(false)
         var choice = ChatColour.Default

@@ -35,7 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val presets = linkedMapOf(
+internal val presets = linkedMapOf(
     "Original" to Look(),
     "Borealis" to Look(0x53F4BE, 0x9474FA, 0x061819, 0x133033, Backdrop.Aurora, coverColors = false),
     "Supernova" to Look(0xCCAAFF, 0x7658FA, 0x100B20, 0x251E3D, Backdrop.Stars, coverColors = false),
@@ -230,7 +230,7 @@ internal fun Heading(text: String) = Text(text, style = MaterialTheme.typography
 internal fun Note(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun LookTile(name: String, item: Look, selected: Boolean, modifier: Modifier, choose: () -> Unit) {
+internal fun LookTile(name: String, item: Look, selected: Boolean, modifier: Modifier, choose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val original = LocalBaseColors.current ?: colors
     val bg = item.canvas?.opaque() ?: original.surfaceContainer
@@ -291,7 +291,7 @@ private fun LookPreview(settings: UserSettings, look: Look) {
 }
 
 @Composable
-private fun Range(label: String, number: Int, range: IntRange, set: (Int) -> Unit) {
+internal fun Range(label: String, number: Int, range: IntRange, set: (Int) -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading(label) }
@@ -303,7 +303,7 @@ private fun Range(label: String, number: Int, range: IntRange, set: (Int) -> Uni
 }
 
 @Composable
-private fun BackgroundPanel(look: Look, update: (Look) -> Unit) {
+internal fun BackgroundPanel(look: Look, update: (Look) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(look)

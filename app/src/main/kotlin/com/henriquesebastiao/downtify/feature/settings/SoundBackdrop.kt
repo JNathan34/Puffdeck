@@ -110,7 +110,9 @@ internal suspend fun saveWallpaper(context: Context, uri: Uri): String = withCon
 // Clean up abandoned drafts on a later visit, after the previous DataStore write has completed.
 internal suspend fun cleanWallpapers(context: Context, keep: Set<String>) = withContext(Dispatchers.IO) {
     val cutoff = System.currentTimeMillis() - 86_400_000L
-    val protected = keep + keep.map { it.posterName() }
+    val chats = context.getSharedPreferences("chat-wallpapers", Context.MODE_PRIVATE)
+        .all.values.filterIsInstance<String>().map { it.substringAfter('|') }
+    val protected = keep + chats + (keep + chats).map { it.posterName() }
     context.photoDirectory().listFiles()?.filter { it.name !in protected && it.lastModified() < cutoff }?.forEach { it.delete() }
 }
 

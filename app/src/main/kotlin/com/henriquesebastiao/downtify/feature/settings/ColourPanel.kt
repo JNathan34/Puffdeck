@@ -25,7 +25,7 @@ import com.henriquesebastiao.downtify.core.data.settings.Look
 private enum class Part { Accent, Detail, Canvas, Cards }
 
 @Composable
-internal fun ColourPanel(look: Look, update: (Look) -> Unit) {
+internal fun ColourPanel(look: Look, update: (Look) -> Unit, chat: Boolean = false) {
     var target by rememberSaveable { mutableStateOf(Part.Accent) }
     val colors = MaterialTheme.colorScheme
     val original = LocalBaseColors.current ?: colors
@@ -52,7 +52,11 @@ internal fun ColourPanel(look: Look, update: (Look) -> Unit) {
                 .selectable(selected) { target = part }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Box(Modifier.size(23.dp).background(color, CircleShape).border(1.dp, colors.outline, CircleShape))
-                Text(part.name, style = MaterialTheme.typography.labelMedium)
+                Text(when {
+                    chat && part == Part.Detail -> "Sent"
+                    chat && part == Part.Cards -> "Received"
+                    else -> part.name
+                }, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

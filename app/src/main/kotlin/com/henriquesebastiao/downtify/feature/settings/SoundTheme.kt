@@ -17,6 +17,7 @@ internal val LocalBaseColors = compositionLocalOf<ColorScheme?> { null }
 // Keep the finished Theme Studio palette available inside any number of nested cover themes.
 internal val LocalAppColors = compositionLocalOf<ColorScheme?> { null }
 private val LocalOriginalDensity = compositionLocalOf<Density?> { null }
+internal val LocalStudioSettings = compositionLocalOf { UserSettings() }
 internal val LocalLook = compositionLocalOf { Look() }
 
 internal fun Int.opaque() = Color(this or 0xff000000.toInt())
@@ -84,6 +85,7 @@ internal fun SoundTheme(settings: UserSettings, dark: Boolean = settings.isDark(
             LocalOriginalDensity provides density,
             LocalBaseColors provides base,
             LocalAppColors provides colors,
+            LocalStudioSettings provides settings,
             LocalLook provides look,
             LocalCoverColors provides look.coverColors,
             LocalCornerScale provides scale,

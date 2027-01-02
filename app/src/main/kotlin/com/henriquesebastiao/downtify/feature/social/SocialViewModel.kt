@@ -214,6 +214,7 @@ class SocialViewModel @Inject constructor(
             else history.reports(owner, days).onStart<Listening?> { emit(null) }
         }
 
+    internal val chatOwner get() = checkNotNull(server.session.value).accountOwner
     internal fun friendApi() = api
 
     internal suspend fun refreshThreads() {

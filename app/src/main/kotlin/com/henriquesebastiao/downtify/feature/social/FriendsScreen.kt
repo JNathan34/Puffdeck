@@ -91,7 +91,7 @@ internal fun FriendsScreen(model: SocialViewModel, back: () -> Unit, open: (Int)
                 model.playback.map { if (it.isPlaying) it.track?.id else null }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = null)
             Conversation(person, api, library?.tracks.orEmpty(), model::playChatSong, { open(person.id) }, ::close,
-                playingId = playingId,
+                playingId = playingId, owner = remember(api) { model.chatOwner },
                 playlists = playlists, refreshLibrary = model::refreshSharedCollections,
                 presence = model.presence[person.id],
                 invitation = invitation, inviteBusy = model.busy, inRoom = model.room != null,

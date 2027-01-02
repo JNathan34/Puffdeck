@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.henriquesebastiao.downtify.core.designsystem.component.*
 import com.henriquesebastiao.downtify.core.network.*
-import com.henriquesebastiao.downtify.feature.settings.SoundScaffold
+import com.henriquesebastiao.downtify.feature.settings.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import android.net.Uri
@@ -70,7 +70,7 @@ internal fun Conversation(
     join: (String) -> Unit = {}, decline: (String) -> Unit = {},
     presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
     playlists: List<Playlist> = emptyList(), refreshLibrary: suspend () -> Unit = {},
-    playingId: String? = null,
+    playingId: String? = null, owner: String = "",
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -93,7 +93,12 @@ internal fun Conversation(
     var draft by rememberSaveable { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var customizing by remember { mutableStateOf(false) }
-    var theme by remember(peer) { mutableStateOf(ChatColour.Default) }
+    val wallpaper = remember(context, owner, peer) { ChatWallpaper(context, owner, peer) }
+    var styleKey by remember(peer) { mutableStateOf("default") }
+    val theme = ChatColour.parse(styleKey)
+    val design = remember(styleKey, wallpaper) { wallpaper.read(styleKey) }
+    var studio by rememberSaveable(peer) { mutableStateOf(false) }
+    var studioError by remember { mutableStateOf("") }
     var savingStyle by remember { mutableStateOf(false) }
     val covered by rememberUpdatedState(LocalChatCovered.current)
     val tint = theme.tint()
@@ -121,7 +126,7 @@ internal fun Conversation(
         val before = if (older) previous.lastOrNull()?.id ?: 0L else 0L
         try {
             val result = api.command(SocialCommand("messages", peer = peer, before = before, manualRead = true))
-            if (!older && !savingStyle) result.chatStyle?.let { theme = ChatColour.parse(it) }
+            if (!older && !savingStyle) result.chatStyle?.let { styleKey = it }
             val tail = if (!older && result.more) previous.filter { it.id < result.messages.last().id } else emptyList()
             history = if (older) previous + result.messages else result.messages + tail
             if (tail.isEmpty()) more = result.more
@@ -159,7 +164,7 @@ internal fun Conversation(
         var acknowledged = 0L
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             snapshotFlow {
-                if (covered || customizing || songs || menu || attachment != null || viewing != null || unsend != null) return@snapshotFlow null
+                if (covered || customizing || studio || songs || menu || attachment != null || viewing != null || unsend != null) return@snapshotFlow null
                 val visible = list.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet()
                 history?.firstOrNull { !it.mine && it.id in visible && it.status != "seen" }?.id
             }.collectLatest { key ->
@@ -211,126 +216,140 @@ internal fun Conversation(
             }
         }
     }
-    BackHandler(menu) { menu = false }
-    SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            CircleButton(DowntifyIcons.Back, "Back", back)
-            Row(Modifier.weight(1f).clickable(onClickLabel = "View profile", onClick = profile).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(person.name, person.avatar, 42.dp)
-                Identity(person.name, person.handle.asHandle(), presence)
-            }
-            ChatColourMenu(theme, customizing, !savingStyle, { customizing = it }) { choice ->
-                scope.launch {
-                    savingStyle = true
-                    error = ""
-                    try {
-                        mutex.withLock {
-                            val result = api.command(SocialCommand("chat_style", peer = peer, text = choice.key))
-                            check(result.chatStyle == choice.key)
-                            theme = choice
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        error = "Couldn’t save chat colour. Try again."
-                    } finally { savingStyle = false }
+    fun saveStyle(key: String, picture: String?) {
+        if (savingStyle) return
+        savingStyle = true
+        error = ""
+        studioError = ""
+        scope.launch {
+            try {
+                mutex.withLock {
+                    val result = api.command(SocialCommand("chat_style", peer = peer, text = key))
+                    check(result.chatStyle == key)
+                    wallpaper.save(key, picture)
+                    styleKey = key
+                    studio = false
                 }
-            }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val failure = "Couldn’t save this look. Check your connection and server version."
+                if (studio) studioError = failure else error = failure
+            } finally { savingStyle = false }
         }
-    }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)
-            .background(if (theme == ChatColour.Default) Color.Transparent else tint.copy(alpha = .065f))
-            // The dock already includes the system navigation area. Reserve its
-            // full measured height, then apply only the keyboard extending above it.
-            .padding(bottom = LocalBottomBarsInset.current)
-            .consumeWindowInsets(WindowInsets(bottom = LocalBottomBarsInset.current))
-            .navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
-            if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
-            if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (history?.isEmpty() == true && error.isEmpty() && invitation == null) {
-                Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
-                    Column(Modifier.clickable(onClickLabel = "View profile", onClick = profile),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Avatar(person.name, person.avatar, 76.dp)
-                        Text(person.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
-                    }
-                    Text("Say hello or share a song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (studio) ChatStudio(person.name, api, design, theme, savingStyle, studioError,
+        close = { studio = false }, apply = ::saveStyle)
+    BackHandler(menu) { menu = false }
+    ChatTheme(design) {
+        SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircleButton(DowntifyIcons.Back, "Back", back)
+                Row(Modifier.weight(1f).clickable(onClickLabel = "View profile", onClick = profile).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(person.name, person.avatar, 42.dp)
+                    Identity(person.name, person.handle.asHandle(), presence)
                 }
-            } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
-                contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)) {
-                if (invitation != null) item(key = "room-" + invitation.roomId) {
-                    InviteCard(invitation, inviteBusy, join, decline, inRoom = inRoom)
-                }
-                val messages = history.orEmpty()
-                itemsIndexed(messages, key = { _, entry -> entry.id }) { index, entry ->
-                    // Newest first in the reverse list. Keep the date with the day's oldest message.
-                    val older = messages.getOrNull(index + 1)
-                    val divider = remember(entry.time, older?.time) {
-                        formatDate(entry.time).takeIf { older == null || it != formatDate(older.time) }
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (divider != null) {
-                            Text(divider, Modifier.padding(vertical = 8.dp)
-                                .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
-                        Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
-                            first = divider != null || older?.mine != entry.mine, theme = theme,
-                            playlists = playlistIndex, tracks = byId, playing = entry.body == playingId, media = media)
-                    }
-                }
-                if (more) item {
-                    TextButton(onClick = {
-                        paging = true
-                        scope.launch { try { refresh(true) } finally { paging = false } }
-                    }, enabled = !paging, modifier = Modifier.fillMaxWidth()) { Text("Earlier messages") }
-                }
+                ChatColourMenu(theme.takeIf { design == null }, customizing, !savingStyle, { customizing = it }, studio = {
+                    focus.clearFocus()
+                    studioError = ""
+                    studio = true
+                }) { saveStyle(it.key, null) }
             }
-            if (inviteError.isNotBlank()) Text(inviteError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (menu) {
-                fun choose(mime: String) { menu = false; picker.launch(mime) }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer,
-                    RoundedCornerShape(24.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    AttachmentOption(R.drawable.ic_chat_photo, "Photo or GIF", Color(0xffbb9cff)) { choose("image/*") }
-                    AttachmentOption(R.drawable.ic_chat_video, "Video", Color(0xffff9b80)) { choose("video/*") }
-                    AttachmentOption(DowntifyIcons.Song, "Song", MaterialTheme.colorScheme.primary) { menu = false; songs = true }
-                }
-            }
-            val colors = MaterialTheme.colorScheme
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.weight(1f).background(colors.surfaceContainerHigh, RoundedCornerShape(25.dp)),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { focus.clearFocus(); menu = !menu }, enabled = !sending) {
-                        Icon(painterResource(if (menu) DowntifyIcons.Close else DowntifyIcons.Add),
-                            if (menu) "Close attachments" else "Attach", tint = colors.primary)
+        }) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets)
+                .background(if (theme == ChatColour.Default) Color.Transparent else tint.copy(alpha = .065f))
+                // The dock already includes the system navigation area. Reserve its
+                // full measured height, then apply only the keyboard extending above it.
+                .padding(bottom = LocalBottomBarsInset.current)
+                .consumeWindowInsets(WindowInsets(bottom = LocalBottomBarsInset.current))
+                .navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
+                if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
+                if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (history?.isEmpty() == true && error.isEmpty() && invitation == null) {
+                    Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center) {
+                        Column(Modifier.clickable(onClickLabel = "View profile", onClick = profile),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Avatar(person.name, person.avatar, 76.dp)
+                            Text(person.name, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                        }
+                        Text("Say hello or share a song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    BasicTextField(draft, { if (it.length <= 2000 && !sending) draft = it },
-                        Modifier.weight(1f).onFocusChanged { if (it.isFocused) menu = false }
-                            .padding(end = 14.dp, top = 10.dp, bottom = 10.dp),
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-                        cursorBrush = SolidColor(colors.primary), readOnly = sending, maxLines = 4,
-                        decorationBox = { inner ->
-                            Box {
-                                if (draft.isEmpty()) Text("Message", color = colors.onSurfaceVariant)
-                                inner()
-                            }
-                        })
-                }
-                FilledIconButton(onClick = {
-                    menu = false
-                    val text = draft.trim()
-                    send {
-                        api.command(SocialCommand("message", peer = peer, text = text))
-                        draft = ""
+                } else LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true,
+                    contentPadding = PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.Bottom)) {
+                    if (invitation != null) item(key = "room-" + invitation.roomId) {
+                        InviteCard(invitation, inviteBusy, join, decline, inRoom = inRoom)
                     }
-                }, enabled = !sending && draft.isNotBlank()) { Icon(painterResource(R.drawable.ic_send_chat), "Send") }
+                    val messages = history.orEmpty()
+                    itemsIndexed(messages, key = { _, entry -> entry.id }) { index, entry ->
+                        // Newest first in the reverse list. Keep the date with the day's oldest message.
+                        val older = messages.getOrNull(index + 1)
+                        val divider = remember(entry.time, older?.time) {
+                            formatDate(entry.time).takeIf { older == null || it != formatDate(older.time) }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (divider != null) {
+                                Text(divider, Modifier.padding(vertical = 8.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
+                            Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
+                                first = divider != null || older?.mine != entry.mine, theme = theme,
+                                playlists = playlistIndex, tracks = byId, playing = entry.body == playingId, media = media)
+                        }
+                    }
+                    if (more) item {
+                        TextButton(onClick = {
+                            paging = true
+                            scope.launch { try { refresh(true) } finally { paging = false } }
+                        }, enabled = !paging, modifier = Modifier.fillMaxWidth()) { Text("Earlier messages") }
+                    }
+                }
+                if (inviteError.isNotBlank()) Text(inviteError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (menu) {
+                    fun choose(mime: String) { menu = false; picker.launch(mime) }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).background(MaterialTheme.colorScheme.surfaceContainer,
+                        RoundedCornerShape(24.dp)).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AttachmentOption(R.drawable.ic_chat_photo, "Photo or GIF", Color(0xffbb9cff)) { choose("image/*") }
+                        AttachmentOption(R.drawable.ic_chat_video, "Video", Color(0xffff9b80)) { choose("video/*") }
+                        AttachmentOption(DowntifyIcons.Song, "Song", MaterialTheme.colorScheme.primary) { menu = false; songs = true }
+                    }
+                }
+                val colors = MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.weight(1f).background(colors.surfaceContainerHigh, RoundedCornerShape(25.dp)),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { focus.clearFocus(); menu = !menu }, enabled = !sending) {
+                            Icon(painterResource(if (menu) DowntifyIcons.Close else DowntifyIcons.Add),
+                                if (menu) "Close attachments" else "Attach", tint = colors.primary)
+                        }
+                        BasicTextField(draft, { if (it.length <= 2000 && !sending) draft = it },
+                            Modifier.weight(1f).onFocusChanged { if (it.isFocused) menu = false }
+                                .padding(end = 14.dp, top = 10.dp, bottom = 10.dp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+                            cursorBrush = SolidColor(colors.primary), readOnly = sending, maxLines = 4,
+                            decorationBox = { inner ->
+                                Box {
+                                    if (draft.isEmpty()) Text("Message", color = colors.onSurfaceVariant)
+                                    inner()
+                                }
+                            })
+                    }
+                    FilledIconButton(onClick = {
+                        menu = false
+                        val text = draft.trim()
+                        send {
+                            api.command(SocialCommand("message", peer = peer, text = text))
+                            draft = ""
+                        }
+                    }, enabled = !sending && draft.isNotBlank()) { Icon(painterResource(R.drawable.ic_send_chat), "Send") }
+                }
             }
         }
     }
@@ -429,16 +448,20 @@ internal fun Bubble(
     }
     val stamp = remember(entry.time, clock) { clock.format(Date(entry.time)) }
     val plain = entry.kind == "text" && look == null && shared == null
-    val corner = 13.dp
+    val design = LocalChatDesign.current
+    val corner = 13.dp * ((design?.look?.rounding ?: 100) / 100f)
     val fill = when {
+        design != null && mine -> design.look.secondary?.opaque() ?: scheme.primaryContainer
+        design != null -> design.look.cards?.opaque() ?: scheme.surfaceContainerHigh
         !mine -> scheme.surfaceContainerHigh
         theme == ChatColour.Default -> scheme.primaryContainer
         else -> theme.bubble
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
-        Surface(shape = RoundedCornerShape(if (!mine && first) 3.dp else corner,
-            if (mine && first) 3.dp else corner, corner, corner),
-            color = fill, contentColor = if (mine && fill.luminance() < .18f) Color.White else contentColorFor(fill),
+        Surface(shape = RoundedCornerShape(if (!mine && first) minOf(3.dp, corner) else corner,
+            if (mine && first) minOf(3.dp, corner) else corner, corner, corner),
+            color = fill.copy(alpha = (design?.opacity ?: 100) / 100f),
+            contentColor = if (design != null) fill.ink() else if (mine && fill.luminance() < .18f) Color.White else contentColorFor(fill),
             modifier = Modifier.padding(start = if (mine) 36.dp else 0.dp, end = if (mine) 0.dp else 36.dp)
                 .widthIn(max = 340.dp).combinedClickable(
                 onLongClick = if (mine) remove else null,
