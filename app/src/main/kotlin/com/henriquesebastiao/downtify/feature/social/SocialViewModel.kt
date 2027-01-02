@@ -270,6 +270,10 @@ class SocialViewModel @Inject constructor(
         saved()
     }
 
+    fun playChatSong(track: Track) {
+        if (playback.value.track?.id == track.id) player.togglePlayPause() else play(track)
+    }
+
     fun play(track: Track) = playPins(listOf(track), 0)
 
     fun playPins(tracks: List<Track>, index: Int) {

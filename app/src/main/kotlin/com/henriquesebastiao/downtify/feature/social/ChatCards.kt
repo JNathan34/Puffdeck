@@ -108,9 +108,9 @@ internal fun SharedCollectionCard(
 }
 
 @Composable
-internal fun SharedSongCard(track: Track?) {
+internal fun SharedSongCard(track: Track?, playing: Boolean = false) {
     MusicCard("Song", track?.displayTitle ?: "Song unavailable", track?.displayArtist ?: "Outside your library",
-        true, available = track != null) { modifier ->
+        true, available = track != null, playing = playing) { modifier ->
         TrackCover(LocalCoverUrls.current.track(track?.takeIf { it.hasCover }?.id), track?.displayTitle.orEmpty(), modifier)
     }
 }
@@ -143,7 +143,7 @@ private fun RecordSleeve(modifier: Modifier, title: String) {
 
 @Composable
 private fun MusicCard(
-    kind: String, title: String, subtitle: String, song: Boolean, available: Boolean = true,
+    kind: String, title: String, subtitle: String, song: Boolean, available: Boolean = true, playing: Boolean = false,
     art: @Composable (Modifier) -> Unit,
 ) {
     val ink = LocalContentColor.current
@@ -159,8 +159,8 @@ private fun MusicCard(
         }
         if (available) Box(Modifier.size(31.dp).background(ink.copy(alpha = .14f), CircleShape),
             contentAlignment = Alignment.Center) {
-            Icon(painterResource(if (song) DowntifyIcons.Play else DowntifyIcons.ChevronRight),
-                if (song) "Play song" else "Open " + kind.lowercase(), Modifier.size(19.dp))
+            Icon(painterResource(if (playing) DowntifyIcons.Pause else if (song) DowntifyIcons.Play else DowntifyIcons.ChevronRight),
+                if (playing) "Pause song" else if (song) "Play song" else "Open " + kind.lowercase(), Modifier.size(19.dp))
         }
     }
 }

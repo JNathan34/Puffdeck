@@ -102,6 +102,38 @@ class ChatBubbleTest {
         assertFalse(menu.value)
     }
 
+    @Test fun songButtonReflectsPlaybackAndToggles() {
+        val track = com.henriquesebastiao.downtify.ui.common.PreviewData.tracks.first()
+        val playing = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            DowntifyTheme {
+                Bubble(ChatMessage(45, false, "song", track.id, 0), api, track,
+                    { playing.value = !playing.value }, {}, {}, playing = playing.value)
+            }
+        }
+        compose.onNodeWithContentDescription("Play song").performClick()
+        compose.onNodeWithContentDescription("Pause song").performClick()
+        compose.onNodeWithContentDescription("Play song").assertIsDisplayed()
+    }
+
+    @Test fun attachmentsReuseDownloadsUntilConversationCloses() = kotlinx.coroutines.runBlocking {
+        val root = org.robolectric.RuntimeEnvironment.getApplication().cacheDir
+        val files = ChatFiles(root, api)
+        val saved = mutableListOf<java.io.File>()
+        listOf("photo", "gif", "video").forEachIndexed { index, kind ->
+            val entry = ChatMessage(1800000000000000000L + index, false, kind, "", 0)
+            coEvery { api.media(entry.id) } answers { byteArrayOf(1, 2, 3).toResponseBody() }
+            files.useFile(entry) { preview ->
+                saved.add(preview)
+                files.useFile(entry) { viewer -> assertEquals(preview, viewer) }
+            }
+            files.useFile(entry) { assertTrue(it.exists()) }
+            io.mockk.coVerify(exactly = 1) { api.media(entry.id) }
+        }
+        files.close()
+        assertTrue(saved.none { it.exists() })
+    }
+
     @Test fun photoCanRetryAndUsesItsOwnAspectRatio() {
         val jpeg = java.io.ByteArrayOutputStream()
         val bitmap = android.graphics.Bitmap.createBitmap(1600, 640, android.graphics.Bitmap.Config.ARGB_8888)

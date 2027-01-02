@@ -1,6 +1,11 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -64,56 +69,146 @@ private fun RetryMedia(retry: () -> Unit) {
     TextButton(onClick = retry) { Text("Retry attachment") }
 }
 
+// Private to this open conversation. A viewer and its bubble share one download.
+internal class ChatFiles(private val directory: File, private val api: PuffdeckApi) {
+    private class Slot {
+        val lock = Mutex()
+        var file: File? = null
+        var readers = 0
+    }
+    private val entries = LinkedHashMap<Long, Slot>(16, .75f, true)
+    private var closed = false
+
+    suspend fun useFile(entry: ChatMessage, display: suspend (File) -> Unit) {
+        val slot = synchronized(this) {
+            check(!closed)
+            entries.getOrPut(entry.id) { Slot() }.also { it.readers++ }
+        }
+        try {
+            val file = withContext(Dispatchers.IO) {
+                slot.lock.withLock {
+                    slot.file?.takeIf { it.exists() } ?: download(entry).also {
+                        synchronized(this@ChatFiles) { slot.file = it }
+                    }
+                }
+            }
+            display(file)
+        } finally {
+            synchronized(this) {
+                slot.readers--
+                trim()
+            }
+        }
+    }
+
+    private suspend fun download(entry: ChatMessage): File {
+        val file = File.createTempFile("message", if (entry.kind == "video") ".mp4" else ".img", directory)
+        try {
+            api.media(entry.id).use { it.byteStream().copyMedia(file) }
+            check(file.length() > 0)
+            return file
+        } catch (e: Throwable) {
+            file.delete()
+            throw e
+        }
+    }
+
+    @Synchronized fun invalidate(id: Long) {
+        entries[id]?.let { slot ->
+            slot.file?.delete()
+            slot.file = null
+        }
+    }
+
+    @Synchronized fun close() {
+        closed = true
+        trim()
+    }
+
+    private fun trim() {
+        var bytes = entries.values.sumOf { it.file?.length() ?: 0L }
+        val iterator = entries.values.iterator()
+        while (iterator.hasNext()) {
+            val slot = iterator.next()
+            if (slot.readers > 0) continue
+            if (closed || slot.file == null || bytes > 48L * 1024 * 1024 || entries.size > 24) {
+                slot.file?.let { bytes -= it.length(); it.delete() }
+                iterator.remove()
+            }
+        }
+    }
+}
+
 @Composable
-private fun MediaFile(entry: ChatMessage, api: PuffdeckApi, content: @Composable (File, () -> Unit) -> Unit) {
-    val context = LocalContext.current
-    var attempt by remember(entry.id, api) { mutableIntStateOf(0) }
-    key(entry.id, api, attempt) {
+internal fun rememberChatFiles(api: PuffdeckApi, peer: Int): ChatFiles {
+    val directory = LocalContext.current.cacheDir
+    val files = remember(api, peer) { ChatFiles(directory, api) }
+    DisposableEffect(files) { onDispose { files.close() } }
+    return files
+}
+
+@Composable
+private fun MediaFile(entry: ChatMessage, files: ChatFiles, content: @Composable (File, () -> Unit) -> Unit) {
+    var attempt by remember(entry.id, files) { mutableIntStateOf(0) }
+    key(entry.id, files, attempt) {
         var local by remember { mutableStateOf<File?>(null) }
         var failed by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
-            var temp: File? = null
             try {
-                val suffix = when (entry.kind) {
-                    "video" -> ".mp4"
-                    "gif" -> ".gif"
-                    else -> ".img"
+                files.useFile(entry) {
+                    local = it
+                    awaitCancellation()
                 }
-                local = withContext(Dispatchers.IO) {
-                    val file = File.createTempFile("message", suffix, context.cacheDir)
-                    temp = file
-                    api.media(entry.id).use { it.byteStream().copyMedia(file) }
-                    file
-                }
-                awaitCancellation()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 failed = true
-            } finally {
-                temp?.delete()
             }
         }
         val file = local
         when {
             failed -> RetryMedia { attempt++ }
             file == null -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            else -> content(file) { attempt++ }
+            else -> content(file) { files.invalidate(entry.id); attempt++ }
         }
     }
 }
 
 @Composable
-internal fun ChatImage(entry: ChatMessage, api: PuffdeckApi, modifier: Modifier, preview: Boolean = false) {
+internal fun ChatImage(entry: ChatMessage, api: PuffdeckApi, modifier: Modifier, preview: Boolean = false, media: ChatFiles? = null) {
     val resolver = LocalContext.current.contentResolver
     var ratio by remember(entry.id, api) { mutableFloatStateOf(1.65f) }
     val scale = if (preview) ContentScale.Crop else ContentScale.Fit
     val frame = if (preview) modifier.aspectRatio(ratio.coerceIn(.85f, 2.55f)) else modifier
-    Box(frame.clip(RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-        MediaFile(entry, api) { file, retry ->
+    Box(frame.clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+        MediaFile(entry, media ?: rememberChatFiles(api, 0)) { file, retry ->
             var failed by remember { mutableStateOf(false) }
             if (failed) RetryMedia(retry)
-            else if (entry.kind == "gif") {
+            else if (entry.kind == "video") {
+                var poster by remember(file) { mutableStateOf<Bitmap?>(null) }
+                LaunchedEffect(file) {
+                    poster = withContext(Dispatchers.IO) {
+                        val reader = MediaMetadataRetriever()
+                        try {
+                            reader.setDataSource(file.absolutePath)
+                            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                                val w = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 640
+                                val h = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 360
+                                val scale = 640f / maxOf(w, h, 640)
+                                reader.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                    (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                            } else reader.frameAtTime
+                        } catch (_: Exception) {
+                            null // A missing keyframe must not block playback.
+                        } finally { runCatching { reader.release() } }
+                    }
+                    poster?.let { ratio = it.width.toFloat() / it.height }
+                }
+                poster?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = scale) }
+                Icon(painterResource(DowntifyIcons.Play), "Play video",
+                    Modifier.size(48.dp).background(Color.Black.copy(alpha = .6f), RoundedCornerShape(50)).padding(10.dp),
+                    tint = Color.White)
+            } else if (entry.kind == "gif") {
                 AsyncImage(file, "GIF", Modifier.fillMaxSize(), contentScale = scale,
                     onSuccess = {
                         val image = it.result.image
@@ -142,16 +237,16 @@ internal fun ChatImage(entry: ChatMessage, api: PuffdeckApi, modifier: Modifier,
 }
 
 @Composable
-internal fun MediaViewer(entry: ChatMessage, api: PuffdeckApi, dismiss: () -> Unit) {
+internal fun MediaViewer(entry: ChatMessage, api: PuffdeckApi, media: ChatFiles, dismiss: () -> Unit) {
     Dialog(onDismissRequest = dismiss) {
         Surface(shape = MaterialTheme.shapes.extraLarge) {
             Column(horizontalAlignment = Alignment.End) {
                 IconButton(onClick = dismiss) { Icon(painterResource(DowntifyIcons.Close), "Close") }
                 val bounds = Modifier.fillMaxWidth().fillMaxHeight(.65f)
                 if (entry.kind == "video") Box(bounds, contentAlignment = Alignment.Center) {
-                    MediaFile(entry, api) { file, _ ->
+                    MediaFile(entry, media) { file, retry ->
                         var error by remember { mutableStateOf(false) }
-                        if (error) Text("This phone couldn’t play this video.")
+                        if (error) RetryMedia(retry)
                         else AndroidView(factory = { context ->
                             VideoView(context).apply {
                                 setMediaController(MediaController(context))
@@ -161,7 +256,7 @@ internal fun MediaViewer(entry: ChatMessage, api: PuffdeckApi, dismiss: () -> Un
                             }
                         }, onRelease = { it.stopPlayback() })
                     }
-                } else ChatImage(entry, api, bounds)
+                } else ChatImage(entry, api, bounds, media = media)
             }
         }
     }

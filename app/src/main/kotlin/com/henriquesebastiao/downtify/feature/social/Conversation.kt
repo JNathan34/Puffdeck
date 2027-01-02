@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.social
 
 import androidx.compose.foundation.layout.*
+import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
 import com.henriquesebastiao.downtify.feature.share.*
 import com.henriquesebastiao.downtify.core.model.CatalogLinks
 import androidx.compose.foundation.lazy.LazyColumn
@@ -69,10 +70,12 @@ internal fun Conversation(
     join: (String) -> Unit = {}, decline: (String) -> Unit = {},
     presence: com.henriquesebastiao.downtify.core.network.FriendPresence? = null,
     playlists: List<Playlist> = emptyList(), refreshLibrary: suspend () -> Unit = {},
+    playingId: String? = null,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val peer = person.id
+    val media = rememberChatFiles(api, peer)
     val scope = rememberCoroutineScope()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val list = rememberLazyListState()
@@ -239,6 +242,10 @@ internal fun Conversation(
     }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)
             .background(if (theme == ChatColour.Default) Color.Transparent else tint.copy(alpha = .065f))
+            // The dock already includes the system navigation area. Reserve its
+            // full measured height, then apply only the keyboard extending above it.
+            .padding(bottom = LocalBottomBarsInset.current)
+            .consumeWindowInsets(WindowInsets(bottom = LocalBottomBarsInset.current))
             .navigationBarsPadding().imePadding().padding(horizontal = 12.dp)) {
             if (offline) Text("Couldn’t refresh. Retrying…", style = MaterialTheme.typography.bodySmall)
             if (history == null && !offline) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -273,7 +280,7 @@ internal fun Conversation(
                         } else if (older?.mine != entry.mine) Spacer(Modifier.height(5.dp))
                         Bubble(entry, api, byId[entry.body], play, { viewing = entry }, { unsend = entry },
                             first = divider != null || older?.mine != entry.mine, theme = theme,
-                            playlists = playlistIndex, tracks = byId)
+                            playlists = playlistIndex, tracks = byId, playing = entry.body == playingId, media = media)
                     }
                 }
                 if (more) item {
@@ -378,7 +385,7 @@ internal fun Conversation(
                 }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             }, dismissButton = { TextButton(onClick = { unsend = null }) { Text("Cancel") } })
     }
-    viewing?.let { MediaViewer(it, api) { viewing = null } }
+    viewing?.let { MediaViewer(it, api, media) { viewing = null } }
 }
 
 @Composable
@@ -398,7 +405,7 @@ internal fun Bubble(
     entry: ChatMessage, api: PuffdeckApi, track: Track?, play: (Track) -> Unit,
     view: () -> Unit, remove: () -> Unit, first: Boolean = true,
     theme: ChatColour = ChatColour.Default, playlists: Map<String, Playlist> = emptyMap(),
-    tracks: Map<String, Track> = emptyMap(),
+    tracks: Map<String, Track> = emptyMap(), playing: Boolean = false, media: ChatFiles? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val mine = entry.mine
@@ -449,9 +456,9 @@ internal fun Bubble(
             )) {
             if (plain) {
                 MessageText(entry.body, stamp, entry.status.takeIf { mine })
-            } else if (entry.kind == "photo" || entry.kind == "gif") {
+            } else if (entry.kind == "photo" || entry.kind == "gif" || entry.kind == "video") {
                 Box(Modifier.padding(3.dp)) {
-                    ChatImage(entry, api, Modifier.width(236.dp), preview = true)
+                    ChatImage(entry, api, Modifier.width(236.dp), preview = true, media = media)
                     CompositionLocalProvider(LocalContentColor provides Color.White) {
                         MessageStamp(stamp, entry.status.takeIf { mine }, Modifier.align(Alignment.BottomEnd)
                             .padding(5.dp).background(Color.Black.copy(alpha = .62f), CircleShape)
@@ -470,15 +477,7 @@ internal fun Bubble(
                     } else if (shared != null) {
                         SharedCollectionCard(shared, entry.body, playlists[shared.id], tracks)
                     }
-                    "song" -> SharedSongCard(track)
-                    "video" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).background(LocalContentColor.current.copy(alpha = .12f), CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Icon(painterResource(DowntifyIcons.Play), null, Modifier.size(22.dp))
-                        }
-                        Text("Play video", Modifier.padding(start = 10.dp, end = 14.dp),
-                            style = MaterialTheme.typography.titleSmall)
-                    }
+                    "song" -> SharedSongCard(track, playing)
                 }
                 MessageStamp(stamp, entry.status.takeIf { mine }, Modifier.align(Alignment.End))
             }

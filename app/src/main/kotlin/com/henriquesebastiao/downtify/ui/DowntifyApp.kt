@@ -216,7 +216,7 @@ private fun MainShell(main: MainViewModel) {
     val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
     val inChat = destination?.hasRoute<FriendsRoute>() == true && listeners.visibleChat != 0
     val noBar = onSettings || inChat || (destination?.hasRoute<RoomsRoute>() == true && inRoom)
-    val miniPlayer = hasMedia && !noBar && destination?.hasRoute<DjRoute>() != true
+    val miniPlayer = hasMedia && (!noBar || inChat) && destination?.hasRoute<DjRoute>() != true
     AppDrawer(
         edgeSwipeEnabled = !expansion.showing,
         synced = listeners.mine,

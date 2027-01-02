@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.40", "Music in Friends",
+        improved = "The mini player stays with you in chats. Tap shared songs to play, pause or resume. Photos, GIFs and videos reuse downloads while the conversation is open.",
+    ),
+    VersionEntry(
         "0.11.39", "AI DJ sign-in",
         improved = "Connect ChatGPT once across devices with the updated server. Sign-in copies just the letters and numbers and keeps your code visible in supported browsers.",
     ),

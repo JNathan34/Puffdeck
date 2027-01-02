@@ -1,6 +1,13 @@
 package com.henriquesebastiao.downtify.ui
 
 import android.view.View
+import com.henriquesebastiao.downtify.core.network.ChatMessage
+import com.henriquesebastiao.downtify.core.network.Person
+import com.henriquesebastiao.downtify.core.network.PuffdeckApi
+import com.henriquesebastiao.downtify.core.network.SocialState
+import com.henriquesebastiao.downtify.feature.social.Conversation
+import io.mockk.coEvery
+import io.mockk.mockk
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -98,6 +105,49 @@ class PlaybackNoticeTest {
         }
         menu.performClick()
         assertTrue(opened)
+    }
+
+    @Test fun friendChatClearsPlayerAndKeyboard() {
+        val api = mockk<PuffdeckApi>()
+        val track = PreviewData.tracks[1]
+        coEvery { api.command(any()) } returns SocialState(messages = listOf(
+            ChatMessage(35, false, "song", track.id, System.currentTimeMillis())))
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            DowntifyTheme(darkTheme = true) {
+                PlaybackScaffold(layoutType = NavigationSuiteType.None, navigationSuiteItems = {},
+                    snackbar = remember { SnackbarHostState() }, showMini = true, showingPlayer = false,
+                    mini = {
+                        MiniPlayer(PlayerState(track = track, isPlaying = true),
+                            onOpen = {}, onTogglePlay = {}, modifier = Modifier.padding(12.dp, 8.dp).testTag("mini"))
+                    }, nowPlaying = {}, notices = {}) {
+                    Conversation(Person(2, "Alex", "friend"), api, listOf(track), {}, {}, {}, playingId = track.id)
+                }
+            }
+        }
+        fun keyboard(height: Int) {
+            compose.runOnIdle {
+                val insets = WindowInsetsCompat.Builder()
+                    .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48))
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, height)).build()
+                ViewCompat.dispatchApplyWindowInsets(view.parent as View, insets)
+            }
+            compose.mainClock.advanceTimeBy(600)
+        }
+        keyboard(0)
+        val send = compose.onNodeWithContentDescription("Send")
+        val mini = compose.onNodeWithTag("mini")
+        compose.onNodeWithContentDescription("Pause song").assertIsDisplayed()
+        assertTrue(send.fetchSemanticsNode().boundsInRoot.bottom <= mini.fetchSemanticsNode().boundsInRoot.top)
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "friend-player.png").outputStream().use {
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        keyboard(310)
+        assertTrue(send.fetchSemanticsNode().boundsInRoot.bottom in 480f..522f)
     }
 
     @Test fun searchFeedbackClearsPlaybackAndKeyboard() {
