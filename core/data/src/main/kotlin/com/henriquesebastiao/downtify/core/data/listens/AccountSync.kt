@@ -18,6 +18,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.HttpException
 
@@ -25,7 +26,7 @@ import retrofit2.HttpException
 val Session.accountOwner: String get() = if (accountId > 0)
     "${serverId.ifBlank { baseUrl }}\u001fuser:$accountId" else "pair:$playbackOwner"
 
-internal data class AccountValue(val kind: String, val key: String, val value: String, val time: Long)
+internal data class AccountValue(val kind: String, val key: String, val value: String, val time: Long, val fields: String?)
 
 @Singleton
 class AccountSync @Inject constructor(
@@ -63,12 +64,12 @@ class AccountSync @Inject constructor(
 
     private fun documents(owner: String, where: String): List<AccountValue> =
         history.readableDatabase.rawQuery(
-            "SELECT kind,ref,value,changed FROM account_state WHERE owner=? AND $where ORDER BY changed DESC",
+            "SELECT kind,ref,value,changed,fields FROM account_state WHERE owner=? AND $where ORDER BY changed DESC",
             arrayOf(owner),
         ).use { rows ->
             buildList {
                 while (rows.moveToNext()) {
-                    add(AccountValue(rows.getString(0), rows.getString(1), rows.getString(2), rows.getLong(3)))
+                    add(AccountValue(rows.getString(0), rows.getString(1), rows.getString(2), rows.getLong(3), rows.getString(4)))
                 }
             }
         }
@@ -89,16 +90,30 @@ class AccountSync @Inject constructor(
         edits.withLock {
             if (current?.token != session.token) return@withLock
             val owner = session.accountOwner
-            val value = transform(if (kind == "recent") null else read(session, kind).firstOrNull())
+            val previous = if (kind == "recent") null else read(session, kind).firstOrNull()
+            val value = transform(previous)
             val limit = when (kind) {
                 "preferences" -> 262144
                 "recent" -> 8192
                 else -> 1_500_000
             }
             if (value.length > limit || key.length > 512) return@withLock
+            // An older device changing its font must not replace another phone's
+            // new look. Keep the union of unsent fields across offline edits.
+            val fields = if (kind == "preferences") {
+                val pending = documents(owner, "kind='preferences' AND pending=1").singleOrNull()
+                val before = JSONObject(previous ?: "{}")
+                val after = JSONObject(value)
+                val changed = (before.keys().asSequence() + after.keys().asSequence())
+                    .filter { before.opt(it)?.toString() != after.opt(it)?.toString() }.toMutableSet()
+                if (changed.isEmpty()) return@withLock
+                pending?.fields?.let { changed.addAll(fieldNames(it)) }
+                // Pre-upgrade pending rows used whole-document writes.
+                if (pending != null && pending.fields == null) null else JSONArray(changed.toList()).toString()
+            } else null
             history.writableDatabase.execSQL(
-                "INSERT OR REPLACE INTO account_state VALUES(?,?,?,?,?,1)",
-                arrayOf<Any>(owner, kind, key, value, time),
+                "INSERT OR REPLACE INTO account_state VALUES(?,?,?,?,?,1,?)",
+                arrayOf<Any?>(owner, kind, key, value, time, fields),
             )
             changes.update { it + 1 }
             wake.trySend(Unit)
@@ -112,13 +127,19 @@ class AccountSync @Inject constructor(
         return page
     }
 
+    private fun fieldNames(raw: String): List<String> {
+        val names = JSONArray(raw)
+        return List(names.length()) { names.getString(it) }
+    }
+
     private suspend fun pushDocuments(session: Session) {
         if (session.accountId <= 0) return
         val owner = session.accountOwner
         for (item in documents(owner, "pending=1")) {
-            exchange(session, AccountRequest(item.kind, session.accountId, key = item.key, value = item.value, time = item.time))
+            exchange(session, AccountRequest(item.kind, session.accountId, key = item.key, value = item.value,
+                time = item.time, fields = item.fields?.let(::fieldNames)))
             history.writableDatabase.execSQL(
-                "UPDATE account_state SET pending=0 WHERE owner=? AND kind=? AND ref=? AND changed=? AND value=?",
+                "UPDATE account_state SET pending=0, fields=NULL WHERE owner=? AND kind=? AND ref=? AND changed=? AND value=?",
                 arrayOf<Any>(owner, item.kind, item.key, item.time, item.value),
             )
         }
@@ -130,7 +151,7 @@ class AccountSync @Inject constructor(
             delete("account_state", "owner=? AND pending=0", arrayOf(owner))
             fun insert(kind: String, key: String, value: String, time: Long) {
                 if (value.isNotEmpty() && value.length <= 1_500_000) execSQL(
-                    "INSERT OR IGNORE INTO account_state VALUES(?,?,?,?,?,0)", arrayOf<Any>(owner, kind, key, value, time),
+                    "INSERT OR IGNORE INTO account_state VALUES(?,?,?,?,?,0,NULL)", arrayOf<Any>(owner, kind, key, value, time),
                 )
             }
             insert("preferences", "", page.preferences, page.preferencesTime)

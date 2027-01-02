@@ -28,7 +28,7 @@ data class Look(
         photo = photo?.takeIf { it.matches(Regex("[a-f0-9-]{36}\\.(jpg|gif|webp)")) },
     )
 
-    // Only portable style values leave the device. A photo is always private.
+    // Public share codes never include personal wallpaper references.
     fun shareCode(): String = "SS1:" + Json.encodeToString(copy(
         photo = null, backdrop = if (backdrop == Backdrop.Photo) Backdrop.Solid else backdrop,
     ))
@@ -47,7 +47,16 @@ data class Look(
 }
 
 @Serializable
-data class LookBook(val active: Look = Look(), val saved: Map<String, Look> = emptyMap()) {
+data class LookBook(
+    val active: Look = Look(),
+    val saved: Map<String, Look> = emptyMap(),
+    val syncedPhotos: Set<String> = emptySet(),
+) {
+    fun referencedOnly(): LookBook {
+        val photos = (saved.values + active).mapNotNull { it.safe().photo }.toSet()
+        return copy(syncedPhotos = syncedPhotos.intersect(photos))
+    }
+
     fun encode() = Json.encodeToString(this)
 
     companion object {
@@ -57,7 +66,7 @@ data class LookBook(val active: Look = Look(), val saved: Map<String, Look> = em
             if (value == null) return LookBook()
             return runCatching {
                 val book = reader.decodeFromString<LookBook>(value)
-                LookBook(book.active.safe(), book.saved.mapValues { it.value.safe() })
+                LookBook(book.active.safe(), book.saved.mapValues { it.value.safe() }, book.syncedPhotos).referencedOnly()
             }.getOrDefault(LookBook())
         }
     }

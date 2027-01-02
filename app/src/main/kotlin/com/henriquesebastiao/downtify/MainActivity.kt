@@ -29,6 +29,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.feature.settings.LocalSyncedPhotos
+import com.henriquesebastiao.downtify.feature.settings.LocalThemeImages
+import com.henriquesebastiao.downtify.feature.settings.ThemeImages
 import com.henriquesebastiao.downtify.feature.settings.SoundTheme
 import com.henriquesebastiao.downtify.feature.settings.isDark
 import com.henriquesebastiao.downtify.core.player.PlayerController
@@ -50,6 +53,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var player: PlayerController
+    @Inject lateinit var themeImages: ThemeImages
 
     internal val glasses by viewModels<MetaRemote>()
     private val viewModel: MainViewModel by viewModels()
@@ -105,7 +109,11 @@ class MainActivity : ComponentActivity() {
                 onDispose { if (amoled) window.setBackgroundDrawable(original) }
             }
             SoundTheme(appearance, darkTheme) {
-                CompositionLocalProvider(LocalSwipeToQueueEnabled provides appearance.swipeToQueue) {
+                CompositionLocalProvider(
+                    LocalSwipeToQueueEnabled provides appearance.swipeToQueue,
+                    LocalThemeImages provides themeImages,
+                    LocalSyncedPhotos provides appearance.looks.syncedPhotos,
+                ) {
                     DowntifyApp(viewModel = viewModel)
                 }
                 BrowserLoginHost(viewModel)

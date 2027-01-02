@@ -58,10 +58,14 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
     var input by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val share = LocalShare.current
+    val images = LocalThemeImages.current
+    val scope = rememberCoroutineScope()
+    var uploading by remember { mutableStateOf(false) }
+    var uploadFailed by remember { mutableStateOf(false) }
     val look = book.active
     val update: (Look) -> Unit = { book = book.copy(active = it) }
     val back: () -> Unit = { if (book == settings.looks) close() else prompt = Prompt.Discard }
-    BackHandler(onBack = back)
+    BackHandler { if (!uploading) back() }
     LaunchedEffect(Unit) {
         val all = settings.looks.saved.values + book.saved.values + listOf(look, settings.looks.active)
         cleanWallpapers(context, all.mapNotNull { it.photo }.toSet())
@@ -178,10 +182,26 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
                                         Text("Import code")
                                     }
                                 }
-                                if (look.backdrop == Backdrop.Photo) Note("Your background image stays on this device.")
+                                if (look.backdrop == Backdrop.Photo) Note("Shared looks never include your image.")
                             }
                             Panel.Colours -> ColourPanel(look, update)
-                            Panel.Background -> BackgroundPanel(look, update)
+                            Panel.Background -> {
+                                BackgroundPanel(look, update)
+                                val image = look.photo
+                                if (images != null && look.backdrop == Backdrop.Photo && image != null) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                                            Heading("Sync this image")
+                                            Note("Save a private copy on your server for your other Android devices.")
+                                        }
+                                        Switch(image in book.syncedPhotos, { enabled ->
+                                            uploadFailed = false
+                                            book = book.copy(syncedPhotos = if (enabled) book.syncedPhotos + image
+                                                else book.syncedPhotos - image)
+                                        }, modifier = Modifier.semantics { contentDescription = "Sync this image" })
+                                    }
+                                }
+                            }
                             Panel.Style -> {
                                 Range("Text size", look.textSize, 85..120) { update(look.copy(textSize = it)) }
                                 Range("Rounded corners", look.rounding, 0..150) { update(look.copy(rounding = it)) }
@@ -201,10 +221,53 @@ internal fun ThemeStudio(settings: UserSettings, save: (LookBook) -> Unit, close
                     OutlinedButton(onClick = { input = ""; prompt = Prompt.Save }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                         Text("Save look")
                     }
-                    Button(onClick = { save(book); close() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Apply") }
+                    Button(
+                        enabled = !uploading,
+                        onClick = {
+                            val applied = book.referencedOnly()
+                            val added = applied.syncedPhotos - settings.looks.syncedPhotos
+                            if (added.isEmpty()) {
+                                save(applied)
+                                close()
+                            } else {
+                                uploading = true
+                                uploadFailed = false
+                                scope.launch {
+                                    try {
+                                        requireNotNull(images).upload(added)
+                                        save(applied)
+                                        close()
+                                    } catch (cancel: CancellationException) {
+                                        throw cancel
+                                    } catch (_: Exception) {
+                                        uploadFailed = true
+                                    } finally {
+                                        uploading = false
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(if (uploading) "Syncing…" else "Apply") }
                 }
             }
         }
+    }
+    if (uploading) {
+        AlertDialog(
+            onDismissRequest = {},
+            confirmButton = {},
+            title = { Text("Syncing background") },
+            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+        )
+    }
+    if (uploadFailed) {
+        AlertDialog(
+            onDismissRequest = { uploadFailed = false },
+            title = { Text("Couldn’t sync your image") },
+            text = { Text("Check your server connection and try again, or turn off Sync this image to keep it on this device.") },
+            confirmButton = { TextButton(onClick = { uploadFailed = false }) { Text("OK") } },
+        )
     }
     if (prompt == Prompt.Delete || prompt == Prompt.Discard) {
         val deleting = prompt == Prompt.Delete

@@ -44,6 +44,34 @@ class ThemeStudioTest {
     }
 
     @Test
+    fun privatePhotoRequiresExplicitOptInAndSuccessfulUpload() {
+        val images = io.mockk.mockk<ThemeImages>()
+        val name = "fa3134e9-0d96-4a76-92ed-455a729b70a1.gif"
+        val look = Look(backdrop = Backdrop.Photo, photo = name)
+        val settings = UserSettings(theme = ThemeMode.Dark, looks = LookBook(look))
+        io.mockk.coEvery { images.upload(setOf(name)) } throws java.io.IOException()
+        compose.setContent {
+            SoundTheme(settings) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalThemeImages provides images) {
+                    ThemeStudio(settings, { result = it }, {})
+                }
+            }
+        }
+        tap("Background")
+        compose.onNodeWithContentDescription("Sync this image").performScrollTo().assertIsOff().performClick()
+        compose.onNodeWithContentDescription("Sync this image").assertIsOn()
+        tap("Apply")
+        compose.onNodeWithText("Couldn’t sync your image").assertIsDisplayed()
+        assertNull(result)
+        tap("OK")
+        io.mockk.coEvery { images.upload(setOf(name)) } returns Unit
+        tap("Apply")
+        compose.waitForIdle()
+        assertEquals(setOf(name), result?.syncedPhotos)
+        assertFalse(look.shareCode().contains(name))
+    }
+
+    @Test
     fun studioSharesTheSelectedLookThroughTheSongMenu() {
         var sent: com.henriquesebastiao.downtify.feature.share.MusicShare? = null
         val settings = UserSettings(theme = ThemeMode.Dark)

@@ -72,7 +72,7 @@ data class Listening(
 
 @Singleton
 class ListeningHistory @Inject constructor(@ApplicationContext context: Context) :
-    SQLiteOpenHelper(context, "puffdeck-listens.db", null, 2) {
+    SQLiteOpenHelper(context, "puffdeck-listens.db", null, 3) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE listens(play TEXT, owner TEXT, started INTEGER, song TEXT,
@@ -81,10 +81,14 @@ class ListeningHistory @Inject constructor(@ApplicationContext context: Context)
         db.execSQL("CREATE INDEX periods ON listens(owner,started)")
         db.execSQL("CREATE INDEX cursor_id ON listens(owner,serverId)")
         db.execSQL("""CREATE TABLE account_state(owner TEXT, kind TEXT, ref TEXT, value TEXT,
-            changed INTEGER, pending INTEGER, PRIMARY KEY(owner,kind,ref))""")
+            changed INTEGER, pending INTEGER, fields TEXT, PRIMARY KEY(owner,kind,ref))""")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion == 2) {
+            db.execSQL("ALTER TABLE account_state ADD COLUMN fields TEXT")
+            return
+        }
         // Old rows use a device identity. Preserve them separately, never adopt them on login.
         db.execSQL("ALTER TABLE listens RENAME TO legacy_listens")
         db.execSQL("DROP INDEX IF EXISTS periods")

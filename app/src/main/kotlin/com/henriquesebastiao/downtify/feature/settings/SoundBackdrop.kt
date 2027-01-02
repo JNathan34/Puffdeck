@@ -37,12 +37,12 @@ import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private fun Context.photoDirectory() = File(noBackupFilesDir, "wallpapers")
+internal fun Context.photoDirectory() = File(noBackupFilesDir, "wallpapers")
 
 internal val Look.animatedImage: Boolean
     get() = backdrop == Backdrop.Photo && (photo?.endsWith(".gif") == true || photo?.endsWith(".webp") == true)
 
-private fun String.posterName() = substringBeforeLast('.') + ".jpg"
+internal fun String.posterName() = substringBeforeLast('.') + ".jpg"
 
 // The picker can supply a generic MIME type. Preserve the original frames only for known formats.
 private fun animationFormat(header: ByteArray): String? {
@@ -159,7 +159,22 @@ internal fun SoundBackdrop(look: Look, modifier: Modifier = Modifier) {
         val layer = Modifier.matchParentSize().graphicsLayer { alpha = strength }
         if (look.backdrop == Backdrop.Photo) {
             look.photo?.let { name ->
-                AsyncImage(
+                val images = LocalThemeImages.current
+                val synced = name in LocalSyncedPhotos.current
+                var ready by remember(name, synced) { mutableStateOf(!synced) }
+                LaunchedEffect(name, synced, visible) {
+                    if (synced && visible && !ready && images != null) {
+                        try {
+                            images.restore(name)
+                            ready = true
+                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            // Keep theme colours offline. Retry when the app is visible again.
+                        }
+                    }
+                }
+                if (ready) AsyncImage(
                     model = File(context.photoDirectory(), if (active) name else name.posterName()), contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = if (look.animatedImage) layer else layer.graphicsLayer {
                         val t = phase?.value ?: 0f

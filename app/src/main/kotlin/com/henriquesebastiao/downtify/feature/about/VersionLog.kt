@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.46", "Theme sync",
+        improved = "Turn on Sync this image in Theme Studio to use a photo or GIF on your other Android devices. Updating an unrelated setting keeps your newer theme intact.",
+    ),
+    VersionEntry(
         "0.11.45", "Your Library",
         improved = "Choose Songs, Albums, Artists, Playlists or Liked songs as your starting tab in Settings → Appearance → Library opens on.",
     ),

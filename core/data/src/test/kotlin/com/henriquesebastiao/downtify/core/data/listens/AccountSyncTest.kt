@@ -4,6 +4,9 @@ import androidx.room.Room
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import com.henriquesebastiao.downtify.core.data.settings.Backdrop
+import com.henriquesebastiao.downtify.core.data.settings.Look
+import com.henriquesebastiao.downtify.core.data.settings.LookBook
 import com.henriquesebastiao.downtify.core.data.settings.LibraryTab
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -44,6 +48,94 @@ class AccountSyncTest {
         duration = 90.0, codec = "flac", bitrate = 900_000, sampleRate = 44_100, channels = 2,
         size = 100, added = 0, hasCover = false, playlists = emptyList(),
     )
+
+    @Test fun wallpaperRequestsAreBoundToTheCurrentAccount() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val session = Session(server.url("/").toString(), "s", "Music", "phone", "alice", "Alice", 10)
+            val sessions = mockk<SessionStore>()
+            every { sessions.current } returns session
+            val factory = ApiFactory(OkHttpClient.Builder().addInterceptor(AuthInterceptor(sessions)).build())
+            val api = factory.account(session.baseUrl)
+            val name = "fa3134e9-0d96-4a76-92ed-455a729b70a1.gif"
+            server.enqueue(MockResponse.Builder().code(204).build())
+            api.uploadWallpaper(session, 10, name, "image".toRequestBody())
+            val upload = server.takeRequest()
+            assertEquals("/api/puffdeck/wallpaper/10/" + name, upload.url.encodedPath)
+            assertEquals("Bearer alice", upload.headers["Authorization"])
+            assertEquals("image", upload.body!!.utf8())
+            server.enqueue(MockResponse.Builder().body("image").build())
+            assertEquals("image", api.wallpaper(session, 10, name).use { it.string() })
+            assertEquals("Bearer alice", server.takeRequest().headers["Authorization"])
+            every { sessions.current } returns session.copy(token = "bob", accountId = 11)
+            server.enqueue(MockResponse.Builder().code(403).build())
+            assertTrue(runCatching { api.wallpaper(session, 10, name).close() }.isFailure)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun themeAndLibraryRestoreOnFreshPhoneWithOnlyEditedKeysSent() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, DowntifyDatabase::class.java).build()
+        db.tracks().upsert(listOf(TrackEntity.from(song)))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val sessions = mockk<SessionStore>(relaxed = true)
+        val history = ListeningHistory(context)
+        try {
+            MockWebServer().use { server ->
+                server.start()
+                val a = Session(server.url("/").toString(), "server", "Music", "phone", "alice", "Alice", 10)
+                val paired = MutableStateFlow<Session?>(a)
+                every { sessions.session } returns paired
+                every { sessions.current } answers { paired.value }
+                val factory = ApiFactory(OkHttpClient.Builder().addInterceptor(AuthInterceptor(sessions)).build())
+                scope.cancel()
+                val account = AccountSync(sessions, factory, db, history, scope)
+                fun reply(body: String) = server.enqueue(MockResponse.Builder().body(body).build())
+                val device = object : DataStore<Preferences> {
+                    override val data = MutableStateFlow(emptyPreferences())
+                    override suspend fun updateData(transform: suspend (Preferences) -> Preferences) =
+                        transform(data.value).also { data.value = it }
+                }
+                val settings = SettingsRepository(device, account)
+                val name = "fa3134e9-0d96-4a76-92ed-455a729b70a1.gif"
+                val book = LookBook(Look(backdrop = Backdrop.Stars),
+                    mapOf("Mine" to Look(backdrop = Backdrop.Photo, photo = name)), setOf(name))
+                settings.setLooks(book)
+                settings.setAppScale(90)
+                settings.setLibraryStart(LibraryTab.Artists)
+                val raw = account.read(a, "preferences").single()
+                val page = JSONObject().put("accountId", 10).put("preferences", raw).toString()
+                reply("""{"accountId":10}""")
+                reply(page)
+                assertTrue(account.sync(a))
+                val fields = JSONObject(server.takeRequest().body!!.utf8()).getJSONArray("fields")
+                assertEquals(setOf("theme_studio_v1", "app_scale", "library_start"),
+                    (0 until fields.length()).map(fields::getString).toSet())
+                server.takeRequest()
+                history.writableDatabase.delete("account_state", null, null)
+                val fresh = a.copy(deviceId = "fresh", token = "tablet")
+                paired.value = fresh
+                assertEquals(LookBook(), settings.settings.first().looks)
+                reply(page)
+                assertTrue(account.sync(fresh))
+                assertEquals("Bearer tablet", server.takeRequest().headers["Authorization"])
+                val restored = settings.settings.first()
+                assertEquals(book, restored.looks)
+                assertEquals(90, restored.appScale)
+                assertEquals(LibraryTab.Artists, restored.libraryStart)
+                settings.setTheme(ThemeMode.Dark)
+                reply("""{"accountId":10}""")
+                reply(page)
+                assertTrue(account.sync(fresh))
+                assertEquals("""["theme"]""", JSONObject(server.takeRequest().body!!.utf8()).getJSONArray("fields").toString())
+            }
+        } finally {
+            scope.cancel()
+            history.close()
+            db.close()
+        }
+    }
 
     @Test fun serverHistoryIsPrivateAcrossSwitchReinstallAndOfflineRetry() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
