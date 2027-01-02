@@ -1,5 +1,7 @@
 package com.henriquesebastiao.downtify.feature.dj
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,14 +40,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 @Composable
-internal fun DjScreen(model: DjViewModel, back: () -> Unit, open: (String) -> Unit, social: SocialViewModel) {
+internal fun DjScreen(model: DjViewModel, back: () -> Unit, open: (String) -> Unit, social: SocialViewModel,
+    voiceAllowed: Boolean, playerBar: @Composable () -> Unit,
+) {
     val library by model.snapshot.collectAsStateWithLifecycle()
     val currentTrack = remember(social) { social.playback.map { it.track }.distinctUntilChanged() }
     val playing by currentTrack.collectAsStateWithLifecycle(initialValue = social.playback.value.track)
     DjContent(
         model.state, back, open, model::action, model::send, model::remove, model::rename,
         library?.tracks.orEmpty(), playing, model::attach, model::detach, model::parseInput,
-        takeHandoff = model::takeHandoff,
+        takeHandoff = model::takeHandoff, voiceAllowed = voiceAllowed, playerBar = playerBar,
         play = { song -> library?.byId?.get(song.id)?.let(social::play) },
     )
 }
@@ -67,6 +71,9 @@ internal fun DjContent(
     parse: (String) -> String = { it },
     play: (Pick) -> Unit = {},
     takeHandoff: () -> Boolean = { false },
+    playerBar: @Composable () -> Unit = {},
+    voiceAllowed: Boolean = true,
+    createVoice: ((String) -> Unit) -> DjVoice = { DjVoice(it) },
 ) {
     val colors = MaterialTheme.colorScheme
     val login = rememberHandoff(state.code, takeHandoff)
@@ -81,7 +88,12 @@ internal fun DjContent(
     var picker by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
-    val canSend = state.linked && !busy && !state.settingsFailed && !state.locked && (input.isNotBlank() || state.attachments.isNotEmpty())
+    val insert by rememberUpdatedState<(String) -> Unit> { words -> input = parse(appendSpeech(input, words)) }
+    val voice = remember(state.chatId) { createVoice { insert(it) } }
+    val voiceEnabled = voiceAllowed && state.linked && !state.locked && !previous && !picker && !review && !startOver && !busy
+    val startVoice = rememberVoiceStart(voice, voiceEnabled)
+    BackHandler(voice.active) { voice.cancel() }
+    val canSend = state.linked && !busy && !voice.active && !state.naming && !state.settingsFailed && !state.locked && (input.isNotBlank() || state.attachments.isNotEmpty())
     fun submit() {
         if (canSend) {
             send(input)
@@ -97,8 +109,20 @@ internal fun DjContent(
         }
         scroll.animateScrollToItem(index)
     }
+    // Follow a shrinking viewport only when the reader was at the end.
+    LaunchedEffect(scroll) {
+        var height = 0
+        var atEnd = true
+        snapshotFlow { scroll.layoutInfo.viewportSize.height to scroll.canScrollForward }.collect { (now, more) ->
+            if (atEnd && height > now && now > 0 && !scroll.isScrollInProgress) {
+                scroll.scrollBy((height - now).toFloat())
+            }
+            height = now
+            atEnd = !scroll.canScrollForward || !more
+        }
+    }
     SoundScaffold(contentWindowInsets = WindowInsets(0), topBar = {
-        PageHeader("AI DJ", onBack = back, backLabel = "Back") {
+        PageHeader(state.displayName, onBack = back, backLabel = "Back") {
             if (!state.temporary) {
                 CircleButton(DowntifyIcons.History, "Previous chats", {
                     focus.clearFocus()
@@ -125,12 +149,12 @@ internal fun DjContent(
                 if (state.linked || reading) itemsIndexed(state.lines) { index, line ->
                     val current = index == state.draftIndex
                     val message = if (current) line.copy(cards = state.songs, mix = state.title.ifBlank { "Untitled mix" }) else line
-                    Message(message, play, open, if (current && !busy && state.linked) ({ review = true }) else null)
+                    Message(message, play, open, if (current && !busy && state.linked) ({ review = true }) else null, state.displayName)
                     if (state.linked && index == state.lines.lastIndex && !busy && !state.locked && !state.settingsFailed && state.choices.isNotEmpty() &&
                         (state.suggestions || state.choices == sources.keys.toList())) {
                         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.choices.forEach { choice ->
-                                OutlinedButton(onClick = { focus.clearFocus(); send(choice) },
+                                OutlinedButton(onClick = { focus.clearFocus(); send(choice) }, enabled = !voice.active && !state.naming,
                                     contentPadding = PaddingValues(14.dp, 8.dp)) { Text(choice, color = colors.primary) }
                             }
                         }
@@ -156,7 +180,7 @@ internal fun DjContent(
                         Text("Try asking", Modifier.padding(start = 6.dp, top = 12.dp), style = type.titleMedium)
                     }
                     items(listOf(if (state.personal) "What have I been playing most?" else "What is dream pop?", "Find songs for a late drive", "Make a party playlist")) {
-                        Suggestion(it, state.linked) { focus.clearFocus(); send(it) }
+                        Suggestion(it, state.linked && !voice.active && !state.naming) { focus.clearFocus(); send(it) }
                     }
                 }
             }
@@ -183,6 +207,7 @@ internal fun DjContent(
                     Text("Connect ChatGPT to reply")
                 }
             }
+            playerBar()
             if (showChat && !state.locked) {
                 Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp, 8.dp)) {
                     if (state.attachments.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -193,7 +218,10 @@ internal fun DjContent(
                                 trailingIcon = { Icon(painterResource(DowntifyIcons.Close), "Detach " + pick.title, Modifier.size(16.dp)) })
                         }
                     }
-                    TextField(input, { input = parse(it) }, Modifier.fillMaxWidth(), maxLines = 4, enabled = state.linked,
+                    if (voice.error.isNotBlank()) Text(voice.error, Modifier.padding(8.dp, 4.dp),
+                        style = type.bodySmall, color = colors.error)
+                    if (voice.active) VoiceBar(voice)
+                    else TextField(input, { voice.error = ""; input = parse(it) }, Modifier.fillMaxWidth(), maxLines = 4, enabled = state.linked,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { submit() }),
                         shape = RoundedCornerShape(28.dp),
@@ -202,15 +230,22 @@ internal fun DjContent(
                             focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                         ),
-                        placeholder = { Text("Ask AI DJ…") },
+                        placeholder = { Text("Ask " + state.displayName + "…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = {
                             IconButton({ focus.clearFocus(); picker = true }, enabled = state.linked) {
                                 Icon(painterResource(DowntifyIcons.Song), "Attach songs", tint = colors.primary)
                             }
                         },
                         trailingIcon = {
-                            FilledIconButton(::submit, enabled = canSend) {
-                                Icon(painterResource(DowntifyIcons.ArrowUpward), "Send")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton({ focus.clearFocus(); startVoice() }, enabled = voiceEnabled && input.length < 600) {
+                                    Icon(painterResource(R.drawable.ic_dj_mic), "Voice typing")
+                                }
+                                if (input.isNotBlank() || state.attachments.isNotEmpty()) {
+                                    FilledIconButton(::submit, enabled = canSend) {
+                                        Icon(painterResource(DowntifyIcons.ArrowUpward), "Send")
+                                    }
+                                }
                             }
                         })
                 }

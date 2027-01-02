@@ -56,6 +56,7 @@ data class DjOptions(
     val personal: Boolean = true,
     val likes: Boolean = true,
     val suggestions: Boolean = true,
+    val name: String? = null,
 )
 
 @Serializable

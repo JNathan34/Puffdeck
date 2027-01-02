@@ -12,8 +12,10 @@
     <!-- Android 17+: reaching the server on the home network (runtime permission). -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
-    <!-- Read just the optional local icon source. No installed-app inventory. -->
+    <!-- Only used for a listener-initiated AI DJ dictation. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />

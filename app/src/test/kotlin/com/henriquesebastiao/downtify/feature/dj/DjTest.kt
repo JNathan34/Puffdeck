@@ -143,7 +143,8 @@ class DjTest {
         compose.onNodeWithText("More like this one").performImeAction()
         assertEquals("More like this one", sent)
         compose.onNodeWithContentDescription("Detach Afterglow").performClick()
-        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Voice typing").assertIsEnabled()
     }
 
     private fun shot(name: String) {
@@ -285,7 +286,7 @@ class DjTest {
 
     private fun panels(dark: Boolean) {
         val settings = mutableStateOf(true)
-        val state = DjState(linked = true, chatId = "0", chats = chats)
+        val state = DjState(linked = true, djName = "Nova", chatId = "0", chats = chats)
         compose.setContent {
             DowntifyTheme(groove = dark, darkTheme = dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

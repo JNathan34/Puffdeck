@@ -145,7 +145,8 @@ class DjFlowTest {
         val entry = DjEntry("test", "Dance", 1L, 1234L)
         val requests = mutableListOf<DjArchiveRequest>()
         coEvery { dj.archive(session, capture(requests)) } returnsMany listOf(
-            DjArchiveReply(connected = true, options = DjOptions(personal = false)),
+            DjArchiveReply(connected = true, options = DjOptions(personal = false, name = "Nova")),
+            DjArchiveReply(),
             DjArchiveReply(chats = listOf(entry)),
             DjArchiveReply(entry = entry, chat = chat),
             DjArchiveReply(),
@@ -158,12 +159,20 @@ class DjFlowTest {
             store.put("dj", model)
             assertEquals(false, model.state.personal)
             assertEquals(true, model.state.linked)
+            assertEquals("Nova", model.state.displayName)
+            model.action("name:   ")
+            assertEquals(1, requests.size)
+            model.action("name: Sky   Blue ")
+            assertEquals("Sky Blue", requests.last().options?.name)
+            assertEquals("Sky Blue", model.state.displayName)
+            assertEquals(false, model.state.naming)
             model.action("list")
             model.action("read:" + model.state.chats.single().id)
             assertEquals(chat, model.state.conversation())
             assertEquals(listOf(card), model.state.songs)
             model.action("suggestions")
             assertEquals(false, requests.last().options?.suggestions)
+            assertEquals(null, requests.last().options?.name)
             model.remove(card)
             assertEquals(1L, requests.last().revision)
             assertEquals(8L, requests.last().accountId)

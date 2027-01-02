@@ -20,14 +20,14 @@ import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 
 @Composable
-internal fun Message(line: Line, play: (Pick) -> Unit, open: (String) -> Unit, review: (() -> Unit)?) {
+internal fun Message(line: Line, play: (Pick) -> Unit, open: (String) -> Unit, review: (() -> Unit)?, name: String) {
     val c = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val mine = line.mine
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
         if (!mine) Row(Modifier.padding(6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_dj), null, Modifier.size(17.dp), tint = c.primary)
-            Text("AI DJ", Modifier.padding(start = 6.dp), style = type.labelLarge, color = c.primary)
+            Text(name, Modifier.padding(start = 6.dp), style = type.labelLarge, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Surface(
             shape = RoundedCornerShape(22.dp, 22.dp, if (mine) 5.dp else 22.dp, if (mine) 22.dp else 5.dp),

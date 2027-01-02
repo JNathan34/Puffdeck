@@ -1,6 +1,11 @@
 package com.henriquesebastiao.downtify.feature.dj
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -65,6 +70,10 @@ internal fun DjSettings(state: DjState, action: (String) -> Unit, openDj: () -> 
         }
         Text("AI DJ", Modifier.padding(start = 8.dp), style = type.titleMedium, color = c.primary)
         Column(Modifier.fillMaxWidth().background(c.surfaceContainer, RoundedCornerShape(24.dp))) {
+            if (state.djName != null) {
+                DjNameSetting(state, action)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
+            }
             Toggle("Use my listening history", "Use recent plays and top artists to tailor recommendations.",
                 state.personal, state.busy.isEmpty()) { action("personal") }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = c.outlineVariant)
@@ -88,6 +97,55 @@ internal fun DjSettings(state: DjState, action: (String) -> Unit, openDj: () -> 
         text = { Text("This removes this phone’s login from the server. Saved chats stay in your Simply Sound account.") },
         confirmButton = { TextButton({ confirm = false; action("disconnect") }) { Text("Disconnect", color = c.error) } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun DjNameSetting(state: DjState, action: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val enabled = state.canSwitch
+    if (!editing) {
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { editing = true }.padding(16.dp, 14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("DJ name", style = MaterialTheme.typography.titleMedium)
+                Text(state.displayName, style = MaterialTheme.typography.bodyMedium, color = colors.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text("Edit", style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        }
+        return
+    }
+
+    var draft by remember { mutableStateOf(state.displayName) }
+    val name = cleanDjName(draft)
+    val requester = remember { androidx.compose.ui.focus.FocusRequester() }
+    fun save() {
+        if (enabled && name != null) {
+            action("name:" + name)
+            editing = false
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(12.dp, 8.dp)) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { if (it.length <= 32) draft = it },
+            modifier = Modifier.fillMaxWidth().focusRequester(requester),
+            label = { Text("DJ name") }, singleLine = true,
+            supportingText = { Text(if (name == null) "Enter a visible name" else "Used in all your chats · " + draft.length + "/32") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            isError = name == null,
+        )
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton({ draft = "AI DJ" }) { Text("Use default") }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ editing = false }) { Text("Cancel") }
+                FilledTonalButton(::save, enabled = enabled && name != null) { Text("Save") }
+            }
+        }
+    }
+    LaunchedEffect(requester) { requester.requestFocus() }
 }
 
 @Composable

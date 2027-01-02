@@ -128,6 +128,7 @@ import com.henriquesebastiao.downtify.ui.navigation.RoomsRoute
 import com.henriquesebastiao.downtify.ui.navigation.StatsRoute
 import com.henriquesebastiao.downtify.ui.navigation.DjRoute
 import com.henriquesebastiao.downtify.feature.dj.DjScreen
+import com.henriquesebastiao.downtify.feature.dj.DjPlaybackBar
 import com.henriquesebastiao.downtify.feature.dj.DjViewModel
 import com.henriquesebastiao.downtify.ui.navigation.TopLevelDestination
 import com.henriquesebastiao.downtify.ui.navigation.navigateTopLevel
@@ -215,7 +216,7 @@ private fun MainShell(main: MainViewModel) {
     val inRoom by remember(listeners) { androidx.compose.runtime.derivedStateOf { listeners.room != null } }
     val inChat = destination?.hasRoute<FriendsRoute>() == true && listeners.visibleChat != 0
     val noBar = onSettings || inChat || (destination?.hasRoute<RoomsRoute>() == true && inRoom)
-    val miniPlayer = hasMedia && !noBar
+    val miniPlayer = hasMedia && !noBar && destination?.hasRoute<DjRoute>() != true
     AppDrawer(
         edgeSwipeEnabled = !expansion.showing,
         synced = listeners.mine,
@@ -289,7 +290,7 @@ private fun MainShell(main: MainViewModel) {
                     com.henriquesebastiao.downtify.feature.settings.AccountHost(listeners) {
                         CoverMotionHost(navController) {
                             AppNavHost(
-                                navController, player, dj,
+                                navController, player, dj, expansion,
                                 onBrowserScan = { main.browserScan.value = it },
                                 onOpenMenu = { scope.launch { drawerState.openMenu() } },
                                 onOpenPlayer = { scope.launch { expansion.expand() } },
@@ -314,6 +315,7 @@ private fun AppNavHost(
     navController: NavHostController,
     player: PlayerViewModel,
     dj: DjViewModel?,
+    expansion: PlayerExpansion,
     onBrowserScan: (String) -> Unit,
     onOpenMenu: () -> Unit,
     onOpenPlayer: () -> Unit,
@@ -410,7 +412,16 @@ private fun AppNavHost(
             )
         }
         composable<DjRoute> {
-            currentDj.value?.let { DjScreen(it, navController::popBackStack, toPlaylist, social) }
+            currentDj.value?.let { model ->
+                DjScreen(model, navController::popBackStack, toPlaylist, social, voiceAllowed = !expansion.showing) {
+                    val playback by player.state.collectAsStateWithLifecycle()
+                    DjPlaybackBar(playback, expansion, onOpen = {
+                        if (social.room != null) navController.navigate(RoomsRoute) { launchSingleTop = true }
+                        else onOpenPlayer()
+                    }, toggle = player::togglePlayPause,
+                        next = if (playback.episode == null) player::next else player::skipForward)
+                }
+            }
         }
         composable<StatsRoute> {
             ListeningStatsRoute(social, navController::popBackStack) { name, track ->

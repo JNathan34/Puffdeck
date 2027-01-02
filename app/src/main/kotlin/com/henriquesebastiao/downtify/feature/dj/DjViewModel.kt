@@ -54,6 +54,16 @@ internal fun List<Line>.context(): List<DjTurn> {
     }
 }
 
+internal val DjState.displayName get() = djName?.takeIf { it.isNotBlank() } ?: "AI DJ"
+
+internal fun cleanDjName(raw: String): String? {
+    val value = raw.trim().replace(Regex("\\s+"), " ")
+    return value.takeIf { it.length in 1..32 && it.none { c ->
+        c.isISOControl() || c.category == CharCategory.FORMAT || c.category == CharCategory.PRIVATE_USE ||
+            c.category == CharCategory.UNASSIGNED || c.isWhitespace() && c != ' '
+    } }
+}
+
 internal val DjState.canSwitch get() = busy.isEmpty() && pending == 0 && !editing && !saveFailed && !locked
 internal fun DjState.conversation() = DjConversation(lines, choices, source, draftIndex, draftSource, title, target)
 
@@ -62,6 +72,8 @@ internal data class DjState(
     val checking: Boolean = false,
     val likes: Boolean = true,
     val suggestions: Boolean = true,
+    val djName: String? = null,
+    val naming: Boolean = false,
     val chats: List<DjEntry> = emptyList(),
     val more: Boolean = false,
     val pending: Int = 0,
@@ -153,7 +165,7 @@ internal class DjViewModel @Inject constructor(
                 if (!current()) return@launch
                 val options = checkNotNull(page.options)
                 state = state.copy(checking = false, linked = page.connected, email = page.email,
-                    personal = options.personal, likes = options.likes, suggestions = options.suggestions)
+                    personal = options.personal, likes = options.likes, suggestions = options.suggestions, djName = options.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -201,7 +213,7 @@ internal class DjViewModel @Inject constructor(
                             if (s.conflict || s.lines.isEmpty()) return@withLock
                             cmd.copy(id = id, revision = revision, chat = s.conversation())
                         }
-                        "options" -> cmd.copy(options = DjOptions(s.personal, s.likes, s.suggestions))
+                        "options" -> cmd.copy(options = DjOptions(s.personal, s.likes, s.suggestions, s.djName.takeIf { s.naming }))
                         "list" -> cmd.copy(offset = if (event == "list:more") s.chats.size else 0)
                         else -> {
                             val row = s.chats.first { it.id == event.substringAfter(':') }
@@ -215,7 +227,7 @@ internal class DjViewModel @Inject constructor(
                             revision = checkNotNull(page.entry).revision
                             state = state.copy(saveFailed = false)
                         }
-                        "options" -> state = state.copy(settingsFailed = false)
+                        "options" -> state = state.copy(settingsFailed = false, naming = false)
                         "list" -> {
                             val previous = if (request.offset == 0) emptyList() else state.chats
                             state = state.copy(chats = (previous + page.chats).distinctBy { it.id },
@@ -304,6 +316,14 @@ internal class DjViewModel @Inject constructor(
 
     fun action(event: String) {
         if (!current()) return
+        if (event.startsWith("name:")) {
+            val name = cleanDjName(event.substringAfter(':')) ?: return
+            if (state.djName != null && state.canSwitch && !state.checking && name != state.djName) {
+                state = state.copy(djName = name, naming = true)
+                sync("options")
+            }
+            return
+        }
         when (event) {
             "start" -> start()
             "connect" -> if (!state.checking && state.busy.isEmpty()) {
@@ -366,7 +386,7 @@ internal class DjViewModel @Inject constructor(
     }
 
     fun send(text: String) {
-        if (state.busy.isNotEmpty() || !state.linked || state.settingsFailed || created.isNotEmpty()) return
+        if (state.busy.isNotEmpty() || !state.linked || state.settingsFailed || state.naming || created.isNotEmpty()) return
         val input = parseInput(text).trim()
         if (input.isBlank() && state.attachments.isEmpty()) return
         val source = when (input.lowercase()) {
