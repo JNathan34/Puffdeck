@@ -50,7 +50,7 @@ class RoomsScreenTest {
         { id, cancel -> event = "$id $cancel" }, {}, { event = it.id }, { event = "leave" }, {},
     )
 
-    private fun render() {
+    private fun render(invitations: List<RoomInvitation> = listOf(RoomInvitation("session", Person(1, "Alex", "friend")))) {
         compose.setContent {
             DowntifyTheme(groove = true, darkTheme = true) {
                 RoomContent(room.value, player, library, actions,
@@ -61,7 +61,7 @@ class RoomsScreenTest {
                         LyricLine(62_000, "Out of the rain"),
                         LyricLine(66_000, "Under the bridge"),
                     ), "")),
-                    invitations = listOf(RoomInvitation("session", Person(1, "Alex", "friend"))))
+                    invitations = invitations)
             }
         }
     }
@@ -137,6 +137,28 @@ class RoomsScreenTest {
         compose.onNodeWithText("Invite friends").assertIsDisplayed()
         compose.onNodeWithText("Queue").assertDoesNotExist()
         compose.onNodeWithText("Add a song").assertDoesNotExist()
+    }
+
+    @Config(qualifiers = "w672dp-h840dp-mdpi", sdk = [34])
+    @Test fun unfoldedRoomNavigationStaysAtTheScreenEdge() {
+        room.value = null
+        render(invitations = emptyList())
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        fun checkHeader(label: String) {
+            val button = compose.onNodeWithContentDescription(label).assertIsDisplayed()
+            val bounds = button.fetchSemanticsNode().boundsInRoot
+            org.junit.Assert.assertTrue(bounds.left <= 16f && bounds.top <= 16f)
+            button.performClick()
+            assertEquals("back", event)
+            event = ""
+        }
+        screenshot("room-lobby-fold")
+        checkHeader("Back")
+        val start = compose.onNodeWithText("Start a room").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(root.center.x, start.center.x, 1f)
+        compose.runOnIdle { room.value = host }
+        screenshot("room-player-fold")
+        checkHeader("Collapse room")
     }
 
     @Test fun lobbyOnlyJoinsByInvitation() {

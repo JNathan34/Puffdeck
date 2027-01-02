@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.51", "Room navigation",
+        improved = "The Rooms back and collapse buttons stay at the top left, even on unfolded phones and tablets.",
+    ),
+    VersionEntry(
         "0.11.50", "Edge-to-edge backgrounds",
         improved = "Your wallpaper now continues behind the title and status bar on AI DJ, Downloads and other pages, even as you scroll.",
     ),

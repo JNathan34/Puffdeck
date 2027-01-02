@@ -26,38 +26,50 @@ import com.henriquesebastiao.downtify.feature.player.playerTint
 import com.henriquesebastiao.downtify.ui.common.PuffSheet
 
 @Composable
+internal fun RoomHeader(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
 internal fun RoomLobby(cover: String?, invitations: List<RoomInvitation>, busy: Boolean, actions: RoomActions) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val size = minOf(244.dp, maxWidth * .62f, (maxHeight - 300.dp).coerceAtLeast(100.dp))
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-            .heightIn(min = maxHeight).padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                CircleButton(DowntifyIcons.Back, "Back", actions.back, containerColor = playerTint(), contentColor = playerContent())
-                Text("Rooms", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold)
-            }
-            Spacer(Modifier.height(24.dp))
-            if (invitations.isEmpty()) {
-                Spacer(Modifier.weight(1f))
-                Artwork(cover, null, Modifier.size(size), shape = RoundedCornerShape(32.dp))
-                Spacer(Modifier.height(24.dp))
-                Text("Listen together", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Invite friends to listen and add songs to a shared queue.",
-                    Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center)
-            } else {
-                invitations.forEach {
-                    InviteCard(it, busy, actions.start, actions.decline)
-                    Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        RoomHeader {
+            CircleButton(DowntifyIcons.Back, "Back", actions.back, containerColor = playerTint(), contentColor = playerContent())
+            Text("Rooms", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold)
+        }
+        BoxWithConstraints(Modifier.weight(1f).widthIn(max = 480.dp).fillMaxWidth()) {
+            val size = minOf(244.dp, maxWidth * .62f, (maxHeight - 236.dp).coerceAtLeast(100.dp))
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight).padding(horizontal = 20.dp).padding(top = 20.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (invitations.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                    Artwork(cover, null, Modifier.size(size), shape = RoundedCornerShape(32.dp))
+                    Spacer(Modifier.height(24.dp))
+                    Text("Listen together", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Invite friends to listen and add songs to a shared queue.",
+                        Modifier.padding(vertical = 10.dp), textAlign = TextAlign.Center)
+                } else {
+                    invitations.forEach {
+                        InviteCard(it, busy, actions.start, actions.decline)
+                        Spacer(Modifier.height(12.dp))
+                    }
                 }
+                Button({ actions.start("") }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 54.dp)) {
+                    Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Start a room")
+                }
+                Spacer(Modifier.weight(1f))
             }
-            Button({ actions.start("") }, enabled = !busy,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).heightIn(min = 54.dp)) {
-                Icon(painterResource(DowntifyIcons.Add), null, Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Start a room")
-            }
-            Spacer(Modifier.weight(1f))
         }
     }
 }

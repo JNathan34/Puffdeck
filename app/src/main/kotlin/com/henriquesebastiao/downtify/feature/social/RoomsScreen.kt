@@ -189,10 +189,8 @@ private fun ActiveRoom(
         }
         // Reserve space for the cover, allowing vertical scroll on very short screens or with large text.
         val minimumHeight = if (wide) maxHeight else maxOf(maxHeight, 480.dp * LocalDensity.current.fontScale)
-        Column(Modifier.widthIn(max = if (wide) 980.dp else 480.dp).fillMaxWidth()
-            .padding(horizontal = side).padding(top = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            RoomHeader {
                 CircleButton(DowntifyIcons.Collapse, "Collapse room", actions.back, containerColor = playerTint(), contentColor = playerContent())
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(if (room.host) "Your room" else host?.name?.plus("’s room") ?: "Room",
@@ -207,7 +205,8 @@ private fun ActiveRoom(
                 }
             }
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
+                Modifier.widthIn(max = if (wide) 980.dp else 480.dp).fillMaxWidth()
+                    .padding(horizontal = side).verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
