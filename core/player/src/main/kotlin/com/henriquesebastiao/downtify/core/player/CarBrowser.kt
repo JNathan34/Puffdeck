@@ -49,7 +49,7 @@ internal open class CarBrowser(
     private val indexed = MutableStateFlow<Pair<String?, CarLibrary?>>(null to null)
     private val warmups = mutableMapOf<String, Job>()
     private val subscriptions = mutableMapOf<MediaSession.ControllerInfo, MutableSet<String>>()
-    private val compactRoots = mutableSetOf<MediaSession.ControllerInfo>()
+    private val rootLimits = mutableMapOf<MediaSession.ControllerInfo, Int>()
 
     fun observe(session: MediaLibrarySession) {
         scope.launch {
@@ -90,7 +90,7 @@ internal open class CarBrowser(
                         if (previousOwner != association || previous == null ||
                             previous.children(parent) != next?.children(parent)
                         ) {
-                            session.notifyChildrenChanged(browser, parent, childCount(parent), null)
+                            session.notifyChildrenChanged(browser, parent, childCount(parent, browser), null)
                         }
                     }
                 }
@@ -102,13 +102,25 @@ internal open class CarBrowser(
         index.takeIf { owner != null && owner == sessions.current?.artworkOwner }
     }
 
-    private fun childCount(parent: String): Int = if (parent == CarLibrary.ROOT || parent == COLLECTIONS) {
-        4
-    } else if (parent == LIBRARY) {
-        3
-    } else {
-        current()?.children(parent)?.size ?: 0
+    // Give smaller dashboards direct shortcuts without duplicating them under Library.
+    private fun categories(parent: String, limit: Int): List<MediaItem> {
+        val all = roots()
+        if (limit == 4) return all
+        val direct = limit - 1
+        if (parent == CarLibrary.ROOT) {
+            return all.take(direct) + folder(COLLECTIONS, context.getString(R.string.car_library))
+        }
+        return all.drop(direct).flatMap { if (it.mediaId == LIBRARY) libraryRoots() else listOf(it) }
     }
+
+    private fun childCount(parent: String, browser: MediaSession.ControllerInfo? = null): Int =
+        if (parent == CarLibrary.ROOT || parent == COLLECTIONS) {
+            categories(parent, rootLimits[browser] ?: 4).size
+        } else if (parent == LIBRARY) {
+            3
+        } else {
+            current()?.children(parent)?.size ?: 0
+        }
 
     private fun root(): MediaItem = folder(CarLibrary.ROOT, context.getString(R.string.car_library))
 
@@ -147,7 +159,12 @@ internal open class CarBrowser(
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
                     .setExtras(extras)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                    .setMediaType(when (id) {
+                        CarLibrary.PLAYLISTS -> MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS
+                        CarLibrary.ARTISTS -> MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS
+                        CarLibrary.ALBUMS -> MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS
+                        else -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
+                    })
                     .build(),
             ).build()
     }
@@ -159,7 +176,7 @@ internal open class CarBrowser(
     ): ListenableFuture<LibraryResult<MediaItem>> {
         // Legacy onGetRoot must never wait for Keystore, persistence or networking.
         val limit = params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4) ?: 4
-        if (limit in 1..3) compactRoots.add(browser) else compactRoots.remove(browser)
+        rootLimits[browser] = limit.takeIf { it in 1..3 } ?: 4
         val extras = Bundle(params?.extras ?: Bundle.EMPTY).apply {
             putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
         }
@@ -179,23 +196,12 @@ internal open class CarBrowser(
         withContext(Dispatchers.IO) { sessions.ensureLoaded() }
         if (sessions.current == null) return@future LibraryResult.ofError(authenticationError())
         if (page < 0 || pageSize <= 0) return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-        if (parentId ==
-            CarLibrary.ROOT
-        ) {
-            val items = if (browser in
-                compactRoots
-            ) {
-                listOf(folder(COLLECTIONS, context.getString(R.string.car_library)))
-            } else {
-                roots()
-            }
+        if (parentId == CarLibrary.ROOT || parentId == COLLECTIONS) {
+            val items = categories(parentId, rootLimits[browser] ?: 4)
             return@future LibraryResult.ofItemList(CarLibrary.page(items, page, pageSize), params)
         }
         if (parentId == LIBRARY) {
             return@future LibraryResult.ofItemList(CarLibrary.page(libraryRoots(), page, pageSize), params)
-        }
-        if (parentId == COLLECTIONS) {
-            return@future LibraryResult.ofItemList(CarLibrary.page(roots(), page, pageSize), params)
         }
         val catalog = awaitIndex() ?: return@future LibraryResult.ofError(loadingError())
         val entries = catalog.children(parentId) ?: return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
@@ -252,7 +258,7 @@ internal open class CarBrowser(
             }
         }
         subscriptions.getOrPut(browser) { mutableSetOf() }.add(parentId)
-        session.notifyChildrenChanged(browser, parentId, childCount(parentId), params)
+        session.notifyChildrenChanged(browser, parentId, childCount(parentId, browser), params)
         LibraryResult.ofVoid(params)
     }
 
@@ -271,7 +277,7 @@ internal open class CarBrowser(
         subscriptions.remove(controller)?.forEach { parent ->
             if (subscriptions.values.none { parent in it }) warmups.remove(parent)?.cancel()
         }
-        compactRoots.remove(controller)
+        rootLimits.remove(controller)
         super.onDisconnected(session, controller)
     }
 

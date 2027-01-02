@@ -1,6 +1,11 @@
 package com.henriquesebastiao.downtify.feature.player
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -41,6 +46,34 @@ class TransportLayoutTest {
             DowntifyTheme {
                 NowPlayingScreen(state = state, isLiked = false, actions = NowPlayingActions())
             }
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w800dp-h360dp-land-mdpi", sdk = [34])
+    fun landscapeControlsStayInTheFirstViewport() {
+        var action = ""
+        compose.setContent {
+            DowntifyTheme(darkTheme = true) {
+                NowPlayingScreen(songState, true, NowPlayingActions(
+                    onTogglePlay = { action = "pause" }, onNext = { action = "next" },
+                    onPrevious = { action = "previous" }), details = { androidx.compose.material3.Text("Details") })
+            }
+        }
+        val root = compose.onRoot().bounds()
+        System.getenv("SOUND_PREVIEWS")?.let { dir ->
+            val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File(dir, "landscape.png").outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        for (label in listOf("Previous", "Pause", "Next")) {
+            val button = compose.onNodeWithContentDescription(label)
+            val bounds = button.bounds()
+            assertTrue(bounds.height >= 60f && bounds.bottom <= root.bottom && bounds.left > root.width * .32f)
+            button.performClick()
+            assertEquals(label.lowercase(), action)
         }
     }
 

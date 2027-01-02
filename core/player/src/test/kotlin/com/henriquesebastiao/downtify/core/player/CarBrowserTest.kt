@@ -95,19 +95,23 @@ class CarBrowserTest {
     }
 
     @Test fun `root announces search and keeps all categories accessible on limited receivers`() {
-        val params = LibraryParams.Builder().setExtras(
-            Bundle().apply {
-                putInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 2)
-            },
-        ).build()
-        val root = browser.onGetLibraryRoot(session, controller, params).get(5, TimeUnit.SECONDS)
-        assertTrue(root.params!!.extras.getBoolean("android.media.browse.SEARCH_SUPPORTED"))
-        val children = browser.onGetChildren(session, controller, CarLibrary.ROOT, 0, 20, null)
-            .get(5, TimeUnit.SECONDS).value!!
-        assertEquals(1, children.size)
-        val categories = browser.onGetChildren(session, controller, children.single().mediaId, 0, 20, null)
-            .get(5, TimeUnit.SECONDS).value!!
-        assertEquals(4, categories.size)
+        for (limit in 1..3) {
+            val params = LibraryParams.Builder().setExtras(
+                Bundle().apply {
+                    putInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, limit)
+                },
+            ).build()
+            val root = browser.onGetLibraryRoot(session, controller, params).get(5, TimeUnit.SECONDS)
+            assertTrue(root.params!!.extras.getBoolean("android.media.browse.SEARCH_SUPPORTED"))
+            val children = browser.onGetChildren(session, controller, CarLibrary.ROOT, 0, 20, null)
+                .get(5, TimeUnit.SECONDS).value!!
+            assertEquals(limit, children.size)
+            assertEquals("auto:collections", children.last().mediaId)
+            val categories = browser.onGetChildren(session, controller, children.last().mediaId, 0, 20, null)
+                .get(5, TimeUnit.SECONDS).value!!
+            assertEquals(listOf(CarLibrary.PLAYLISTS, CarLibrary.FAVORITES, CarLibrary.ARTISTS, CarLibrary.ALBUMS,
+                CarLibrary.TRACKS, CarLibrary.OFFLINE), (children.dropLast(1) + categories).map { it.mediaId })
+        }
     }
 
     @Test fun `explicit multi item queue preserves its own order and selected index`() {

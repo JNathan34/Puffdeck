@@ -31,16 +31,18 @@ import kotlinx.coroutines.launch
 internal fun PlayerPage(
     height: Dp,
     compact: Boolean,
+    landscape: Boolean,
     expansion: PlayerExpansion?,
     details: (@Composable () -> Unit)?,
     header: @Composable (Boolean, () -> Unit) -> Unit,
     controls: @Composable ColumnScope.(Boolean) -> Unit,
 ) {
-    val gap = if (compact) Spacing.sm else Spacing.md
+    val gap = if (landscape) 0.dp else if (compact) Spacing.sm else Spacing.md
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val viewport = height - 64.dp
-    val controlsHeight = (viewport - 56.dp).coerceAtLeast(390.dp)
+    val controlsHeight = if (landscape) viewport.coerceAtLeast(212.dp)
+        else (viewport - 56.dp).coerceAtLeast(390.dp)
     val threshold = with(LocalDensity.current) { (controlsHeight - 44.dp).roundToPx() }
     val scrolled by remember(scroll, threshold) { derivedStateOf { scroll.value > threshold } }
     val drag = remember(scroll, expansion) { expansion?.let { PlayerPullDown(it, scroll) } }

@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.58", "Landscape player",
+        improved = "Rotate your phone for side-by-side artwork and larger playback controls. Smaller Android Auto screens now have quicker access to playlists.",
+    ),
+    VersionEntry(
         "0.11.57", "Swipe down to close playlists",
         improved = "Pull down on the playlist header or from the top of the song list to close. Refresh is beside the menu.",
     ),

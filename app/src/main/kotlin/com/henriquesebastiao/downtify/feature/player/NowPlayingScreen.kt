@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.player
 
 import com.henriquesebastiao.downtify.feature.share.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -149,7 +150,9 @@ fun NowPlayingScreen(
                 val title = track?.displayTitle ?: stream?.title ?: episode?.title.orEmpty()
                 val artist = track?.displayArtist ?: stream?.artist ?: episode?.showName.orEmpty()
                 val compact = maxHeight < COMPACT_HEIGHT
+                val landscape = maxWidth >= 520.dp && maxWidth > maxHeight * 1.15f
                 PlayerPage(
+                    landscape = landscape,
                     height = maxHeight,
                     compact = compact,
                     expansion = expansion,
@@ -162,8 +165,7 @@ fun NowPlayingScreen(
                         }
                     },
                 ) { scrolled ->
-                    // The cover takes whatever the rest leaves, square.
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val art: @Composable () -> Unit = {
                         Artwork(
                             url = coverUrl,
                             contentDescription = null,
@@ -176,31 +178,51 @@ fun NowPlayingScreen(
                                 .then(if (scrolled) Modifier else coverModifier),
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            TitleBlock(title, artist, when {
-                                episode != null -> ({ actions.onGoToShow(episode.showId) })
-                                credits.size == 1 -> ({ actions.onGoToArtist(credits.single()) })
-                                credits.isNotEmpty() -> ({ choosingArtist = true })
-                                else -> null
-                            })
-                        }
-                        if (episode == null && (stream == null || hasLibraryCopy)) {
-                            IconButton(onClick = actions.onToggleLike) {
-                                Icon(
-                                    painterResource(if (isLiked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite),
-                                    stringResource(if (isLiked) R.string.player_unlike else R.string.player_like),
-                                    tint = if (isLiked) scheme.primary else playerContent(),
-                                )
+                    val metadata: @Composable () -> Unit = {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                TitleBlock(title, artist, when {
+                                    episode != null -> ({ actions.onGoToShow(episode.showId) })
+                                    credits.size == 1 -> ({ actions.onGoToArtist(credits.single()) })
+                                    credits.isNotEmpty() -> ({ choosingArtist = true })
+                                    else -> null
+                                }, landscape)
                             }
-                        } else if (stream != null && !downloaded) {
-                            StreamDownloadButton(downloadJob, stream.title, actions.onDownloadStream)
+                            if (episode == null && (stream == null || hasLibraryCopy)) {
+                                IconButton(onClick = actions.onToggleLike) {
+                                    Icon(
+                                        painterResource(if (isLiked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Favorite),
+                                        stringResource(if (isLiked) R.string.player_unlike else R.string.player_like),
+                                        tint = if (isLiked) scheme.primary else playerContent(),
+                                    )
+                                }
+                            } else if (stream != null && !downloaded) {
+                                StreamDownloadButton(downloadJob, stream.title, actions.onDownloadStream)
+                            }
                         }
                     }
-                    SeekBar(state, actions.onSeek)
-                    TrackTransport(state, actions, compact)
-                    if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
-                    if (details == null || episode != null) Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
+                    if (landscape) {
+                        Row(Modifier.widthIn(max = 1100.dp).fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            Box(Modifier.weight(1f).padding(vertical = 8.dp), contentAlignment = Alignment.Center) { art() }
+                            Column(Modifier.fillMaxWidth(.62f),
+                                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                metadata()
+                                SeekBar(state, actions.onSeek)
+                                TrackTransport(state, actions, compact, landscape = true)
+                                if (state.error != null) PlaybackStatus(state)
+                            }
+                        }
+                    } else {
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { art() }
+                        metadata()
+                        SeekBar(state, actions.onSeek)
+                        TrackTransport(state, actions, compact)
+                        if (state.error != null || state.readAheadTarget > 0) PlaybackStatus(state)
+                        if (details == null || episode != null) Spacer(Modifier.height(if (compact) 4.dp else 24.dp))
+                    }
                 }
                 if (menu) {
                     PlayerMenu(
@@ -295,7 +317,17 @@ private fun Header(
 }
 
 @Composable
-internal fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?) {
+internal fun TitleBlock(title: String, artist: String, onArtist: (() -> Unit)?, landscape: Boolean = false) {
+    if (landscape) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(artist, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(SUBTITLE_ALPHA).then(if (onArtist != null) Modifier.clickable(onClick = onArtist) else Modifier))
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         MarqueeText(title, style = MaterialTheme.typography.headlineSmall)
         MarqueeText(
@@ -322,7 +354,8 @@ internal fun SeekBar(state: PlayerState, onSeek: (Long) -> Unit) {
 }
 
 @Composable
-internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean) {
+internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, compact: Boolean, landscape: Boolean = false) {
+    val skip = if (landscape) Modifier.size(60.dp).background(playerTint(), CircleShape) else Modifier
     val episode = state.episode != null
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -339,20 +372,20 @@ internal fun TrackTransport(state: PlayerState, actions: NowPlayingActions, comp
         } else {
             PlaybackModeButton(state.mode, actions.onCycleMode)
         }
-        IconButton(onClick = if (episode) actions.onSkipBack else actions.onPrevious) {
+        IconButton(onClick = if (episode) actions.onSkipBack else actions.onPrevious, modifier = skip) {
             Icon(painterResource(if (episode) DowntifyIcons.SkipBack else DowntifyIcons.Previous),
                 stringResource(if (episode) R.string.player_skip_back else R.string.player_previous), Modifier.size(32.dp))
         }
         FilledIconButton(
             onClick = actions.onTogglePlay,
-            modifier = Modifier.size(if (compact) 56.dp else 64.dp),
+            modifier = Modifier.size(if (landscape) 76.dp else if (compact) 56.dp else 64.dp),
             shape = CircleShape,
         ) {
             if (state.isBuffering) CircularProgressIndicator(Modifier.size(44.dp), strokeWidth = 2.dp, color = scheme.onPrimary)
             Icon(painterResource(if (state.isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play),
                 stringResource(if (state.isPlaying) R.string.player_pause else R.string.player_play), Modifier.size(34.dp))
         }
-        IconButton(onClick = if (episode) actions.onSkipForward else actions.onNext) {
+        IconButton(onClick = if (episode) actions.onSkipForward else actions.onNext, modifier = skip) {
             Icon(painterResource(if (episode) DowntifyIcons.SkipForward else DowntifyIcons.Next),
                 stringResource(if (episode) R.string.player_skip_forward else R.string.player_next), Modifier.size(32.dp))
         }

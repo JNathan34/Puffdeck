@@ -161,6 +161,7 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 internal fun NavigationSuiteScope.navigationButtons(
     buttons: List<TopLevelDestination>,
     currentTab: TopLevelDestination,
+    compactLandscape: Boolean = false,
     openTab: (TopLevelDestination) -> Unit,
 ) {
     buttons.forEach { tab ->
@@ -171,10 +172,10 @@ internal fun NavigationSuiteScope.navigationButtons(
             icon = {
                 Icon(
                     painterResource(if (selected) tab.selectedIcon else tab.icon),
-                    contentDescription = null,
+                    contentDescription = if (compactLandscape) stringResource(tab.label) else null,
                 )
             },
-            label = { NavLabel(stringResource(tab.label)) },
+            label = if (compactLandscape) null else ({ NavLabel(stringResource(tab.label)) }),
         )
     }
 }
@@ -217,7 +218,9 @@ private fun MainShell(main: MainViewModel) {
         navController.navigateTopLevel(tab)
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
-    val navigation = navigationForWidth(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, adaptiveLayout)
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val navigation = navigationForWidth(config.screenWidthDp, adaptiveLayout)
+    val compactLandscape = config.screenHeightDp < 500 && config.screenWidthDp > config.screenHeightDp
 
     // The same instance MoveToTrashHost uses: whether this pairing gets the music trash.
     val trash: MoveToTrashViewModel = hiltViewModel()
@@ -264,7 +267,7 @@ private fun MainShell(main: MainViewModel) {
         Box(Modifier.fillMaxSize()) {
             PlaybackScaffold(
                 navigationSuiteItems = {
-                    navigationButtons(buttons, currentTab, openTab)
+                    navigationButtons(buttons, currentTab, compactLandscape, openTab)
                 },
                 layoutType = if (noBar) NavigationSuiteType.None else navigation,
                 snackbar = snackbar,
