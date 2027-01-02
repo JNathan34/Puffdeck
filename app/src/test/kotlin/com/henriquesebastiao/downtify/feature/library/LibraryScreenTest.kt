@@ -290,7 +290,7 @@ class LibraryScreenTest {
         assertEquals("downloads", opened)
         compose.onNodeWithContentDescription("Search your library").performClick()
         assertEquals("search", opened)
-        compose.onNodeWithContentDescription("Create playlist").performClick()
+        compose.onNodeWithContentDescription("Add to library").performClick()
         assertEquals("new", opened)
     }
 
@@ -308,7 +308,7 @@ class LibraryScreenTest {
                 PlaylistSheet(editor, PreviewData.tracks)
             }
         }
-        compose.onNodeWithContentDescription("Create playlist").performClick()
+        compose.onNodeWithContentDescription("Add to library").performClick()
         compose.onNodeWithText("Create").assertIsNotEnabled()
         compose.onNode(hasSetTextAction()).performTextInput("  Road trip  ")
         compose.onNodeWithText("Create").performClick()

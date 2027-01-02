@@ -67,6 +67,7 @@ class CollectionViewModel @Inject constructor(
     private val offline: OfflineRepository,
     private val sync: com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator,
 ) : ViewModel() {
+    internal val editor = com.henriquesebastiao.downtify.feature.library.PlaylistEditor(library, viewModelScope) { }
     val syncStatus = library.syncStatus
     fun refresh() = sync.requestSync(refresh = true)
     fun checkImports() = sync.requestSync()

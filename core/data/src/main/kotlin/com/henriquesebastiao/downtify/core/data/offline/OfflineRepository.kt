@@ -184,6 +184,7 @@ class OfflineRepository @Inject constructor(
     private fun namespace(): String? = sessions.current?.let { it.accountOwner + "\u001e" }
 
     fun localAudio(trackId: String): OfflineAudio? {
+        if (trackId.startsWith("device-")) return library.localMusic?.audio(trackId)
         val active = state.value?.takeIf { it.namespace == namespace() } ?: return null
         val file = active.files[trackId] ?: return null
         return storage.audio(file.fileName).takeIf { storage.usable(file.fileName, file.bytes) }

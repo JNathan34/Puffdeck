@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    @Inject lateinit var localMusic: com.henriquesebastiao.downtify.core.data.library.LocalMusic
     @Inject lateinit var player: PlayerController
     @Inject lateinit var themeImages: ThemeImages
 
@@ -153,6 +154,26 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (intent?.action == Intent.ACTION_VIEW) {
+            val uri = intent.data
+            if (uri?.scheme == "content" && (intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0 &&
+                (intent.type == null || intent.type?.startsWith("audio/") == true)
+            ) {
+                intent.data = null
+                lifecycleScope.launch {
+                    try {
+                        val track = localMusic.add(uri)
+                        player.play(listOf(track), 0, com.henriquesebastiao.downtify.core.model.PlaybackContext(
+                            com.henriquesebastiao.downtify.core.model.PlaybackContextType.Songs, "", "Local Files"))
+                        viewModel.openPlayer.value = true
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(this@MainActivity,
+                            "Couldn’t open this audio. Sign in and choose a playable file.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                return
+            }
             val request = browserScanId(intent.dataString) ?: return
             intent.data = null
             viewModel.browserScan.value = request

@@ -53,6 +53,10 @@ internal data class VersionEntry(
 // Bundle the notes with the APK so the log works offline and only covers shipped changes.
 internal val versionLog = listOf(
     VersionEntry(
+        "0.11.59", "Local Files",
+        improved = "Open audio files directly or choose Library → + to add songs from your phone. Play them locally, add them to playlists or upload a copy to your server.",
+    ),
+    VersionEntry(
         "0.11.58", "Landscape player",
         improved = "Rotate your phone for side-by-side artwork and larger playback controls. Smaller Android Auto screens now have quicker access to playlists.",
     ),

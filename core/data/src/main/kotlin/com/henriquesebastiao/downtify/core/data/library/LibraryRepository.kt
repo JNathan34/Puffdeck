@@ -69,11 +69,15 @@ class LibraryRepository @Inject constructor(
     private val apis: ApiFactory,
     @ApplicationScope scope: CoroutineScope,
     private val account: AccountSync? = null,
+    val localMusic: LocalMusic? = null,
 ) {
+    private val deviceTracks = localMusic?.tracks?.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        ?: MutableStateFlow(emptyList())
+
     /** Null until the database was read once. */
     val library: StateFlow<LibrarySnapshot?> = db.tracks().observeAll()
         .distinctUntilChanged()
-        .map { rows -> LibrarySnapshot(rows.map { it.toModel() }) }
+        .combine(deviceTracks) { rows, local -> LibrarySnapshot(rows.map { it.toModel() } + local) }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -85,6 +89,12 @@ class LibraryRepository @Inject constructor(
         .combine(imports) { rows, current ->
             val reports = current?.takeIf { it.first == sessions.current?.cacheOwner }?.second
             rows.map { row -> row.toModel().copy(importProgress = reports?.get(row.name)) }
+        }
+        .combine(deviceTracks) { lists, local ->
+            lists.map { list ->
+                val extra = local.filter { list.name in it.playlists }.map { it.id }
+                if (extra.isEmpty()) list else list.copy(trackIds = list.trackIds + extra)
+            }
         }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -208,7 +218,12 @@ class LibraryRepository @Inject constructor(
 
     suspend fun addPlaylistTracks(name: String, ids: List<String>) {
         val session = checkNotNull(sessions.current)
-        val request = AddPlaylistTracksRequest(name, ids.distinct())
+        val (local, remote) = ids.distinct().partition { it.startsWith("device-") }
+        if (remote.isEmpty()) {
+            checkNotNull(localMusic).attach(session, local, name)
+            return
+        }
+        val request = AddPlaylistTracksRequest(name, remote)
         val result = apis.create(session.baseUrl).addPlaylistTracks(request)
         check(sessions.current == session)
         db.withTransaction {
@@ -216,6 +231,7 @@ class LibraryRepository @Inject constructor(
             val original = dao.findByName(name) ?: PlaylistEntity(name, false, "", -1, emptyList())
             dao.upsert(listOf(original.copy(trackIds = result.trackIds)))
         }
+        if (local.isNotEmpty()) checkNotNull(localMusic).attach(session, local, name)
     }
 
     suspend fun setPlaylistFavorite(name: String, favorite: Boolean): Boolean {

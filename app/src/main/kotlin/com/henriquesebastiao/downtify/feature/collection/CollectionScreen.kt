@@ -112,7 +112,18 @@ fun CollectionRoute(
     }
     val share = LocalShare.current
     var confirmRemove by remember { mutableStateOf(false) }
-    val download: () -> Unit = { if (state.offline.kept) confirmRemove = true else viewModel.toggleOffline() }
+    val local = state.kind == CollectionKind.Album && state.tracks.firstOrNull()?.albumId == "local-files"
+    var manage by remember { mutableStateOf(false) }
+    if (local) {
+        val manager = hiltViewModel<com.henriquesebastiao.downtify.feature.library.LibraryViewModel>()
+        if (manage) com.henriquesebastiao.downtify.feature.library.LocalMusicSheet(manager, state.tracks,
+            onCreate = { manage = false; viewModel.editor.start() }, onDismiss = { manage = false },
+            onPlaylist = viewModel.editor::pick)
+    }
+    com.henriquesebastiao.downtify.feature.library.PlaylistSheet(viewModel.editor, state.tracks)
+    val download: () -> Unit = {
+        if (local) manage = true else if (state.offline.kept) confirmRemove = true else viewModel.toggleOffline()
+    }
     if (confirmRemove) {
         ConfirmRemove(state.title.ifBlank { stringResource(R.string.liked_songs) },
             { confirmRemove = false }, viewModel::toggleOffline)
@@ -130,6 +141,7 @@ fun CollectionRoute(
         onCycleMode = viewModel::cycleMode,
         onToggleOffline = download,
         trackActions = TrackActions(
+            onAddToPlaylist = viewModel.editor::pick,
             onToggleLike = viewModel::toggleLike,
             onAddToQueue = viewModel::addToQueue,
             onGoToAlbum = if (state.kind == CollectionKind.Album) null else { t -> onAlbum(t.albumId) },
@@ -410,7 +422,10 @@ private fun Actions(
             offline.isComplete -> stringResource(R.string.collection_on_phone)
             else -> stringResource(R.string.collection_downloading, offline.downloaded, offline.total)
         }
-        IconButton(onClick = onToggleOffline, enabled = state.tracks.isNotEmpty() || offline.kept) {
+        val local = state.kind == CollectionKind.Album && state.tracks.firstOrNull()?.albumId == "local-files"
+        if (local) IconButton(onClick = onToggleOffline) {
+            Icon(painterResource(DowntifyIcons.Add), "Manage local files")
+        } else IconButton(onClick = onToggleOffline, enabled = state.tracks.isNotEmpty() || offline.kept) {
             Icon(painterResource(if (offline.isComplete) DowntifyIcons.CheckCircle else DowntifyIcons.Downloads),
                 description, modifier = Modifier.size(22.dp), tint = if (offline.kept) scheme.primary else scheme.onPrimaryContainer)
         }
@@ -420,7 +435,7 @@ private fun Actions(
                 maxLines = 1, modifier = Modifier.widthIn(max = 68.dp),
             )
         }
-        if (state.kind != CollectionKind.Liked) IconButton(onClick = onShare) {
+        if (!local && state.kind != CollectionKind.Liked) IconButton(onClick = onShare) {
             Icon(painterResource(R.drawable.ic_player_share), if (state.playlist != null) "Share playlist" else "Share album", Modifier.size(21.dp), tint = scheme.onPrimaryContainer)
         }
         Spacer(Modifier.weight(1f))

@@ -71,7 +71,12 @@ internal class PlaylistEditor(
     fun pick(song: Track) {
         if (busy) return
         step = PlaylistStep.Choose(song)
-        submit { step = PlaylistStep.Choose(song, library.editablePlaylists()) }
+        submit {
+            // Device-only membership never writes to the remote playlist and works offline.
+            val lists = if (song.id.startsWith("device-")) library.playlists.value.filterNot { it.liked }
+                else library.editablePlaylists()
+            step = PlaylistStep.Choose(song, lists)
+        }
     }
 
     fun create(title: String) {

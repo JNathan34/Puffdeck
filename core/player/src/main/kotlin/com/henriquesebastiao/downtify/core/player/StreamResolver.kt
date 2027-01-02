@@ -67,6 +67,7 @@ class StreamResolver @Inject constructor(
             loudness.prepareLocalBlocking(trackId, audio)
             return dataSpec.withUri(audio.uri)
         }
+        if (trackId.startsWith("device-")) throw IOException("Local file unavailable")
         local.remove(trackId)
         val session = sessions.current ?: throw IOException("Not paired with a server")
         val quality = if (dataSpec.position == 0L || chosen[trackId] == null) {
@@ -90,6 +91,7 @@ class StreamResolver @Inject constructor(
         }
         val trackId = MediaItems.trackIdOf(uri) ?: return null
         offline.localAudio(trackId)?.let { return DataSpec.Builder().setUri(it.uri).build() }
+        if (trackId.startsWith("device-")) return null
         val selected = if (!network.status.value.online) cache.completedQuality(trackId) ?: quality else quality
         return DataSpec.Builder().setUri(ServerUrls.stream(paired.baseUrl, trackId, selected))
             .setKey(cache.key(trackId, selected.encode())).build()

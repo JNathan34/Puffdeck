@@ -46,6 +46,7 @@ import com.henriquesebastiao.downtify.ui.common.LibraryRefresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -115,13 +116,17 @@ fun LibraryRoute(
         WatchPlaylistImports(state.playlists.any { it.playlist.importProgress?.active == true },
             state.refreshing, viewModel::checkImports)
     }
+    var localSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (localSheet) LocalMusicSheet(viewModel, state.songs.filter { it.id.startsWith("device-") },
+        onCreate = { localSheet = false; viewModel.playlistEditor.start() },
+        onDismiss = { localSheet = false })
     LibraryScreen(
         state = state,
         navigation = navigation,
         onSelectTab = viewModel::selectTab,
         onRefresh = viewModel::refresh,
         onPlaySong = viewModel::playSong,
-        onCreatePlaylist = viewModel.playlistEditor::start,
+        onCreatePlaylist = { localSheet = true },
         trackActions = TrackActions(
             onAddToPlaylist = viewModel.playlistEditor::pick,
             onToggleLike = viewModel::toggleLike,
@@ -300,7 +305,7 @@ private fun Header(navigation: LibraryNavigation, onCreatePlaylist: () -> Unit) 
             Icon(painterResource(DowntifyIcons.Search), stringResource(R.string.library_search))
         }
         IconButton(onClick = onCreatePlaylist) {
-            Icon(painterResource(DowntifyIcons.Add), stringResource(R.string.create_playlist), Modifier.size(28.dp))
+            Icon(painterResource(DowntifyIcons.Add), "Add to library", Modifier.size(28.dp))
         }
     }
 }

@@ -129,6 +129,75 @@ class LibraryViewModel @Inject constructor(
         if (index in tracks.indices) player.play(tracks, index, PlaybackContext(type, "", ""))
     }
 
+    private val music get() = checkNotNull(library.localMusic)
+    internal val localStatus = kotlinx.coroutines.flow.MutableStateFlow("")
+    internal val localBusy = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    internal fun importTracks(files: List<android.net.Uri>) {
+        if (files.isEmpty() || !localBusy.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            var failed = 0
+            try {
+                val owner = music.owner()
+                files.forEachIndexed { index, uri ->
+                    localStatus.value = "Opening ${index + 1} of ${files.size}…"
+                    try {
+                        val track = music.add(uri, owner)
+                        if (files.size == 1) playLocal(track)
+                    } catch (cancel: kotlinx.coroutines.CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        failed++
+                    }
+                }
+                localStatus.value = if (failed == 0) "Saved on this device" else "Couldn’t open $failed of ${files.size} files"
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                localStatus.value = "Sign in to add music"
+            } finally {
+                localBusy.value = false
+            }
+        }
+    }
+
+    internal fun removeLocal(track: Track) {
+        if (!localBusy.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                music.remove(track)
+                localStatus.value = "Removed from Local Files"
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                localStatus.value = "Couldn’t remove the local copy"
+            } finally {
+                localBusy.value = false
+            }
+        }
+    }
+
+    internal fun upload(track: Track) {
+        if (!localBusy.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            localStatus.value = "Uploading ${track.displayTitle}…"
+            try {
+                val title = music.upload(track)
+                localStatus.value = "$title saved to server"
+                refresh()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                localStatus.value = "Upload failed. Check the server version, connection and audio format."
+            } finally {
+                localBusy.value = false
+            }
+        }
+    }
+
+    fun playLocal(track: Track) = player.play(listOf(track), 0,
+        PlaybackContext(PlaybackContextType.Songs, "", "Local Files"))
+
     fun addToQueue(track: Track) = player.addToQueue(track)
 
     fun toggleLike(track: Track) {

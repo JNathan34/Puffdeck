@@ -352,6 +352,7 @@ private fun TrackMenu(track: Track, isLiked: Boolean, actions: TrackActions, col
                     },
                 )
             }
+            if (track.id.startsWith("device-")) return@DropdownMenu
             actions.onToggleLike?.let { toggle ->
                 DropdownMenuItem(
                     text = { Text(stringResource(if (isLiked) R.string.track_unlike else R.string.track_like)) },
